@@ -578,7 +578,19 @@ class PendaftaranController extends ApiController
      */
     public function kwitansi(PendaftaranOpenTrip $pendaftaran, Request $request)
     {
-        $biaya = RincianBiaya::untuk($pendaftaran->paket, (int) $pendaftaran->jumlah_peserta);
+        /*
+         | Dari harga yang DIBEKUKAN di pendaftarannya, bukan dari harga paket
+         | hari ini. Kwitansi yang menyebut angka berbeda dari yang disepakati
+         | waktu memesan adalah kwitansi yang dibantah pelanggannya sendiri —
+         | dan pendaftaran lama memang dibekukan pada harga paket, sedangkan
+         | yang baru bisa dibekukan pada harga keberangkatannya.
+         */
+        $biaya = RincianBiaya::untuk(
+            $pendaftaran->paket,
+            (int) $pendaftaran->jumlah_peserta,
+            null,
+            $pendaftaran->harga_jual ? (int) $pendaftaran->harga_jual : null,
+        );
 
         $rincian = [
             'Paket' => $pendaftaran->nama_paket,
@@ -1601,7 +1613,16 @@ class PendaftaranController extends ApiController
                     $pendaftaran->harga_jual = $data['harga_jual'] ?? (int) ($tujuan->price ?? $paket->price);
                     $pendaftaran->harga_modal = $tujuan->harga_modal ?? $paket->harga_modal;
                     $pendaftaran->potongan_promo = (int) (
-                        RincianBiaya::untuk($paket, (int) $pendaftaran->jumlah_peserta)['promo_potongan'] ?? 0
+                        RincianBiaya::untuk(
+                            $paket,
+                            (int) $pendaftaran->jumlah_peserta,
+                            null,
+                            // Dari harga yang baru saja disetel di atas — termasuk
+                            // harga keberangkatan tujuan bila ia berharga sendiri.
+                            // Promo rombongan adalah persentase dari totalnya, jadi
+                            // dasar yang berbeda menghasilkan potongan berbeda.
+                            (int) $pendaftaran->harga_jual,
+                        )['promo_potongan'] ?? 0
                     );
                 }
 

@@ -133,9 +133,26 @@ class PendaftaranOpenTrip extends Model
             // bulan lalu ikut berubah tiap kali admin merevisi modal hari ini.
             $paket = $pendaftaran->paket()->first();
 
+            /*
+             | Harga per orang diambil dari KEBERANGKATAN yang dipilih bila ia
+             | punya harganya sendiri, baru jatuh ke harga paket.
+             |
+             | Sebelum ini selalu harga paket. Tanggal yang dipasang admin Rp
+             | 785.000 DIPAJANG dengan angka itu di halaman paket dan di pemilih
+             | tanggal, tetapi ditagih Rp 675.000 — selisihnya ditanggung
+             | perusahaan, tiap orang, tanpa satu pun galat yang menyebutnya.
+             |
+             | ??= dipertahankan: pendaftaran yang harga jualnya SUDAH terisi
+             | tidak disentuh. Itulah yang membuat perbaikan ini tidak mengubah
+             | tagihan siapa pun yang sudah telanjur mendaftar.
+             */
+            $keberangkatan = $pendaftaran->keberangkatan_id
+                ? $pendaftaran->keberangkatan()->first()
+                : null;
+
             if ($paket) {
-                $pendaftaran->harga_jual ??= (int) $paket->price;
-                $pendaftaran->harga_modal ??= $paket->harga_modal;
+                $pendaftaran->harga_jual ??= (int) ($keberangkatan?->harga_dipakai ?? $paket->price);
+                $pendaftaran->harga_modal ??= $keberangkatan?->modal_dipakai ?? $paket->harga_modal;
 
                 /*
                  | Potongan promonya ikut dibekukan, dengan alasan yang sama.
@@ -146,7 +163,16 @@ class PendaftaranOpenTrip extends Model
                  | kenapa angkanya bergeser.
                  */
                 $pendaftaran->potongan_promo ??= (int) (
-                    RincianBiaya::untuk($paket, (int) $pendaftaran->jumlah_peserta)['promo_potongan'] ?? 0
+                    RincianBiaya::untuk(
+                        $paket,
+                        (int) $pendaftaran->jumlah_peserta,
+                        null,
+                        // Dari harga yang BARU SAJA dibekukan di atas, bukan dari
+                        // harga paket: promo rombongan dihitung sebagai persentase
+                        // dari totalnya, jadi dasar yang berbeda menghasilkan
+                        // potongan yang berbeda pula.
+                        (int) $pendaftaran->harga_jual,
+                    )['promo_potongan'] ?? 0
                 );
             }
 

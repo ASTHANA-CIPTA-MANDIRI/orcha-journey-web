@@ -21,9 +21,27 @@ class RincianBiaya
     /**
      * @return array<string, mixed> kosong bila paketnya memang belum berharga
      */
-    public static function untuk(?TravelPackage $paket, int $orang, ?string $kodeRujukan = null): array
-    {
-        $satuan = (float) ($paket?->price ?? 0);
+    /**
+     * @param  int|null  $satuanDitetapkan  Harga per orang yang MENGGANTIKAN harga
+     *                                      paket. Dua pemakaiannya, dan keduanya
+     *                                      penting:
+     *
+     *   - keberangkatan yang berharga sendiri (lihat
+     *     Keberangkatan::getHargaDipakaiAttribute). Tanggal 21-22 Desember yang
+     *     dipasang Rp 785.000 DIPAJANG dengan angka itu di halaman paket dan di
+     *     pemilih tanggal, tetapi sebelum ini ditagih dengan harga paket — Rp
+     *     675.000. Selisihnya ditanggung perusahaan, tanpa satu pun galat;
+     *   - pendaftaran yang SUDAH ADA, yang harga jualnya dibekukan saat ia
+     *     dibuat. Membacanya ulang dari paket membuat kwitansi dan surat
+     *     menyebut angka yang berbeda dari yang disepakati waktu itu.
+     */
+    public static function untuk(
+        ?TravelPackage $paket,
+        int $orang,
+        ?string $kodeRujukan = null,
+        ?int $satuanDitetapkan = null,
+    ): array {
+        $satuan = (float) ($satuanDitetapkan ?? $paket?->price ?? 0);
         $orang = max(1, $orang);
 
         // Paket yang harganya belum diisi (mis. private trip yang masih
