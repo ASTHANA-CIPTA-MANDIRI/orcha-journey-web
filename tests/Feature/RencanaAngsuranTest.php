@@ -712,3 +712,65 @@ test('cicilan tidak bisa dibatalkan setelah ada uang yang masuk', function () {
 
     expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull();
 });
+
+test('membatalkan cicilan bertanya dulu, dan "tidak jadi" membiarkannya utuh', function () {
+    /*
+     | Dua langkah, bukan satu. Tombol batal yang langsung bekerja menghapus
+     | jadwal seseorang karena salah tekan — dan yang paling mungkin salah
+     | tekan justru yang paling tidak terbiasa dengan layar, orang yang sama
+     | yang paling perlu jadwal itu.
+     */
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    $layar = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    $layar->call('pilihAngsuran', 2);
+
+    // Menekan "Batalkan Cicilan" BELUM mengubah apa pun.
+    $layar->call('mintaBatalAngsuran')
+        ->assertSet('tanyaBatalAngsuran', true)
+        ->assertSee('Yakin membatalkan cicilan?');
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull();
+
+    // "Tidak jadi" mengembalikannya tanpa menyentuh rencananya.
+    $layar->call('urungBatalAngsuran')
+        ->assertSet('tanyaBatalAngsuran', false);
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull();
+
+    // Baru yang kedua benar-benar membatalkan.
+    $layar->call('mintaBatalAngsuran')->call('batalkanAngsuran');
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->toBeNull();
+});
+
+test('tombol batal memanggil metode yang namanya berbeda dari propertinya', function () {
+    /*
+     | Jebakan yang memakan satu putaran penuh.
+     |
+     | Properti $tanyaBatalAngsuran dan metode tanyaBatalAngsuran() bernama
+     | sama membuat wire:click="tanyaBatalAngsuran" TIDAK memanggil metodenya
+     | sama sekali: tombolnya ditekan, Livewire menjawab dengan gembira, dan
+     | tidak terjadi apa pun — tanpa satu pun galat, di peramban maupun di
+     | log. Ketahuan hanya karena layarnya dipotret sesudah ditekan.
+     */
+    /*
+     | Komentar BLADE dan komentar PHP sama-sama dibuang.
+     |
+     | Berkas ini separuhnya blok <?php, dan keterangan yang menjelaskan
+     | larangan ini sendiri ditulis di docblock PHP — bukan di {{-- --}}.
+     | Dengan hanya membuang komentar Blade, yang memerahkan uji ini justru
+     | kalimat yang menerangkan aturannya, bukan pelanggaran yang dicarinya.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/public/open-trip/konfirmasi-pembayaran.blade.php'));
+    $blade = preg_replace(['/\{\{--.*?--\}\}/s', '#/\*.*?\*/#s'], '', $isi);
+
+    expect($blade)->not->toContain('wire:click="tanyaBatalAngsuran"')
+        ->and($blade)->toContain('wire:click="mintaBatalAngsuran"')
+        // Dan tombolnya memang TOMBOL, bukan tautan kecil: jalan keluar yang
+        // tidak terlihat sama saja dengan tidak ada.
+        ->and($blade)->toMatch('/wire:click="mintaBatalAngsuran"(?:(?!<\/button>).)*btn-orcha/s');
+});

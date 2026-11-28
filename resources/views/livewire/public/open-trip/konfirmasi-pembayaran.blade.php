@@ -59,6 +59,16 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
     public string $galatBayar = '';
 
     /**
+     * Sedang menanyakan "yakin membatalkan cicilan?".
+     *
+     * Dua langkah, bukan satu. Tombol batal yang langsung bekerja adalah
+     * tombol yang menghapus jadwal seseorang karena salah tekan — dan yang
+     * paling mungkin salah tekan justru yang paling tidak terbiasa dengan
+     * layar, orang yang sama yang paling perlu jadwal itu.
+     */
+    public bool $tanyaBatalAngsuran = false;
+
+    /**
      * Tagihan yang sudah dibuka di DOKU dan menunggu dilanjutkan pelanggan.
      *
      * Diisi bayar(), lalu digambar sebagai panel konfirmasi. Halaman TIDAK
@@ -295,6 +305,25 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
      * Tagihannya sendiri tidak berubah sama sekali — yang hilang cuma
      * jadwalnya, dan sisanya kembali jatuh tempo H-5 seperti pesanan biasa.
      */
+    /**
+     * Membuka pertanyaan "yakin?"; belum mengubah apa pun.
+     *
+     * NAMANYA SENGAJA BERBEDA dari properti $tanyaBatalAngsuran. Metode dan
+     * properti bernama sama membuat wire:click="tanyaBatalAngsuran" tidak
+     * memanggil metodenya sama sekali: tombolnya ditekan, Livewire menjawab
+     * dengan gembira, dan tidak terjadi apa pun — tanpa satu pun galat, di
+     * peramban maupun di log.
+     */
+    public function mintaBatalAngsuran(): void
+    {
+        $this->tanyaBatalAngsuran = $this->bolehBatalkanAngsuran();
+    }
+
+    public function urungBatalAngsuran(): void
+    {
+        $this->tanyaBatalAngsuran = false;
+    }
+
     public function batalkanAngsuran(): void
     {
         $pesanan = $this->pesanan();
@@ -312,6 +341,7 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
         $this->jenis = 'dp';
         $this->jenisDipilihSendiri = false;
         $this->siapBayar = null;
+        $this->tanyaBatalAngsuran = false;
 
         /*
          | Pesannya lewat $galatBayar yang memang TERGAMBAR di layar ini,
@@ -713,20 +743,67 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                              cuma berpindah pikiran, dan tombol yang menakutkan
                                              membuat orang menghindari halaman ini sama sekali. --}}
                                         @if ($this->bolehBatalkanAngsuran())
-                                            <div class="pt-4 mt-4 border-t border-dashed border-[#e4d7c3]">
-                                                <p class="text-sm text-slate-600">
-                                                    Berubah pikiran? Cicilan ini masih bisa dibatalkan
-                                                    karena belum ada pembayaran yang masuk.
-                                                </p>
+                                            {{-- TOMBOL, bukan tautan kecil.
 
-                                                <button type="button" wire:click="batalkanAngsuran"
-                                                    wire:loading.attr="disabled" wire:target="batalkanAngsuran"
-                                                    class="mt-2 tautan-lanjut">
-                                                    <span wire:loading.remove wire:target="batalkanAngsuran">Batalkan
-                                                        cicilan, kembali ke uang muka</span>
-                                                    <span wire:loading wire:target="batalkanAngsuran">Membatalkan…</span>
-                                                    <x-heroicon-s-arrow-right class="w-4 h-4" />
-                                                </button>
+                                                 Sebagai tautan tenang di bawah jadwal, jalan keluar ini
+                                                 tidak terlihat oleh orang yang tidak terbiasa dengan
+                                                 layar — dan merekalah yang paling mungkin berubah
+                                                 pikiran lalu tidak tahu harus berbuat apa, selain
+                                                 menelepon. Jalan keluar yang tidak terlihat sama saja
+                                                 dengan tidak ada.
+
+                                                 DUA LANGKAH: tombolnya membuka pertanyaan dulu, baru
+                                                 yang kedua benar-benar membatalkan. Tombol batal yang
+                                                 langsung bekerja menghapus jadwal orang karena salah
+                                                 tekan, dan yang paling mungkin salah tekan justru yang
+                                                 paling perlu jadwal itu. --}}
+                                            <div class="p-4 mt-4 border rounded-2xl border-[#e4d7c3] bg-[#fbf6ef] sm:p-5">
+                                                @if ($tanyaBatalAngsuran)
+                                                    <p class="font-bold text-orcha-navy">
+                                                        Yakin membatalkan cicilan?
+                                                    </p>
+                                                    <p class="mt-1.5 text-sm text-slate-600">
+                                                        Jadwal {{ count($jadwalAngsuran) }} termin di atas dihapus.
+                                                        Pesanan Anda tetap aman — Anda kembali memilih uang muka
+                                                        atau bayar lunas, dan pelunasannya kembali paling lambat
+                                                        H-{{ config('orcha.pembayaran.pelunasan_hari_sebelum') }}
+                                                        sebelum berangkat.
+                                                    </p>
+
+                                                    <div class="flex flex-col gap-2.5 mt-4 sm:flex-row">
+                                                        <button type="button" wire:click="batalkanAngsuran"
+                                                            wire:loading.attr="disabled" wire:target="batalkanAngsuran"
+                                                            class="btn-orcha btn-orcha-outline !py-2.5 !text-sm">
+                                                            <x-heroicon-o-arrow-uturn-left class="w-4 h-4" />
+                                                            <span wire:loading.remove
+                                                                wire:target="batalkanAngsuran">Ya, batalkan cicilan</span>
+                                                            <span wire:loading
+                                                                wire:target="batalkanAngsuran">Membatalkan…</span>
+                                                        </button>
+
+                                                        {{-- "Tidak jadi" ditaruh SESUDAH tombol batal dan dibuat
+                                                             lebih menonjol: yang membuka pertanyaan ini sebagian
+                                                             hanya ingin membacanya, dan jalan kembali harus
+                                                             paling gampang ditemukan. --}}
+                                                        <button type="button" wire:click="urungBatalAngsuran"
+                                                            class="btn-orcha btn-orcha-sun !py-2.5 !text-sm">
+                                                            Tidak jadi, lanjutkan cicilan
+                                                        </button>
+                                                    </div>
+                                                @else
+                                                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                                        <p class="text-sm text-slate-600">
+                                                            Berubah pikiran? Cicilan ini masih bisa dibatalkan
+                                                            karena belum ada pembayaran yang masuk.
+                                                        </p>
+
+                                                        <button type="button" wire:click="mintaBatalAngsuran"
+                                                            class="shrink-0 btn-orcha btn-orcha-outline !py-2.5 !text-sm">
+                                                            <x-heroicon-o-arrow-uturn-left class="w-4 h-4" />
+                                                            Batalkan Cicilan
+                                                        </button>
+                                                    </div>
+                                                @endif
                                             </div>
                                         @endif
                                     </div>
