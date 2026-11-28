@@ -22,18 +22,18 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
     public function with(): array
     {
         $keterangan = [
-            'open_trip' => 'Berangkat bareng peserta lain dengan biaya patungan. Tanggalnya sudah kami tetapkan, dan trip berjalan setelah kuota minimal 6 orang terpenuhi.',
-            'private_trip' => 'Satu rombongan hanya diisi keluarga atau tim Anda. Rute, jam berangkat, sampai tempat makan bisa diatur sendiri.',
-            'study_tour' => 'Paket kunjungan edukatif untuk sekolah dan kampus, lengkap dengan surat jalan, dokumentasi, dan pendamping di tiap bus.',
+            'open_trip' => __('Berangkat bareng peserta lain dengan biaya patungan. Tanggalnya sudah kami tetapkan, dan trip berjalan setelah kuota minimal 6 orang terpenuhi.'),
+            'private_trip' => __('Satu rombongan hanya diisi keluarga atau tim Anda. Rute, jam berangkat, sampai tempat makan bisa diatur sendiri.'),
+            'study_tour' => __('Paket kunjungan edukatif untuk sekolah dan kampus, lengkap dengan surat jalan, dokumentasi, dan pendamping di tiap bus.'),
         ];
 
         $label = $this->kategori ? config('orcha.kategori_paket')[$this->kategori] : null;
 
         return [
-            'judul' => $label ? "Paket $label" : 'Paket Wisata',
+            'judul' => $label ? __('Paket :label', ['label' => $label]) : __('Paket Wisata'),
             'keterangan' => $this->kategori
                 ? $keterangan[$this->kategori]
-                : 'Open trip, private trip, dan study tour dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.',
+                : __('Open trip, private trip, dan study tour dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.'),
             'kategoriAktif' => $this->kategori,
             'kategoriPaket' => config('orcha.kategori_paket'),
             'packages' => TravelPackage::query()
@@ -53,11 +53,11 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
 }; ?>
 
 @php
-    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode('Halo Orcha Journey, saya ingin dibuatkan paket wisata sesuai kebutuhan saya.');
+    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode(__('Halo Orcha Journey, saya ingin dibuatkan paket wisata sesuai kebutuhan saya.'));
 @endphp
 
 <div>
-    <x-page-hero :title="$judul" eyebrow="Paket Wisata" :subtitle="$keterangan"
+    <x-page-hero :title="$judul" :eyebrow="__('Paket Wisata')" :subtitle="$keterangan"
         image="images/HERO/paket-wisata.webp" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -70,14 +70,14 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
         <section class="panel-orcha">
             {{-- Tab kategori: tiap kategori punya alamat halamannya sendiri --}}
             <div class="mb-10 tab-scroller">
-                <a href="{{ route('paket-wisata') }}"
+                <a href="{{ tautan('paket-wisata') }}"
                     class="tab-orcha {{ $kategoriAktif === null ? 'tab-orcha-active' : '' }}">
-                    Semua Paket
+                    {{ __('Semua Paket') }}
                 </a>
                 @foreach ($kategoriPaket as $kunci => $label)
-                    <a href="{{ route('paket-wisata', str_replace('_', '-', $kunci)) }}"
+                    <a href="{{ tautan('paket-wisata', str_replace('_', '-', $kunci)) }}"
                         class="tab-orcha {{ $kategoriAktif === $kunci ? 'tab-orcha-active' : '' }}">
-                        {{ $label }}
+                        {{ __($label) }}
                         <span class="opacity-60">({{ $jumlahPerKategori[$kunci] }})</span>
                     </a>
                 @endforeach
@@ -86,12 +86,12 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
             @if ($packages->isEmpty())
                 <div class="text-center panel-orcha reveal">
                     <x-heroicon-o-map class="w-12 h-12 mx-auto text-orcha-mist" />
-                    <p class="mt-3 font-semibold text-orcha-navy">Belum ada paket di kategori ini.</p>
-                    <p class="mt-1 text-sm text-slate-500">Hubungi kami untuk penawaran khusus sesuai kebutuhan Anda.</p>
+                    <p class="mt-3 font-semibold text-orcha-navy">{{ __('Belum ada paket di kategori ini.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Hubungi kami untuk penawaran khusus sesuai kebutuhan Anda.') }}</p>
                     <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
                         class="mt-5 btn-orcha btn-orcha-primary">
                         <x-bi-whatsapp class="w-5 h-5" />
-                        Minta Penawaran
+                        {{ __('Minta Penawaran') }}
                     </a>
                 </div>
             @else
@@ -114,12 +114,12 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
                     loading="lazy" width="512" height="512" class="cap-orca">
 
                 <div class="relative max-w-2xl mb-6 sm:mb-8 reveal">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Jenis Perjalanan</p>
-                    <h2 class="mt-3 judul-panel">Tiga cara berangkat bersama kami.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Jenis Perjalanan') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Tiga cara berangkat bersama kami.') }}</h2>
                 </div>
 
                 <div class="relative grid gap-3 sm:grid-cols-3 sm:gap-4">
-                    @foreach ([['Open Trip', 'o-users', 'open-trip', 'Cocok untuk solo traveler, pasangan, atau rombongan kecil. Berangkat minimal 6 orang.'], ['Private Trip', 'o-sparkles', 'private-trip', 'Cocok untuk keluarga, kantor, atau komunitas yang ingin rute dan jadwal sendiri.'], ['Study Tour', 'o-academic-cap', 'study-tour', 'Cocok untuk sekolah dan kampus yang butuh kunjungan edukatif berskala besar.']] as $urutanJenis => [$nama, $ikon, $gambar, $isi])
+                    @foreach ([[__('Open Trip'), 'o-users', 'open-trip', __('Cocok untuk solo traveler, pasangan, atau rombongan kecil. Berangkat minimal 6 orang.')], [__('Private Trip'), 'o-sparkles', 'private-trip', __('Cocok untuk keluarga, kantor, atau komunitas yang ingin rute dan jadwal sendiri.')], [__('Study Tour'), 'o-academic-cap', 'study-tour', __('Cocok untuk sekolah dan kampus yang butuh kunjungan edukatif berskala besar.')]] as $urutanJenis => [$nama, $ikon, $gambar, $isi])
                         {{-- .ubin-orcha tanpa -putih: ubinnya KREM di atas panel
                              gelap, sama seperti ubin "Kenapa Orcha". --}}
                         <div class="relative ubin-orcha reveal">
@@ -148,13 +148,12 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
         <section class="panel-orcha panel-orcha-krem">
             <div class="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left sm:justify-between">
                 <div>
-                    <p class="text-lg font-bold font-heading text-orcha-navy">Belum ada yang pas?</p>
-                    <p class="mt-1 text-sm text-slate-600">Sebutkan tujuan, tanggal, dan jumlah peserta — kami susunkan
-                        paket khusus untuk Anda.</p>
+                    <p class="text-lg font-bold font-heading text-orcha-navy">{{ __('Belum ada yang pas?') }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ __('Sebutkan tujuan, tanggal, dan jumlah peserta — kami susunkan paket khusus untuk Anda.') }}</p>
                 </div>
                 <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-sun">
                     <x-bi-whatsapp class="w-5 h-5" />
-                    Minta Paket Khusus
+                    {{ __('Minta Paket Khusus') }}
                 </a>
             </div>
         </section>

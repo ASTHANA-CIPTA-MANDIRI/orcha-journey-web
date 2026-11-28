@@ -166,7 +166,23 @@ Volt::route('/kebijakan-privasi', 'public.informasi.kebijakan-privasi')->name('k
 | halaman yang belum punya kembaran.
 */
 Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
+    /*
+     | Jalurnya berbahasa Inggris juga, bukan /en/tentang-kami.
+     |
+     | Alamat ikut dibaca mesin pencari dan ikut dibaca manusia sebelum
+     | mengklik. Alamat Indonesia di halaman Inggris membuat keduanya ragu
+     | halaman apa yang akan terbuka. Situs Asthana pun begitu: /en/about/,
+     | bukan /en/tentang/.
+     |
+     | Nama parameter {kategori} TIDAK ikut diterjemahkan, dan nilainya pun
+     | tetap open-trip/private-trip/study-tour: yang membacanya kode, dan
+     | menggandakan nilainya berarti dua daftar yang harus dijaga cocok.
+     */
     Volt::route('/', 'public.beranda.index')->name('home');
+    Volt::route('/about-us', 'public.tentang-kami.index')->name('tentang-kami');
+    Volt::route('/tour-packages/{kategori?}', 'public.paket-wisata.index')->name('paket-wisata');
+    Volt::route('/contact', 'public.kontak.index')->name('kontak');
+    Volt::route('/faq', 'public.informasi.faq')->name('faq');
 });
 
 /*

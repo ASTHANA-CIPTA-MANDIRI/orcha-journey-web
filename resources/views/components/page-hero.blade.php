@@ -57,9 +57,9 @@
             <span class="gelembung-ikon">
                 <x-bi-whatsapp class="w-5 h-5" />
             </span>
-            <span class="block mt-4 text-sm text-[#9a9289]">Masih menimbang?</span>
+            <span class="block mt-4 text-sm text-[#9a9289]">{{ __('Masih menimbang?') }}</span>
             <span class="block mt-0.5 text-[1.15rem] font-extrabold leading-[1.15] font-heading text-orcha-navy">
-                Tanya Dulu Saja
+                {{ __('Tanya Dulu Saja') }}
             </span>
             <span class="flex justify-end mt-3 text-orcha-navy">
                 <x-heroicon-o-arrow-right class="w-5 h-5 panah-blog" />
@@ -71,7 +71,7 @@
     <div class="relative container-orcha hero-kabin-isi">
         <div class="max-w-xl">
             <nav aria-label="Breadcrumb" class="mb-4 text-xs font-semibold tracking-wide text-slate-500">
-                <a href="{{ route('home') }}" class="transition hover:text-orcha-amber">Beranda</a>
+                <a href="{{ tautan('home') }}" class="transition hover:text-orcha-amber">{{ __('Beranda') }}</a>
                 <span class="mx-2 text-slate-400">/</span>
                 <span class="text-orcha-amber">{{ $title }}</span>
             </nav>
@@ -115,7 +115,7 @@
              Berdiri DI LUAR kolom tulisan supaya ketiganya muat satu baris;
              di dalam kolom selebar 36rem butir ketiga turun ke baris kedua. --}}
         <div class="flex flex-wrap items-center max-w-3xl gap-x-8 gap-y-3 mt-9">
-            @foreach ([['paper-airplane', 'Destinasi pilihan'], ['user-group', 'Itinerary per rombongan'], ['shield-check', 'Berangkat tanpa repot']] as [$ikon, $teks])
+            @foreach ([['paper-airplane', __('Destinasi pilihan')], ['user-group', __('Itinerary per rombongan')], ['shield-check', __('Berangkat tanpa repot')]] as [$ikon, $teks])
                 <span class="flex items-center gap-2.5 text-sm text-slate-500">
                     <span class="gelembung-ikon !w-9 !h-9 !rounded-xl">
                         <x-dynamic-component :component="'heroicon-s-' . $ikon" class="w-4 h-4" />

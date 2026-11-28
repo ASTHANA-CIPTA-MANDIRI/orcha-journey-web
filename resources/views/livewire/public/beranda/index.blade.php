@@ -23,25 +23,25 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 'gambar' => 'open-trip',
                 'title' => __('Open Trip'),
                 'desc' => __('Gabung rombongan, biaya patungan.'),
-                'tautan' => route('paket-wisata', 'open-trip'),
+                'tautan' => tautan('paket-wisata', 'open-trip'),
             ],
             [
                 'gambar' => 'private-trip',
                 'title' => __('Private Trip'),
                 'desc' => __('Rombongan sendiri, rute ikut Anda.'),
-                'tautan' => route('paket-wisata', 'private-trip'),
+                'tautan' => tautan('paket-wisata', 'private-trip'),
             ],
             [
                 'gambar' => 'study-tour',
                 'title' => __('Study Tour'),
                 'desc' => __('Edukatif untuk sekolah & kampus.'),
-                'tautan' => route('paket-wisata', 'study-tour'),
+                'tautan' => tautan('paket-wisata', 'study-tour'),
             ],
             [
                 'gambar' => 'sewa-kendaraan',
                 'title' => __('Sewa Kendaraan'),
                 'desc' => __('Mobil, HiAce, sampai bus.'),
-                'tautan' => route('sewa-kendaraan'),
+                'tautan' => tautan('sewa-kendaraan'),
             ],
         ];
     }
@@ -341,7 +341,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 </p>
 
                 <div class="flex flex-col gap-3 mt-8 sm:flex-row sm:items-center">
-                    <a href="{{ route('paket-wisata') }}" class="btn-orcha btn-orcha-sun">
+                    <a href="{{ tautan('paket-wisata') }}" class="btn-orcha btn-orcha-sun">
                         {{ __('Jelajahi Perjalanan') }}
                         <x-heroicon-o-arrow-right class="w-5 h-5" />
                     </a>
@@ -386,7 +386,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                         <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Destinasi Populer') }}</p>
                         <h2 class="mt-3 judul-panel">{{ __('Ke mana Anda berikutnya?') }}</h2>
                     </div>
-                    <a href="{{ route('destinasi') }}" class="btn-orcha btn-orcha-outline !py-1.5 !pl-5 !pr-1.5 !text-sm">
+                    <a href="{{ tautan('destinasi') }}" class="btn-orcha btn-orcha-outline !py-1.5 !pl-5 !pr-1.5 !text-sm">
                         {{ __('Lihat Semua Destinasi') }}
                         <span class="btn-panah !w-7 !h-7"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                     </a>
@@ -404,7 +404,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                 52,
                             );
                         @endphp
-                        <a href="{{ route('destinasi') }}" class="kartu-destinasi reveal">
+                        <a href="{{ tautan('destinasi') }}" class="kartu-destinasi reveal">
                             <img src="{{ $dest->main_photo ?: asset('images/pantai-senja.webp') }}"
                                 alt="{{ $dest->destination_name }}" loading="lazy">
 
@@ -688,7 +688,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                     </span>
                                     <span class="text-xs text-slate-500">/orang</span>
                                 </span>
-                                <a href="{{ route('paket-detail', $paketSorot->uuid) }}"
+                                <a href="{{ tautan('paket-detail', $paketSorot->uuid) }}"
                                     class="btn-orcha btn-orcha-sun !py-1.5 !pl-5 !pr-1.5 !text-sm">
                                     {{ __('Lihat Paket') }}
                                     <span class="btn-panah !w-7 !h-7"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
@@ -830,9 +830,9 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                      Bagian Armada tidak kena karena tabnya tiga, bukan empat. --}}
                 <div class="tab-scroller">
                     @foreach ($kategoriPaket as $key => $label)
-                        <a href="{{ route('paket-wisata', str_replace('_', '-', $key)) }}" class="tab-orcha">{{ $label }}</a>
+                        <a href="{{ tautan('paket-wisata', str_replace('_', '-', $key)) }}" class="tab-orcha">{{ __($label) }}</a>
                     @endforeach
-                    <a href="{{ route('paket-wisata') }}" class="tab-orcha tab-orcha-active">{{ __('Semua Paket') }}</a>
+                    <a href="{{ tautan('paket-wisata') }}" class="tab-orcha tab-orcha-active">{{ __('Semua Paket') }}</a>
                 </div>
             </div>
 
@@ -874,9 +874,9 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
 
                 <div class="tab-scroller">
                     @foreach ($jenisKendaraan as $key => $label)
-                        <a href="{{ route('sewa-kendaraan', $key) }}" class="tab-orcha">{{ $label }}</a>
+                        <a href="{{ tautan('sewa-kendaraan', $key) }}" class="tab-orcha">{{ __($label) }}</a>
                     @endforeach
-                    <a href="{{ route('sewa-kendaraan') }}" class="tab-orcha tab-orcha-active">{{ __('Lihat Semua Armada') }}</a>
+                    <a href="{{ tautan('sewa-kendaraan') }}" class="tab-orcha tab-orcha-active">{{ __('Lihat Semua Armada') }}</a>
                 </div>
             </div>
 
@@ -1051,7 +1051,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                              Panahnya elemen sendiri, bukan &rarr; di dalam tulisannya: hanya
                              begitu ia bisa maju sedikit saat disentuh — gerak itulah yang
                              menggantikan garis bawah sebagai penanda bisa ditekan. --}}
-                        <a href="{{ route('testimoni') }}" class="tautan-lanjut">
+                        <a href="{{ tautan('testimoni') }}" class="tautan-lanjut">
                             <span>{{ __('Lihat Semua') }}</span>
                             <x-heroicon-s-arrow-right class="w-4 h-4" />
                         </a>
@@ -1432,7 +1432,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                             <x-bi-whatsapp class="w-5 h-5" />
                             {{ __('Rencanakan Perjalanan') }}
                         </a>
-                        <a href="{{ route('paket-wisata') }}" class="btn-orcha btn-orcha-ghost">
+                        <a href="{{ tautan('paket-wisata') }}" class="btn-orcha btn-orcha-ghost">
                             {{ __('Lihat Paket Wisata') }}
                             <span class="btn-panah"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                         </a>
@@ -1466,7 +1466,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                      diklik.
 
                      SELURUH kartu jadi tautan, bukan cuma barisnya. --}}
-                <a href="{{ route('blog') }}"
+                <a href="{{ tautan('blog') }}"
                     class="hidden lg:flex items-center gap-3.5 justify-self-end w-64 kartu-melayang kartu-blog">
                     {{-- Kotak ikon memakai .gelembung-ikon, kelas yang sama dengan
                          kartu di hero: ikut punya sisi tebal di kanan-bawah,

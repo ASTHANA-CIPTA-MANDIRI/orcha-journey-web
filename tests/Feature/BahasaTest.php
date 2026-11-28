@@ -50,10 +50,10 @@ test('halaman tanpa kembaran tidak memajang pemilih bahasa', function (string $r
     $this->get(route($rute))
         ->assertOk()
         ->assertDontSee('hreflang="en"', false);
-})->with(['paket-wisata', 'destinasi', 'kontak', 'faq']);
+})->with(['destinasi', 'blog', 'testimoni', 'sewa-kendaraan', 'lacak-pesanan']);
 
 test('Bahasa::padanan memulangkan null untuk rute yang belum punya kembaran', function () {
-    $this->get(route('faq'))->assertOk();
+    $this->get(route('destinasi'))->assertOk();
 
     // Di luar permintaan apa pun, tidak ada rute aktif — jangan sampai galat.
     expect(Bahasa::padanan())->toBeNull();
@@ -76,7 +76,7 @@ test('daftar halaman Inggris persis seperti yang sudah diterjemahkan', function 
         ->values()
         ->all();
 
-    expect($terdaftar)->toBe(['en.home']);
+    expect($terdaftar)->toBe(['en.faq', 'en.home', 'en.kontak', 'en.paket-wisata', 'en.tentang-kami']);
 });
 
 test('berkas terjemahan Inggris ada dan berupa JSON yang sah', function () {
@@ -159,28 +159,56 @@ test('setiap teks yang dibungkus __() punya terjemahan Inggrisnya', function () 
  | lalu dicari kata-kata Indonesia yang mustahil muncul di halaman berbahasa
  | Inggris. Satu saja ketemu, berarti ada kalimat yang terlewat.
  */
-test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function () {
-    $isi = $this->get('/en')->assertOk()->getContent();
+test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function (string $alamat) {
+    $isi = $this->get($alamat)->assertOk()->getContent();
 
     // Hanya teks yang dibaca manusia; markah dan skrip tidak dihitung.
     $teks = strip_tags(preg_replace('#<(script|style)\b.*?</\1>#is', ' ', $isi));
 
     $tertinggal = [];
-    foreach (['Rencanakan', 'Hubungi', 'Jelajahi', 'Lihat Semua', 'Pesan Sekarang', 'Selengkapnya', 'Mulai dari'] as $kata) {
-        if (str_contains($teks, $kata)) {
+    /*
+     | Yang dicari FRASA dari templat, bukan kata Indonesia sembarangan.
+     |
+     | Isi dari basis data — nama destinasi, cerita testimoni, keterangan
+     | paket — memang tetap Bahasa Indonesia dan itu disengaja. Memasukkan
+     | kata umum seperti "yang" atau "Anda" ke daftar ini membuat ujinya
+     | hijau hanya selama basis data uji kosong, lalu merah begitu ada yang
+     | menambahkan satu testimoni — merah yang tidak menunjukkan cacat apa
+     | pun, dan yang paling mungkin diselesaikan dengan melemahkan ujinya.
+     |
+     | Frasa di bawah ini hanya bisa datang dari templat.
+     */
+    foreach ([
+        'Rencanakan Perjalanan', 'Hubungi Kami', 'Jelajahi Perjalanan', 'Lihat Semua',
+        'Selengkapnya', 'Mulai dari', 'Kirim Pesan', 'Jam Operasional', 'Kantor Kami',
+        'Teman Setia', 'Kolom bertanda', 'Pertanyaan yang Sering', 'Cara Menghubungi',
+        'Jenis Perjalanan', 'Lihat Detail',
+        // Tiga chip di kepala halaman: terlewat sekali karena ia hidup di
+        // komponen bersama, bukan di halamannya sendiri.
+        'Destinasi pilihan', 'Itinerary per rombongan', 'Berangkat tanpa repot',
+        // Lencana kartu paket, juga dari komponen bersama.
+        'Terlaris',
+    ] as $kata) {
+        if (preg_match('/\b'.preg_quote($kata, '/').'\b/u', $teks)) {
             $tertinggal[] = $kata;
         }
     }
 
-    expect($tertinggal)->toBe([], 'Masih ada kata Indonesia di /en: '.implode(', ', $tertinggal));
-});
+    expect($tertinggal)->toBe([], "Masih ada kata Indonesia di {$alamat}: ".implode(', ', $tertinggal));
+})->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq']);
 
 /** Berkas yang sudah dinyatakan punya versi Inggris. Tambah seiring terjemahannya. */
 function berkasSudahDiterjemahkan(): array
 {
     return [
         resource_path('views/components/layouts/guest.blade.php'),
+        resource_path('views/components/page-hero.blade.php'),
+        resource_path('views/components/paket-wisata/kartu.blade.php'),
         resource_path('views/livewire/public/beranda/index.blade.php'),
+        resource_path('views/livewire/public/tentang-kami/index.blade.php'),
+        resource_path('views/livewire/public/paket-wisata/index.blade.php'),
+        resource_path('views/livewire/public/kontak/index.blade.php'),
+        resource_path('views/livewire/public/informasi/faq.blade.php'),
     ];
 }
 
@@ -239,4 +267,58 @@ test('halaman Indonesia tetap mencetak tanda pisah, bukan tulisan entitasnya', f
     foreach (['/', '/en'] as $alamat) {
         $this->get($alamat)->assertOk()->assertDontSee('&amp;mdash;', false)->assertDontSee('&amp;ndash;', false);
     }
+});
+
+/*
+ | Pesan galat formulir ikut bahasanya — termasuk NAMA KOLOMNYA.
+ |
+ | Pesan validasi bawaan Laravel sudah tersedia dalam dua bahasa, jadi yang
+ | mudah terlewat justru nama kolomnya: tanpa lang/en/validation.php
+ | pesannya berbunyi "The nama field is required." — setengah Inggris,
+ | setengah Indonesia, dan muncul tepat ketika orang sedang bingung mencari
+ | kesalahannya.
+ */
+test('pesan validasi formulir ikut bahasa halaman', function () {
+    app()->setLocale('en');
+    expect(validator(['nama' => ''], ['nama' => 'required'])->errors()->first('nama'))
+        ->toBe('The name field is required.');
+    expect(validator(['whatsapp' => ''], ['whatsapp' => 'required'])->errors()->first('whatsapp'))
+        ->toBe('The WhatsApp number field is required.');
+
+    app()->setLocale('id');
+    expect(validator(['nama' => ''], ['nama' => 'required'])->errors()->first('nama'))
+        ->toBe('Kolom nama wajib diisi.');
+});
+
+/*
+ | Halaman Inggris HARUS menautkan ke halaman Inggris.
+ |
+ | Memakai route() polos, menu di /en/about-us menunjuk /paket-wisata — dan
+ | pengunjung yang sedang membaca dalam bahasa Inggris terlempar kembali ke
+ | Indonesia tanpa pernah diberi tahu. Halamannya tetap 200, jadi tidak ada
+ | yang menandainya selain orang yang mengalaminya.
+ */
+test('tautan menu di halaman Inggris menuju halaman Inggris', function () {
+    $isi = $this->get('/en/about-us')->assertOk()->getContent();
+
+    foreach (['/en/tour-packages', '/en/contact', '/en/faq'] as $alamat) {
+        expect($isi)->toContain(url($alamat));
+    }
+
+    // Dan TIDAK menautkan padanan Indonesianya.
+    expect($isi)->not->toContain('"'.url('/paket-wisata').'"');
+});
+
+test('tidak ada halaman publik yang memakai route() untuk rute publik lagi', function () {
+    $pelanggar = [];
+
+    foreach (berkasSudahDiterjemahkan() as $berkas) {
+        $isi = preg_replace('/\{\{--.*?--\}\}/s', '', File::get($berkas));
+        preg_match_all("/route\('([a-z0-9.-]+)'/", $isi, $cocok);
+        foreach ($cocok[1] as $nama) {
+            $pelanggar[] = basename($berkas).' → '.$nama;
+        }
+    }
+
+    expect($pelanggar)->toBe([], "Halaman dua bahasa masih memakai route(), bukan tautan():\n  ".implode("\n  ", $pelanggar));
 });

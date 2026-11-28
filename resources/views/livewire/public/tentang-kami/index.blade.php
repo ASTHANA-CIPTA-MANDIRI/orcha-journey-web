@@ -14,10 +14,10 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
     {
         return [
             'angka' => [
-                ['label' => 'Destinasi dilayani', 'nilai' => DestinationPopuler::count()],
-                ['label' => 'Armada siap jalan', 'nilai' => Car::where('is_available', true)->count()],
-                ['label' => 'Paket wisata', 'nilai' => TravelPackage::count()],
-                ['label' => 'Ulasan pelanggan', 'nilai' => Testimoni::tayang()->count()],
+                ['label' => __('Destinasi dilayani'), 'nilai' => DestinationPopuler::count()],
+                ['label' => __('Armada siap jalan'), 'nilai' => Car::where('is_available', true)->count()],
+                ['label' => __('Paket wisata'), 'nilai' => TravelPackage::count()],
+                ['label' => __('Ulasan pelanggan'), 'nilai' => Testimoni::tayang()->count()],
             ],
             'nilaiKami' => [
                 [
@@ -27,32 +27,32 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                     // — pola yang sama dengan kartu layanan & langkah di beranda.
                     'gambar' => 'harga-transparan',
                     'icon' => 'o-banknotes',
-                    'judul' => 'Harga Transparan',
-                    'isi' => 'Rincian biaya kami tulis apa adanya sejak penawaran pertama. Tidak ada biaya kejutan di tengah perjalanan.',
+                    'judul' => __('Harga Transparan'),
+                    'isi' => __('Rincian biaya kami tulis apa adanya sejak penawaran pertama. Tidak ada biaya kejutan di tengah perjalanan.'),
                 ],
                 [
                     'gambar' => 'armada-terawat',
                     'icon' => 'o-shield-check',
-                    'judul' => 'Armada Terawat',
-                    'isi' => 'Setiap unit dicek berkala sebelum jalan. Bila ada kendala di jalan, kami siapkan unit pengganti.',
+                    'judul' => __('Armada Terawat'),
+                    'isi' => __('Setiap unit dicek berkala sebelum jalan. Bila ada kendala di jalan, kami siapkan unit pengganti.'),
                 ],
                 [
                     'gambar' => 'pemandu-paham-medan',
                     'icon' => 'o-map',
-                    'judul' => 'Pemandu Paham Medan',
-                    'isi' => 'Tim kami hafal jalur, jam ramai, dan spot terbaik — sehingga waktu Anda tidak habis di jalan.',
+                    'judul' => __('Pemandu Paham Medan'),
+                    'isi' => __('Tim kami hafal jalur, jam ramai, dan spot terbaik — sehingga waktu Anda tidak habis di jalan.'),
                 ],
                 [
                     'gambar' => 'dibalas-cepat',
                     'icon' => 'o-chat-bubble-left-right',
-                    'judul' => 'Dibalas Cepat',
-                    'isi' => 'Pertanyaan dibalas setiap hari pukul 08.00–21.00 WIB, termasuk saat perjalanan berlangsung.',
+                    'judul' => __('Dibalas Cepat'),
+                    'isi' => __('Pertanyaan dibalas setiap hari pukul 08.00–21.00 WIB, termasuk saat perjalanan berlangsung.'),
                 ],
             ],
             'perjalanan' => [
-                ['tahun' => 'Awal', 'judul' => 'Berangkat dari hobi jalan-jalan', 'isi' => 'Orcha Journey lahir dari kebiasaan mengatur perjalanan bareng teman dan keluarga di sekitar Yogyakarta.'],
-                ['tahun' => 'Tumbuh', 'judul' => 'Melayani rombongan sekolah', 'isi' => 'Permintaan study tour membuat kami menambah armada bus dan menyiapkan pendamping di setiap kendaraan.'],
-                ['tahun' => 'Kini', 'judul' => 'Satu tim untuk semua kebutuhan', 'isi' => 'Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus — semuanya bisa diurus dalam satu pintu.'],
+                ['tahun' => __('Awal'), 'judul' => __('Berangkat dari hobi jalan-jalan'), 'isi' => __('Orcha Journey lahir dari kebiasaan mengatur perjalanan bareng teman dan keluarga di sekitar Yogyakarta.')],
+                ['tahun' => __('Tumbuh'), 'judul' => __('Melayani rombongan sekolah'), 'isi' => __('Permintaan study tour membuat kami menambah armada bus dan menyiapkan pendamping di setiap kendaraan.')],
+                ['tahun' => __('Kini'), 'judul' => __('Satu tim untuk semua kebutuhan'), 'isi' => __('Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus — semuanya bisa diurus dalam satu pintu.')],
             ],
             'partners' => Partner::all(),
         ];
@@ -60,12 +60,12 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
 }; ?>
 
 @php
-    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode('Halo Orcha Journey, saya ingin tahu lebih banyak tentang layanan Anda.');
+    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode(__('Halo Orcha Journey, saya ingin tahu lebih banyak tentang layanan Anda.'));
 @endphp
 
 <div>
-    <x-page-hero title="Tentang Kami" eyebrow="Kenali Orcha Journey"
-        subtitle="{{ config('orcha.slogan') }} Kami mengurus perjalanan dari rencana sampai pulang, supaya Anda tinggal menikmatinya."
+    <x-page-hero :title="__('Tentang Kami')" :eyebrow="__('Kenali Orcha Journey')"
+        subtitle="{{ __(config('orcha.slogan')) }} {{ __('Kami mengurus perjalanan dari rencana sampai pulang, supaya Anda tinggal menikmatinya.') }}"
         image="images/HERO/tentang-kami.webp" posisi="center 62%" />
 
     {{-- ======================================================================
@@ -86,25 +86,19 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
         <section class="panel-orcha">
             <div class="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
                 <div class="lg:col-span-6 reveal">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Cerita Kami</p>
-                    <h2 class="mt-3 judul-panel">Travel agent Yogyakarta yang tidak bikin repot.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Cerita Kami') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Travel agent Yogyakarta yang tidak bikin repot.') }}</h2>
 
                     {{-- Paragraf pembuka sengaja lebih besar. Empat paragraf
                          sepanjang ini dengan ukuran huruf yang sama persis
                          terbaca sebagai satu dinding tulisan — mata tidak punya
                          tempat memulai. --}}
                     <p class="mt-5 text-base leading-relaxed sm:text-lg text-slate-600">
-                        Liburan sering sudah melelahkan sebelum berangkat. Membandingkan harga sewa, menawar armada,
-                        menyusun rute yang masuk akal, memastikan tidak ada yang tertinggal di titik jemput — semua itu
-                        memakan malam-malam yang seharusnya dipakai untuk membayangkan tujuannya.
-                        <strong class="text-orcha-navy">Orcha Journey</strong> berdiri dari keluhan yang selalu sama
-                        itu.
+                        {{ __('Liburan sering sudah melelahkan sebelum berangkat. Membandingkan harga sewa, menawar armada, menyusun rute yang masuk akal, memastikan tidak ada yang tertinggal di titik jemput — semua itu memakan malam-malam yang seharusnya dipakai untuk membayangkan tujuannya.') }}
+                        <strong class="text-orcha-navy">Orcha Journey</strong> {{ __('berdiri dari keluhan yang selalu sama itu.') }}
                     </p>
                     <p class="mt-4 text-sm leading-relaxed sm:text-base text-slate-600">
-                        Bagian yang merepotkan kami yang ambil. Anda cukup menyebutkan tujuan, tanggal, dan berapa orang
-                        yang ikut; sisanya kami susun — itinerary, armada, pemandu, sampai titik jemput yang paling
-                        masuk akal untuk rombongan Anda. Yang sampai ke tangan Anda sudah berupa rencana yang tinggal
-                        dijalani, bukan setumpuk pilihan yang masih harus dipilah sendiri.
+                        {{ __('Bagian yang merepotkan kami yang ambil. Anda cukup menyebutkan tujuan, tanggal, dan berapa orang yang ikut; sisanya kami susun — itinerary, armada, pemandu, sampai titik jemput yang paling masuk akal untuk rombongan Anda. Yang sampai ke tangan Anda sudah berupa rencana yang tinggal dijalani, bukan setumpuk pilihan yang masih harus dipilah sendiri.') }}
                     </p>
                     {{-- Cerita nama dikeluarkan jadi KUTIPAN, bukan paragraf
                          biasa. Ini bagian paling kuat di halaman — ia menjelaskan
@@ -116,12 +110,10 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                             width="512" height="512"
                             class="absolute w-16 h-16 opacity-10 pointer-events-none select-none -bottom-1 right-2">
                         <blockquote class="relative text-sm leading-relaxed sm:text-base text-orcha-navy">
-                            Nama <strong>Orcha</strong> diambil dari orca — penjelajah samudra yang menempuh ribuan
-                            kilometer, selalu bergerak dalam kelompok, dan tidak pernah meninggalkan satu pun
-                            anggotanya.
+                            {{ __('Nama') }} <strong>Orcha</strong> {{ __('diambil dari orca — penjelajah samudra yang menempuh ribuan kilometer, selalu bergerak dalam kelompok, dan tidak pernah meninggalkan satu pun anggotanya.') }}
                         </blockquote>
                         <figcaption class="relative mt-2 text-sm font-bold text-orcha-amber">
-                            Rombongan berangkat utuh, pulang utuh.
+                            {{ __('Rombongan berangkat utuh, pulang utuh.') }}
                         </figcaption>
                     </figure>
 
@@ -149,23 +141,19 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                             <x-heroicon-o-shield-check class="w-5 h-5" />
                         </span>
                         <p class="text-sm leading-relaxed text-slate-600">
-                        Kami bukan usaha yang berdiri sendiri. Orcha Journey berada di bawah naungan
+                        {{ __('Kami bukan usaha yang berdiri sendiri. Orcha Journey berada di bawah naungan') }}
                         <a href="{{ config('orcha.perusahaan_situs') }}" target="_blank" rel="noopener"
-                            class="font-semibold underline text-orcha-toska decoration-orcha-mist underline-offset-4 hover:text-orcha-amber">{{ config('orcha.perusahaan') }}</a>,
-                        perusahaan yang bergerak di bidang pariwisata dan teknologi — di sisi digitalnya ada
-                        Reka Teknologi, saudara satu atap kami. Badan hukum itu pula yang tercantum sebagai penerima
-                        setiap pembayaran, jadi nama yang Anda baca di halaman ini sama dengan nama yang Anda temukan
-                        saat mentransfer.
+                            class="font-semibold underline text-orcha-toska decoration-orcha-mist underline-offset-4 hover:text-orcha-amber">{{ config('orcha.perusahaan') }}</a>{{ __(', perusahaan yang bergerak di bidang pariwisata dan teknologi — di sisi digitalnya ada Reka Teknologi, saudara satu atap kami. Badan hukum itu pula yang tercantum sebagai penerima setiap pembayaran, jadi nama yang Anda baca di halaman ini sama dengan nama yang Anda temukan saat mentransfer.') }}
                         </p>
                     </div>
 
                     <div class="flex flex-col gap-3 mt-7 sm:flex-row">
-                        <a href="{{ route('paket-wisata') }}" class="btn-orcha btn-orcha-sun">
+                        <a href="{{ tautan('paket-wisata') }}" class="btn-orcha btn-orcha-sun">
                             <x-heroicon-o-map class="w-5 h-5" />
-                            Lihat Paket Wisata
+                            {{ __('Lihat Paket Wisata') }}
                         </a>
-                        <a href="{{ route('kontak') }}" class="btn-orcha btn-orcha-outline">
-                            Hubungi Kami
+                        <a href="{{ tautan('kontak') }}" class="btn-orcha btn-orcha-outline">
+                            {{ __('Hubungi Kami') }}
                             <span class="btn-panah"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                         </a>
                     </div>
@@ -242,8 +230,8 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                 loading="lazy" width="512" height="512" class="cap-orca">
 
             <div class="relative max-w-2xl mb-6 sm:mb-8 reveal">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Kenapa Orcha</p>
-                <h2 class="mt-3 judul-panel">Empat hal yang kami pegang teguh.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Kenapa Orcha') }}</p>
+                <h2 class="mt-3 judul-panel">{{ __('Empat hal yang kami pegang teguh.') }}</h2>
             </div>
 
             <div class="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-4 sm:gap-4">
@@ -296,8 +284,8 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
         =============================================================== --}}
         <section class="panel-orcha">
             <div class="max-w-2xl mb-6 sm:mb-8 reveal">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Perjalanan Kami</p>
-                <h2 class="mt-3 judul-panel">Dari rombongan kecil ke rombongan satu sekolah.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Perjalanan Kami') }}</p>
+                <h2 class="mt-3 judul-panel">{{ __('Dari rombongan kecil ke rombongan satu sekolah.') }}</h2>
             </div>
 
             {{-- GARIS WAKTU, bukan tiga kartu sejajar.
@@ -366,7 +354,7 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                 <div class="mb-5 text-center">
                     <p class="label-bagian">
                         <span class="w-6 h-px bg-orcha-sun"></span>
-                        Mitra perjalanan
+                        {{ __('Mitra perjalanan') }}
                         <span class="w-6 h-px bg-orcha-sun"></span>
                     </p>
                 </div>
@@ -417,21 +405,21 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
             <div class="relative p-7 sm:p-10 lg:p-14">
                 <div class="max-w-2xl reveal">
                     <p class="label-bagian !text-orcha-sun">
-                        <span class="w-6 h-px bg-orcha-sun"></span> Siap kapan saja
+                        <span class="w-6 h-px bg-orcha-sun"></span> {{ __('Siap kapan saja') }}
                     </p>
                     <h2 class="mt-3 text-2xl font-extrabold leading-tight text-white font-heading sm:text-3xl lg:text-4xl">
-                        Mari jalan bareng Orcha Journey.
+                        {{ __('Mari jalan bareng Orcha Journey.') }}
                     </h2>
                     <p class="max-w-xl mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">
-                        Ceritakan rencana Anda, kami balas dengan itinerary dan rincian biaya di hari yang sama.
+                        {{ __('Ceritakan rencana Anda, kami balas dengan itinerary dan rincian biaya di hari yang sama.') }}
                     </p>
                     <div class="flex flex-col gap-3 mt-7 sm:flex-row">
                         <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-sun">
                             <x-bi-whatsapp class="w-5 h-5" />
-                            Chat via WhatsApp
+                            {{ __('Chat via WhatsApp') }}
                         </a>
-                        <a href="{{ route('kontak') }}" class="btn-orcha btn-orcha-ghost">
-                            Lihat Semua Kontak
+                        <a href="{{ tautan('kontak') }}" class="btn-orcha btn-orcha-ghost">
+                            {{ __('Lihat Semua Kontak') }}
                             <span class="btn-panah"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                         </a>
                     </div>

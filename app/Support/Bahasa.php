@@ -53,6 +53,23 @@ class Bahasa
     }
 
     /**
+     * Alamat sebuah rute dalam bahasa halaman yang SEDANG dibuka.
+     *
+     * Dipakai lewat penolong global tautan() supaya markahnya tetap terbaca.
+     * Rute yang belum punya kembaran Inggris dilayani alamat Indonesianya —
+     * itu satu-satunya yang ada, dan menautkannya ke /en yang belum terdaftar
+     * hanya akan memberi 404.
+     */
+    public static function tautan(string $nama, mixed $parameter = []): string
+    {
+        if (self::inggris() && Route::has('en.'.$nama)) {
+            return route('en.'.$nama, $parameter);
+        }
+
+        return route($nama, $parameter);
+    }
+
+    /**
      * Alamat halaman yang SAMA dalam bahasa satunya, atau null kalau halaman
      * ini belum punya versi terjemahannya.
      *

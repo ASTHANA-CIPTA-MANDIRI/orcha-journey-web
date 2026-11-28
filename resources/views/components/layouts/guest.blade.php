@@ -341,13 +341,13 @@
     // harus membaca satu per satu. Menu desktop tetap teks saja: berjajar
     // mendatar, ikon di situ justru menambah keramaian tanpa menambah petunjuk.
     $navLinks = [
-        ['label' => __('Beranda'), 'url' => route('home'), 'aktif' => request()->routeIs('home'), 'ikon' => 'heroicon-o-home'],
-        ['label' => __('Tentang Kami'), 'url' => route('tentang-kami'), 'aktif' => request()->routeIs('tentang-kami'), 'ikon' => 'heroicon-o-users'],
-        ['label' => __('Paket Wisata'), 'url' => route('paket-wisata'), 'aktif' => request()->routeIs('paket-wisata'), 'ikon' => 'heroicon-o-map'],
-        ['label' => __('Sewa Kendaraan'), 'url' => route('sewa-kendaraan'), 'aktif' => request()->routeIs('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
-        ['label' => __('Destinasi'), 'url' => route('destinasi'), 'aktif' => request()->routeIs('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
-        ['label' => 'Blog', 'url' => route('blog'), 'aktif' => request()->routeIs('blog*'), 'ikon' => 'heroicon-o-newspaper'],
-        ['label' => __('Kontak'), 'url' => route('kontak'), 'aktif' => request()->routeIs('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
+        ['label' => __('Beranda'), 'url' => tautan('home'), 'aktif' => request()->routeIs('home'), 'ikon' => 'heroicon-o-home'],
+        ['label' => __('Tentang Kami'), 'url' => tautan('tentang-kami'), 'aktif' => request()->routeIs('tentang-kami'), 'ikon' => 'heroicon-o-users'],
+        ['label' => __('Paket Wisata'), 'url' => tautan('paket-wisata'), 'aktif' => request()->routeIs('paket-wisata'), 'ikon' => 'heroicon-o-map'],
+        ['label' => __('Sewa Kendaraan'), 'url' => tautan('sewa-kendaraan'), 'aktif' => request()->routeIs('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
+        ['label' => __('Destinasi'), 'url' => tautan('destinasi'), 'aktif' => request()->routeIs('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
+        ['label' => 'Blog', 'url' => tautan('blog'), 'aktif' => request()->routeIs('blog*'), 'ikon' => 'heroicon-o-newspaper'],
+        ['label' => __('Kontak'), 'url' => tautan('kontak'), 'aktif' => request()->routeIs('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
     ];
 @endphp
 
@@ -388,7 +388,7 @@
             <div class="flex items-center justify-between gap-2 sm:gap-3">
 
                 {{-- 1. LAMBANG --}}
-                <a href="{{ route('home') }}"
+                <a href="{{ tautan('home') }}"
                     class="flex items-center gap-2 py-2 pl-2 pr-4 transition rounded-full shrink-0 sm:pr-5 gelembung group">
                     <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="Logo Orcha Journey" width="56" height="56"
                         fetchpriority="high" decoding="async"
@@ -629,17 +629,17 @@
                 <div class="lg:col-span-2">
                     <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Layanan') }}</h4>
                     <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('paket-wisata', 'open-trip') }}"
+                        <li><a href="{{ tautan('paket-wisata', 'open-trip') }}"
                                 class="transition hover:text-orcha-amber">Open Trip</a></li>
-                        <li><a href="{{ route('paket-wisata', 'private-trip') }}"
+                        <li><a href="{{ tautan('paket-wisata', 'private-trip') }}"
                                 class="transition hover:text-orcha-amber">Private Trip</a></li>
-                        <li><a href="{{ route('paket-wisata', 'study-tour') }}"
+                        <li><a href="{{ tautan('paket-wisata', 'study-tour') }}"
                                 class="transition hover:text-orcha-amber">Study Tour</a></li>
-                        <li><a href="{{ route('sewa-kendaraan', 'mobil') }}"
+                        <li><a href="{{ tautan('sewa-kendaraan', 'mobil') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Sewa Mobil') }}</a></li>
-                        <li><a href="{{ route('sewa-kendaraan', 'hiace') }}"
+                        <li><a href="{{ tautan('sewa-kendaraan', 'hiace') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Sewa HiAce') }}</a></li>
-                        <li><a href="{{ route('sewa-kendaraan', 'bus') }}"
+                        <li><a href="{{ tautan('sewa-kendaraan', 'bus') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Sewa Bus') }}</a></li>
                     </ul>
                 </div>
@@ -647,37 +647,37 @@
                 <div class="lg:col-span-2">
                     <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Jelajahi') }}</h4>
                     <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('home') }}" class="transition hover:text-orcha-amber">{{ __('Beranda') }}</a></li>
-                        <li><a href="{{ route('tentang-kami') }}" class="transition hover:text-orcha-amber">{{ __('Tentang Kami') }}</a></li>
-                        <li><a href="{{ route('destinasi') }}" class="transition hover:text-orcha-amber">{{ __('Destinasi') }}</a>
+                        <li><a href="{{ tautan('home') }}" class="transition hover:text-orcha-amber">{{ __('Beranda') }}</a></li>
+                        <li><a href="{{ tautan('tentang-kami') }}" class="transition hover:text-orcha-amber">{{ __('Tentang Kami') }}</a></li>
+                        <li><a href="{{ tautan('destinasi') }}" class="transition hover:text-orcha-amber">{{ __('Destinasi') }}</a>
                         </li>
-                        <li><a href="{{ route('testimoni') }}" class="transition hover:text-orcha-amber">{{ __('Testimoni') }}</a>
+                        <li><a href="{{ tautan('testimoni') }}" class="transition hover:text-orcha-amber">{{ __('Testimoni') }}</a>
                         </li>
-                        <li><a href="{{ route('blog') }}" class="transition hover:text-orcha-amber">Blog</a></li>
-                        <li><a href="{{ route('pendaftaran-open-trip') }}"
+                        <li><a href="{{ tautan('blog') }}" class="transition hover:text-orcha-amber">Blog</a></li>
+                        <li><a href="{{ tautan('pendaftaran-open-trip') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Daftar Open Trip') }}</a></li>
-                        <li><a href="{{ route('kontak') }}" class="transition hover:text-orcha-amber">{{ __('Kontak') }}</a></li>
+                        <li><a href="{{ tautan('kontak') }}" class="transition hover:text-orcha-amber">{{ __('Kontak') }}</a></li>
                     </ul>
                 </div>
 
                 <div class="lg:col-span-2">
                     <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Informasi') }}</h4>
                     <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('faq') }}" class="transition hover:text-orcha-amber">FAQ</a></li>
-                        <li><a href="{{ route('syarat-ketentuan') }}" class="transition hover:text-orcha-amber">{{ __('Syarat & Ketentuan') }}</a></li>
-                        <li><a href="{{ route('ketentuan-pembayaran') }}"
+                        <li><a href="{{ tautan('faq') }}" class="transition hover:text-orcha-amber">FAQ</a></li>
+                        <li><a href="{{ tautan('syarat-ketentuan') }}" class="transition hover:text-orcha-amber">{{ __('Syarat & Ketentuan') }}</a></li>
+                        <li><a href="{{ tautan('ketentuan-pembayaran') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Pembayaran & DP') }}</a></li>
-                        <li><a href="{{ route('kebijakan-pengembalian') }}"
+                        <li><a href="{{ tautan('kebijakan-pengembalian') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Pengembalian Dana') }}</a></li>
-                        <li><a href="{{ route('kebijakan-privasi') }}" class="transition hover:text-orcha-amber">{{ __('Kebijakan Privasi') }}</a></li>
+                        <li><a href="{{ tautan('kebijakan-privasi') }}" class="transition hover:text-orcha-amber">{{ __('Kebijakan Privasi') }}</a></li>
                         {{-- Paling atas di kelompok ini: "pesanan saya bagaimana?"
                              ditanyakan jauh lebih sering daripada ketiga formulir di
                              bawahnya, dan halaman ini juga pintu menuju ketiganya. --}}
-                        <li><a href="{{ route('lacak-pesanan') }}" class="transition hover:text-orcha-amber">{{ __('Lacak Pesanan Saya') }}</a></li>
-                        <li><a href="{{ route('riwayat-kesehatan') }}" class="transition hover:text-orcha-amber">{{ __('Riwayat Kesehatan Peserta') }}</a></li>
-                        <li><a href="{{ route('konfirmasi-pembayaran') }}"
+                        <li><a href="{{ tautan('lacak-pesanan') }}" class="transition hover:text-orcha-amber">{{ __('Lacak Pesanan Saya') }}</a></li>
+                        <li><a href="{{ tautan('riwayat-kesehatan') }}" class="transition hover:text-orcha-amber">{{ __('Riwayat Kesehatan Peserta') }}</a></li>
+                        <li><a href="{{ tautan('konfirmasi-pembayaran') }}"
                                 class="transition hover:text-orcha-amber">{{ __('Konfirmasi Pembayaran') }}</a></li>
-                        <li><a href="{{ route('pembatalan') }}" class="transition hover:text-orcha-amber">{{ __('Ajukan Pembatalan') }}</a></li>
+                        <li><a href="{{ tautan('pembatalan') }}" class="transition hover:text-orcha-amber">{{ __('Ajukan Pembatalan') }}</a></li>
                     </ul>
                 </div>
 
@@ -721,7 +721,7 @@
                     {{ __('Seluruh hak cipta dilindungi.') }}</p>
                 {{-- Slogannya, bukan nama kota: kotanya sudah tersebut di blok
                      alamat tepat di atas baris ini. --}}
-                <p>{{ config('orcha.slogan') }}</p>
+                <p>{{ __(config('orcha.slogan')) }}</p>
             </div>
         </div>
     </footer>

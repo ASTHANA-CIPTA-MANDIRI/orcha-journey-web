@@ -16,7 +16,7 @@
         'https://api.whatsapp.com/send?phone=' .
         config('orcha.whatsapp') .
         '&text=' .
-        rawurlencode("Halo Orcha Journey, saya tertarik paket {$paket->name} ({$paket->category_label}). Boleh minta detailnya?");
+        rawurlencode(__('Halo Orcha Journey, saya tertarik paket :nama (:kategori). Boleh minta detailnya?', ['nama' => $paket->name, 'kategori' => __($paket->category_label)]));
     $unggulan = $sorot || ($lencanaUnggulan && (bool) $paket->is_best_choice);
     $destinasi = collect($paket->destination_list ?? [])->filter()->values();
 @endphp
@@ -146,13 +146,13 @@
                     @if ($sorot)
                         <x-heroicon-s-fire class="w-4 h-4" />
                     @endif
-                    Terlaris
+                    {{ __('Terlaris') }}
                 </span>
             @endif
 
             <span
                 class="px-3 py-1 text-[0.7rem] font-bold tracking-wider uppercase rounded-full bg-white/90 text-orcha-amber backdrop-blur">
-                {{ $paket->category_label }}
+                {{ __($paket->category_label) }}
             </span>
         </div>
     </div>
@@ -278,12 +278,12 @@
         <div class="-mx-4 sm:-mx-5 mt-auto px-4 sm:px-5 pt-3 pb-4 sm:pb-5 bg-orcha-foam/55 border-t border-orcha-mist/50">
             <div class="flex items-end justify-between gap-3">
                 <div>
-                    <p class="text-[0.68rem] tracking-wide uppercase text-slate-400">Mulai dari</p>
+                    <p class="text-[0.68rem] tracking-wide uppercase text-slate-400">{{ __('Mulai dari') }}</p>
                     {{-- Angkanya NAVY, bukan jingga: tombol di bawahnya sudah jingga
                          pekat, dan dua jingga besar bersebelahan saling berebut. --}}
                     <p class="text-xl font-black leading-tight font-heading text-orcha-navy">
                         {{ $rupiah($paket->price) }}
-                        <span class="text-xs font-medium text-slate-500">/ orang</span>
+                        <span class="text-xs font-medium text-slate-500">{{ __('/ orang') }}</span>
                     </p>
                 </div>
 
@@ -302,17 +302,17 @@
              pendek. Tulisannya ikut dipendekkan supaya muat separuh lebar:
              "Lihat Detail & Itinerary" -> "Lihat Detail". --}}
             <div class="grid grid-cols-2 gap-2 mt-3">
-            <a href="{{ route('paket-detail', $paket->uuid) }}"
+            <a href="{{ tautan('paket-detail', $paket->uuid) }}"
                 class="btn-orcha !py-2.5 !text-sm {{ $unggulan ? 'btn-orcha-sun' : 'btn-orcha-primary' }}">
-                Lihat Detail
+                {{ __('Lihat Detail') }}
                 <x-heroicon-o-arrow-right class="w-4 h-4" />
             </a>
 
             @if ($paket->category === 'open_trip')
-                <a href="{{ route('pendaftaran-open-trip', ['paket' => $paket->uuid]) }}"
+                <a href="{{ tautan('pendaftaran-open-trip', ['paket' => $paket->uuid]) }}"
                     class="btn-orcha btn-orcha-outline !py-2.5 !text-sm">
                     <x-heroicon-o-pencil-square class="w-4 h-4" />
-                    Daftar
+                    {{ __('Daftar') }}
                 </a>
             @else
                 <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
