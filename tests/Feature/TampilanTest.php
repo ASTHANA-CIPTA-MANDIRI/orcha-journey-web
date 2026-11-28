@@ -1814,3 +1814,46 @@ test('semua halaman publik berkepala foto memakai rak panel', function () {
 
     expect($tertinggal)->toBe([], 'berkepala foto tetapi tanpa rak-panel: '.implode(', ', $tertinggal));
 });
+
+test('rak-panel hanya dipakai halaman yang PUNYA kepala foto', function () {
+    /*
+     | Kebalikan dari uji di atas, dan inilah yang kurang — cacatnya masuk
+     | lewat celah itu.
+     |
+     | .rak-panel memasang margin-top NEGATIF (clamp(-7rem, -7vw, -4rem))
+     | supaya panel pertama naik menindih foto kepala halaman. Bilah menunya
+     | `fixed`, jadi ia TIDAK memakan ruang alir: halaman tanpa foto kepala
+     | bergantung sepenuhnya pada jarak atas isinya sendiri untuk lolos dari
+     | bilah itu. Diberi rak-panel, isinya justru ditarik ke atas MASUK ke
+     | bawah bilah menu — judul dan ikonnya terpotong, halamannya tetap 200,
+     | dan tidak ada satu pun galat.
+     |
+     | Terjadi pada pembayaran-selesai saat seluruh halaman publik disapu ke
+     | rangka yang sama: ia satu-satunya yang tidak berkepala foto.
+     */
+    $salah = [];
+
+    $berkas = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator(resource_path('views'))
+    );
+
+    foreach ($berkas as $berkasnya) {
+        if ($berkasnya->getExtension() !== 'php') {
+            continue;
+        }
+
+        $isi = preg_replace('/\{\{--.*?--\}\}/s', '', file_get_contents($berkasnya->getPathname()));
+
+        if (! str_contains($isi, 'rak-panel')) {
+            continue;
+        }
+
+        // Dua bentuk kepala foto yang dipakai proyek ini: komponen bersama
+        // <x-page-hero> dan kabin beranda.
+        if (! str_contains($isi, 'x-page-hero') && ! str_contains($isi, 'hero-kabin')) {
+            $salah[] = str_replace(resource_path('views/'), '', $berkasnya->getPathname());
+        }
+    }
+
+    expect($salah)->toBe([], 'memakai rak-panel tanpa kepala foto: '.implode(', ', $salah));
+});

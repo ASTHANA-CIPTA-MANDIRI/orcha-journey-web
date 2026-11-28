@@ -148,15 +148,21 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
 @endphp
 
 <div>
-    {{-- rak-panel + panel-orcha: bahasa rupa yang SAMA dengan beranda, blog,
-         FAQ, dan testimoni.
+    {{-- TANPA rak-panel. Halaman ini satu-satunya yang tidak berkepala foto.
 
-         Sebelumnya halaman ini memakai .section-orcha di atas latar putih,
-         yang memberi jarak atas clamp(4rem, 9vw, 8.5rem) — di layar lebar itu
-         pita putih kosong setinggi hampir 150px antara foto kepala halaman
-         dan isi pertama — dan kotak-kotaknya memakai .card-orcha yang sudutnya
-         lebih tajam dan bingkainya kebiruan. --}}
-    <div class="container-orcha rak-panel pb-6">
+         .rak-panel memasang margin-top NEGATIF (clamp(-7rem, -7vw, -4rem))
+         supaya panel pertama naik menindih foto kepala halaman. Di halaman
+         yang tidak punya foto itu, yang ditindihnya justru bilah menu yang
+         menempel di atas — judul "Pembayaran berhasil" beserta centangnya
+         terpotong, dan halamannya tetap 200 tanpa satu pun galat.
+
+         Cacat ini masuk lewat sapuan rangka yang menyamakan seluruh halaman
+         publik; penyapunya memeriksa "berkepala foto harus ber-rak", tetapi
+         belum memeriksa kebalikannya. Sekarang keduanya dijaga. --}}
+    {{-- Jarak atasnya MELEBIHI tinggi bilah menu, diukur bukan dikira:
+         64px di layar 390 dan 68px di layar 1440. pt-24/sm:pt-28 (96/112px)
+         menyisakan ruang napas di atas kartunya. --}}
+    <div class="container-orcha pt-24 pb-6 sm:pt-28">
         <div class="max-w-2xl mx-auto">
 
             {{-- wire:poll hanya dipasang saat memang ada yang ditunggu. Halaman
