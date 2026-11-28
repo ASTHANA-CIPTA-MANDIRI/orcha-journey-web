@@ -183,6 +183,18 @@ Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
     Volt::route('/tour-packages/{kategori?}', 'public.paket-wisata.index')->name('paket-wisata');
     Volt::route('/contact', 'public.kontak.index')->name('kontak');
     Volt::route('/faq', 'public.informasi.faq')->name('faq');
+
+    /*
+     | Halaman detail didaftarkan LEBIH DULU daripada daftarnya, alasan yang
+     | sama persis seperti di sisi Indonesianya di atas: tanpa itu /blog
+     | menelan /blog/{slug}.
+     */
+    Volt::route('/destinations/{destinasi:slug}', 'public.destinasi.detail')->name('destinasi.detail');
+    Volt::route('/destinations', 'public.destinasi.index')->name('destinasi');
+    Volt::route('/blog/{artikel:slug}', 'public.blog.detail')->name('blog.detail');
+    Volt::route('/blog', 'public.blog.index')->name('blog');
+    Volt::route('/testimonials', 'public.testimoni.index')->name('testimoni');
+    Volt::route('/vehicle-rental/{jenis?}', 'public.sewa-kendaraan.index')->name('sewa-kendaraan');
 });
 
 /*

@@ -50,10 +50,10 @@ test('halaman tanpa kembaran tidak memajang pemilih bahasa', function (string $r
     $this->get(route($rute))
         ->assertOk()
         ->assertDontSee('hreflang="en"', false);
-})->with(['destinasi', 'blog', 'testimoni', 'sewa-kendaraan', 'lacak-pesanan']);
+})->with(['lacak-pesanan', 'riwayat-kesehatan', 'pembatalan', 'syarat-ketentuan']);
 
 test('Bahasa::padanan memulangkan null untuk rute yang belum punya kembaran', function () {
-    $this->get(route('destinasi'))->assertOk();
+    $this->get(route('lacak-pesanan'))->assertOk();
 
     // Di luar permintaan apa pun, tidak ada rute aktif — jangan sampai galat.
     expect(Bahasa::padanan())->toBeNull();
@@ -76,7 +76,11 @@ test('daftar halaman Inggris persis seperti yang sudah diterjemahkan', function 
         ->values()
         ->all();
 
-    expect($terdaftar)->toBe(['en.faq', 'en.home', 'en.kontak', 'en.paket-wisata', 'en.tentang-kami']);
+    expect($terdaftar)->toBe([
+        'en.blog', 'en.blog.detail', 'en.destinasi', 'en.destinasi.detail', 'en.faq',
+        'en.home', 'en.kontak', 'en.paket-wisata', 'en.sewa-kendaraan', 'en.tentang-kami',
+        'en.testimoni',
+    ]);
 });
 
 test('berkas terjemahan Inggris ada dan berupa JSON yang sah', function () {
@@ -195,7 +199,8 @@ test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function (
     }
 
     expect($tertinggal)->toBe([], "Masih ada kata Indonesia di {$alamat}: ".implode(', ', $tertinggal));
-})->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq']);
+})->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq',
+    '/en/destinations', '/en/blog', '/en/testimonials', '/en/vehicle-rental']);
 
 /** Berkas yang sudah dinyatakan punya versi Inggris. Tambah seiring terjemahannya. */
 function berkasSudahDiterjemahkan(): array
@@ -204,11 +209,20 @@ function berkasSudahDiterjemahkan(): array
         resource_path('views/components/layouts/guest.blade.php'),
         resource_path('views/components/page-hero.blade.php'),
         resource_path('views/components/paket-wisata/kartu.blade.php'),
+        resource_path('views/components/sewa-kendaraan/kartu.blade.php'),
+        resource_path('views/partials/paginasi-orcha.blade.php'),
+        app_path('Models/SewaKendaraan/Car.php'),
         resource_path('views/livewire/public/beranda/index.blade.php'),
         resource_path('views/livewire/public/tentang-kami/index.blade.php'),
         resource_path('views/livewire/public/paket-wisata/index.blade.php'),
         resource_path('views/livewire/public/kontak/index.blade.php'),
         resource_path('views/livewire/public/informasi/faq.blade.php'),
+        resource_path('views/livewire/public/destinasi/index.blade.php'),
+        resource_path('views/livewire/public/destinasi/detail.blade.php'),
+        resource_path('views/livewire/public/blog/index.blade.php'),
+        resource_path('views/livewire/public/blog/detail.blade.php'),
+        resource_path('views/livewire/public/testimoni/index.blade.php'),
+        resource_path('views/livewire/public/sewa-kendaraan/index.blade.php'),
     ];
 }
 

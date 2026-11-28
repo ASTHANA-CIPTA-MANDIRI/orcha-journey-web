@@ -665,7 +665,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                 </span>
                                 <span class="inline-flex items-center gap-1.5">
                                     <x-heroicon-s-user-group class="w-4 h-4 text-orcha-wave" />
-                                    Min. {{ $paketSorot->minimal_peserta ?: 6 }} orang
+                                    {{ __('Min. :jumlah orang', ['jumlah' => $paketSorot->minimal_peserta ?: 6]) }}
                                 </span>
                             </div>
 
@@ -686,7 +686,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                     <span class="text-lg font-black font-heading text-orcha-amber sm:text-xl">
                                         {{ $rupiah($paketSorot->price) }}
                                     </span>
-                                    <span class="text-xs text-slate-500">/orang</span>
+                                    <span class="text-xs text-slate-500">{{ __('/orang') }}</span>
                                 </span>
                                 <a href="{{ tautan('paket-detail', $paketSorot->uuid) }}"
                                     class="btn-orcha btn-orcha-sun !py-1.5 !pl-5 !pr-1.5 !text-sm">

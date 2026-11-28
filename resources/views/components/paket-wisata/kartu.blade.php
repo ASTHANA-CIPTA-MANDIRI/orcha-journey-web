@@ -220,7 +220,7 @@
 
             <span class="inline-flex items-center gap-1.5">
                 <x-heroicon-o-user-group class="w-4 h-4 shrink-0 text-orcha-sky" />
-                <span class="font-semibold text-orcha-navy">{{ $paket->minimal_peserta > 1 ? 'Min. ' . $paket->minimal_peserta . ' orang' : 'Bebas' }}</span>
+                <span class="font-semibold text-orcha-navy">{{ $paket->minimal_peserta > 1 ? __('Min. :jumlah orang', ['jumlah' => $paket->minimal_peserta]) : __('Bebas') }}</span>
             </span>
 
             @if ($paket->titik_jemput)

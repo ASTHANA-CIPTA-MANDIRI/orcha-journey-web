@@ -20,20 +20,20 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
     public function with(): array
     {
         $keterangan = [
-            'mobil' => 'Mobil keluarga dan city car untuk perjalanan harian. Bisa lepas kunci maupun dengan sopir.',
-            'hiace' => 'HiAce untuk rombongan 11–15 orang. Nyaman untuk perjalanan luar kota, selalu disertai sopir kami.',
-            'bus' => 'Bus sedang sampai big bus 59 kursi untuk study tour dan rombongan besar, lengkap dengan pendamping.',
+            'mobil' => __('Mobil keluarga dan city car untuk perjalanan harian. Bisa lepas kunci maupun dengan sopir.'),
+            'hiace' => __('HiAce untuk rombongan 11–15 orang. Nyaman untuk perjalanan luar kota, selalu disertai sopir kami.'),
+            'bus' => __('Bus sedang sampai big bus 59 kursi untuk study tour dan rombongan besar, lengkap dengan pendamping.'),
         ];
 
-        $label = $this->jenis ? config('orcha.jenis_kendaraan')[$this->jenis] : null;
+        $label = $this->jenis ? __(config('orcha.jenis_kendaraan')[$this->jenis]) : null;
 
         $tersedia = Car::where('is_available', true);
 
         return [
-            'judul' => $label ? "Sewa $label" : 'Sewa Kendaraan',
+            'judul' => $label ? __('Sewa :label', ['label' => $label]) : __('Sewa Kendaraan'),
             'keterangan' => $this->jenis
                 ? $keterangan[$this->jenis]
-                : 'Mobil harian, HiAce untuk rombongan kecil, sampai bus pariwisata besar. Semua unit dicek berkala dan bisa dipesan dengan sopir.',
+                : __('Mobil harian, HiAce untuk rombongan kecil, sampai bus pariwisata besar. Semua unit dicek berkala dan bisa dipesan dengan sopir.'),
             'jenisAktif' => $this->jenis,
             'jenisKendaraan' => config('orcha.jenis_kendaraan'),
             'cars' => (clone $tersedia)
@@ -47,11 +47,11 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
 }; ?>
 
 @php
-    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode('Halo Orcha Journey, saya ingin menyewa kendaraan. Boleh dibantu cek ketersediaannya?');
+    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode(__('Halo Orcha Journey, saya ingin menyewa kendaraan. Boleh dibantu cek ketersediaannya?'));
 @endphp
 
 <div>
-    <x-page-hero :title="$judul" eyebrow="Sewa Kendaraan" :subtitle="$keterangan"
+    <x-page-hero :title="$judul" :eyebrow="__('Sewa Kendaraan')" :subtitle="$keterangan"
         image="images/HERO/sewa-kendaraan.webp" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -60,14 +60,14 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
 
         <section class="panel-orcha">
             <div class="mb-8 tab-scroller">
-                <a href="{{ route('sewa-kendaraan') }}"
+                <a href="{{ tautan('sewa-kendaraan') }}"
                     class="tab-orcha {{ $jenisAktif === null ? 'tab-orcha-active' : '' }}">
-                    Semua Armada
+                    {{ __('Semua Armada') }}
                 </a>
                 @foreach ($jenisKendaraan as $kunci => $label)
-                    <a href="{{ route('sewa-kendaraan', $kunci) }}"
+                    <a href="{{ tautan('sewa-kendaraan', $kunci) }}"
                         class="tab-orcha {{ $jenisAktif === $kunci ? 'tab-orcha-active' : '' }}">
-                        {{ $label }}
+                        {{ __($label) }}
                         <span class="opacity-60">({{ $jumlahPerJenis[$kunci] }})</span>
                     </a>
                 @endforeach
@@ -76,13 +76,13 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
             @if ($cars->isEmpty())
                 <div class="text-center panel-orcha reveal">
                     <x-heroicon-o-truck class="w-12 h-12 mx-auto text-orcha-mist" />
-                    <p class="mt-3 font-semibold text-orcha-navy">Belum ada unit tersedia di kategori ini.</p>
-                    <p class="mt-1 text-sm text-slate-500">Tanyakan ketersediaan langsung — kami juga punya unit mitra.
+                    <p class="mt-3 font-semibold text-orcha-navy">{{ __('Belum ada unit tersedia di kategori ini.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Tanyakan ketersediaan langsung — kami juga punya unit mitra.') }}
                     </p>
                     <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
                         class="mt-5 btn-orcha btn-orcha-primary">
                         <x-bi-whatsapp class="w-5 h-5" />
-                        Cek Ketersediaan
+                        {{ __('Cek Ketersediaan') }}
                     </a>
                 </div>
             @else
@@ -105,8 +105,8 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
              berdiri sendiri tanpa ada yang mengatakan daftar apa itu. --}}
         <section class="panel-orcha panel-orcha-krem">
             <div class="max-w-2xl mb-6 sm:mb-8 reveal">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Rincian Sewa</p>
-                <h2 class="mt-3 judul-panel">Yang sudah dibayar, dan yang belum.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Rincian Sewa') }}</p>
+                <h2 class="mt-3 judul-panel">{{ __('Yang sudah dibayar, dan yang belum.') }}</h2>
             </div>
 
             <div class="grid gap-3 lg:grid-cols-2 sm:gap-4">
@@ -119,10 +119,10 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
                         <span class="grid rounded-lg w-9 h-9 shrink-0 place-items-center bg-orcha-toska/12 text-orcha-toska">
                             <x-heroicon-s-check-circle class="w-5 h-5" />
                         </span>
-                        Harga sewa sudah termasuk
+                        {{ __('Harga sewa sudah termasuk') }}
                     </h3>
                     <ul class="space-y-2.5 text-sm text-slate-600">
-                        @foreach (['Unit dalam kondisi bersih dan siap jalan', 'Perawatan dan pengecekan berkala', 'Asuransi kendaraan', 'Konsultasi rute perjalanan'] as $poin)
+                        @foreach ([__('Unit dalam kondisi bersih dan siap jalan'), __('Perawatan dan pengecekan berkala'), __('Asuransi kendaraan'), __('Konsultasi rute perjalanan')] as $poin)
                             <li class="flex items-start gap-2.5">
                                 {{-- Centang, bukan titik: bentuknya sendiri sudah
                                      mengatakan "termasuk" tanpa perlu dibaca. --}}
@@ -138,10 +138,10 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
                         <span class="grid rounded-lg w-9 h-9 shrink-0 place-items-center bg-orcha-sun/20 text-orcha-amber">
                             <x-heroicon-s-plus-circle class="w-5 h-5" />
                         </span>
-                        Belum termasuk
+                        {{ __('Belum termasuk') }}
                     </h3>
                     <ul class="space-y-2.5 text-sm text-slate-600">
-                        @foreach (['Sopir (bila memilih paket dengan sopir)', 'Bahan bakar selama perjalanan', 'Tol, parkir, dan tiket masuk lokasi', 'Penginapan dan makan sopir untuk perjalanan luar kota'] as $poin)
+                        @foreach ([__('Sopir (bila memilih paket dengan sopir)'), __('Bahan bakar selama perjalanan'), __('Tol, parkir, dan tiket masuk lokasi'), __('Penginapan dan makan sopir untuk perjalanan luar kota')] as $poin)
                             <li class="flex items-start gap-2.5">
                                 {{-- Tanda tambah: biayanya BERTAMBAH di luar harga
                                      sewa. Tanda silang akan terbaca sebagai
@@ -159,8 +159,7 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
                          yang benar adalah yang tertulis di kartu, karena itu
                          dibaca dari datanya. --}}
                     <p class="px-3 py-2.5 mt-4 text-xs rounded-xl text-slate-500 bg-orcha-foam">
-                        Sebagian unit ditawarkan all-in. Keterangan BBM, tol, dan parkir untuk tiap
-                        unit tertulis di kartunya masing-masing.
+                        {{ __('Sebagian unit ditawarkan all-in. Keterangan BBM, tol, dan parkir untuk tiap unit tertulis di kartunya masing-masing.') }}
                     </p>
                 </div>
             </div>
@@ -169,13 +168,12 @@ new #[Layout('components.layouts.guest')] #[Title('Sewa Kendaraan — Mobil, HiA
         <section class="panel-orcha">
             <div class="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left sm:justify-between">
                 <div>
-                    <p class="text-lg font-bold font-heading text-orcha-navy">Butuh beberapa unit sekaligus?</p>
-                    <p class="mt-1 text-sm text-slate-600">Untuk rombongan besar kami siapkan konvoi beberapa armada
-                        beserta pendampingnya.</p>
+                    <p class="text-lg font-bold font-heading text-orcha-navy">{{ __('Butuh beberapa unit sekaligus?') }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ __('Untuk rombongan besar kami siapkan konvoi beberapa armada beserta pendampingnya.') }}</p>
                 </div>
                 <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-sun">
                     <x-bi-whatsapp class="w-5 h-5" />
-                    Tanya Ketersediaan
+                    {{ __('Tanya Ketersediaan') }}
                 </a>
             </div>
         </section>

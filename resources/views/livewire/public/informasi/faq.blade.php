@@ -186,7 +186,7 @@ new #[Layout('components.layouts.guest')] #[Title('FAQ — Pertanyaan yang Serin
                                      kali: label yang sama di tiap panel berhenti
                                      memberi tahu apa pun. --}}
                                 <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span>
-                                    Bagian {{ $loop->iteration }} dari {{ count($kelompok) }}</p>
+                                    {{ __('Bagian :ke dari :total', ['ke' => $loop->iteration, 'total' => count($kelompok)]) }}</p>
                                 <h2 class="mt-2 judul-panel-kecil">{{ $grup['judul'] }}.</h2>
                             </div>
                         </div>

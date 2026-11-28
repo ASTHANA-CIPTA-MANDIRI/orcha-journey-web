@@ -104,7 +104,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
         'name' => $d->destination_name,
         'description' => $d->deskripsi ?: null,
         'image' => $galeri ?: null,
-        'url' => route('destinasi.detail', $d),
+        'url' => tautan('destinasi.detail', $d),
         'address' => array_filter([
             '@type' => 'PostalAddress',
             'addressLocality' => $d->daerah ?: null,
@@ -127,9 +127,9 @@ new #[Layout('components.layouts.guest')] class extends Component {
     <div class="container-orcha rak-panel pb-6">
         <div class="mx-auto max-w-5xl">
 
-            <nav class="mb-8 text-sm text-slate-500" aria-label="Remah roti">
-                <a href="{{ route('destinasi') }}" wire:navigate class="font-semibold text-orcha-ocean hover:underline">
-                    Destinasi Populer
+            <nav class="mb-8 text-sm text-slate-500" aria-label="{{ __('Remah roti') }}">
+                <a href="{{ tautan('destinasi') }}" wire:navigate class="font-semibold text-orcha-ocean hover:underline">
+                    {{ __('Destinasi Populer') }}
                 </a>
                 <span class="mx-2" aria-hidden="true">/</span>
                 <span>{{ $d->destination_name }}</span>
@@ -174,11 +174,11 @@ new #[Layout('components.layouts.guest')] class extends Component {
                     <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
                         class="btn-orcha btn-orcha-primary">
                         <x-bi-whatsapp class="w-5 h-5" />
-                        Tanya Paket ke Sini
+                        {{ __('Tanya Paket ke Sini') }}
                     </a>
 
-                    <a href="{{ route('paket-wisata') }}" wire:navigate class="btn-orcha btn-orcha-outline">
-                        Lihat Paket Wisata
+                    <a href="{{ tautan('paket-wisata') }}" wire:navigate class="btn-orcha btn-orcha-outline">
+                        {{ __('Lihat Paket Wisata') }}
                     </a>
                 </div>
             </div>
@@ -190,7 +190,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
 
                 <div class="grid gap-5 sm:grid-cols-3">
                     @foreach ($sekitar as $lain)
-                        <a href="{{ route('destinasi.detail', $lain) }}" wire:navigate
+                        <a href="{{ tautan('destinasi.detail', $lain) }}" wire:navigate
                             class="flex flex-col overflow-hidden card-orcha group">
                             <div class="overflow-hidden aspect-[4/3]">
                                 <img src="{{ $lain->main_photo ?: asset('images/pantai-senja.webp') }}"

@@ -110,7 +110,7 @@ class Car extends Model
      */
     public function getTypeLabelAttribute(): string
     {
-        return config('orcha.jenis_kendaraan')[$this->type] ?? 'Mobil';
+        return __(config('orcha.jenis_kendaraan')[$this->type] ?? 'Mobil');
     }
 
     /**
@@ -482,7 +482,7 @@ class Car extends Model
 
         foreach ((array) config('orcha.pos_operasional', []) as $pos => $label) {
             $hasil[$pos] = [
-                'label' => $label,
+                'label' => __($label),
                 'termasuk' => (bool) $this->{$this->medan("termasuk_{$pos}", $luarKota)},
                 'biaya' => (int) $this->{$this->medan("biaya_{$pos}", $luarKota)},
             ];
@@ -589,11 +589,11 @@ class Car extends Model
         $ditanggung = $rincian->reject(fn ($pos) => $pos['termasuk'])->pluck('label');
 
         if ($termasuk->isEmpty()) {
-            return self::awalKapital(self::rangkai($ditanggung->all()).' ditanggung penyewa');
+            return self::awalKapital(__(':pos ditanggung penyewa', ['pos' => self::rangkai($ditanggung->all())]));
         }
 
         $total = $this->biayaOperasionalTotal($luarKota);
-        $kalimat = self::awalKapital(self::rangkai($termasuk->all()).' termasuk'
+        $kalimat = self::awalKapital(__(':pos termasuk', ['pos' => self::rangkai($termasuk->all())])
             .($total > 0 ? ' (+'.$this->rupiah($total).'/hari)' : ''));
 
         // Pos yang ditanggung penyewa ikut disebut. Menyebut yang termasuk saja
@@ -601,7 +601,7 @@ class Car extends Model
         // bisa dijadikan pegangan saat menagih.
         return $ditanggung->isEmpty()
             ? $kalimat
-            : $kalimat.' · '.self::rangkai($ditanggung->all()).' ditanggung penyewa';
+            : $kalimat.' · '.__(':pos ditanggung penyewa', ['pos' => self::rangkai($ditanggung->all())]);
     }
 
     public function getOperasionalLabelAttribute(): string
@@ -627,15 +627,15 @@ class Car extends Model
             ->all();
 
         if ($this->termasukSopir($luarKota)) {
-            $termasuk[] = 'sopir';
+            $termasuk[] = __('sopir');
         }
 
         $kalimat = $termasuk === []
-            ? 'semuanya ditanggung penyewa'
-            : self::rangkai($termasuk).' termasuk';
+            ? __('semuanya ditanggung penyewa')
+            : __(':pos termasuk', ['pos' => self::rangkai($termasuk)]);
 
         if (! $this->termasukSopir($luarKota) && $this->hargaSopir($luarKota)) {
-            $kalimat .= ' · sopir +'.$this->rupiah($this->hargaSopir($luarKota)).'/hari';
+            $kalimat .= ' · '.__('sopir +:tarif/hari', ['tarif' => $this->rupiah($this->hargaSopir($luarKota))]);
         }
 
         return $kalimat;
@@ -679,8 +679,8 @@ class Car extends Model
         $akhir = array_pop($bagian);
 
         return count($bagian) === 1
-            ? $bagian[0].' dan '.$akhir
-            : implode(', ', $bagian).', dan '.$akhir;
+            ? $bagian[0].' '.__('dan').' '.$akhir
+            : implode(', ', $bagian).', '.__('dan').' '.$akhir;
     }
 
     /**
@@ -704,17 +704,17 @@ class Car extends Model
     public function sopirLabel(bool $luarKota = false): string
     {
         if ($this->termasukSopir($luarKota)) {
-            return 'Harga sudah termasuk sopir';
+            return __('Harga sudah termasuk sopir');
         }
 
         if ($this->hargaSopir($luarKota)) {
-            return 'Sopir +'.$this->rupiah($this->hargaSopir($luarKota)).'/hari';
+            return __('Sopir +:tarif/hari', ['tarif' => $this->rupiah($this->hargaSopir($luarKota))]);
         }
 
         // Unit yang selalu dengan sopir TIDAK boleh sampai di sini: validasinya
         // mewajibkan salah satu dari kedua keadaan di atas. Kalimat ini untuk
         // unit lepas kunci yang memang tidak melayani sewa dengan sopir.
-        return 'Tanpa sopir';
+        return __('Tanpa sopir');
     }
 
     public function getSopirLabelAttribute(): string

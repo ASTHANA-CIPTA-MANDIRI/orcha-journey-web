@@ -1704,7 +1704,9 @@ test('halaman FAQ memakai rak panel beranda, dan pertanyaannya jadi baris di dal
      | diulang lima kali. Label yang sama di tiap panel berhenti memberi tahu
      | apa pun, dan hanya menambah satu baris yang harus dilewati mata.
      */
-    expect($blade)->toContain('Bagian {{ $loop->iteration }}');
+    // Teksnya kini dibungkus __() karena FAQ sudah dua bahasa; yang dijaga
+    // tetap sama — labelnya menyebut NOMOR bagiannya.
+    expect($blade)->toContain("__('Bagian :ke dari :total', ['ke' => \$loop->iteration");
 
     $css = preg_replace('#/\*.*?\*/#s', '', file_get_contents(resource_path('css/new-homepage.css')));
 

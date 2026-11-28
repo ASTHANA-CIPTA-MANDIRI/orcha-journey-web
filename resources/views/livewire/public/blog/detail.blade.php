@@ -57,7 +57,7 @@ new #[Layout('components.layouts.guest')] class extends Component
 
 @php
     $a = $artikel;
-    $url = route('blog.detail', $a);
+    $url = tautan('blog.detail', $a);
 
     /*
      | Data terstruktur BlogPosting — dibaca Google untuk menampilkan tanggal
@@ -135,11 +135,11 @@ new #[Layout('components.layouts.guest')] class extends Component
                              publik dan hasil pencarian. Kolomnya tetap ada untuk
                              keperluan admin sendiri. --}}
                         @if ($a->kategori_label)
-                            <a href="{{ route('blog', ['kategori' => $a->kategori]) }}" class="orc-art-kat-tautan">
+                            <a href="{{ tautan('blog', ['kategori' => $a->kategori]) }}" class="orc-art-kat-tautan">
                                 <x-bi-tag-fill class="w-3.5 h-3.5" /> {{ $a->kategori_label }}
                             </a>
                         @endif
-                        <span><x-bi-person-circle class="w-4 h-4" /> Tim Orcha Journey</span>
+                        <span><x-bi-person-circle class="w-4 h-4" /> {{ __('Tim Orcha Journey') }}</span>
                         <span><x-bi-calendar3 class="w-4 h-4" />
                             <time datetime="{{ $a->terbit_pada?->toDateString() }}">{{ $a->tanggal_terbit }}</time>
                         </span>
@@ -195,12 +195,12 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                     <div class="orc-art-kaki">
                         <div class="orc-bagi">
-                            <span class="label">Bagikan:</span>
-                            <a class="wa" target="_blank" rel="noopener" title="WhatsApp"
+                            <span class="label">{{ __('Bagikan:') }}</span>
+                            <a class="wa" target="_blank" rel="noopener" title="{{ __('WhatsApp') }}"
                                 href="https://wa.me/?text={{ urlencode($a->judul . ' — ' . $url) }}">
                                 <x-bi-whatsapp class="w-5 h-5" />
                             </a>
-                            <a class="fb" target="_blank" rel="noopener" title="Facebook"
+                            <a class="fb" target="_blank" rel="noopener" title="{{ __('Facebook') }}"
                                 href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($url) }}">
                                 <x-bi-facebook class="w-5 h-5" />
                             </a>
@@ -217,15 +217,15 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     tersalin = true;
                                     setTimeout(() => tersalin = false, 1500);
                                 })"
-                                :title="tersalin ? 'Tautan tersalin' : 'Salin tautan'">
+                                :title="tersalin ? @js(__('Tautan tersalin')) : @js(__('Salin tautan'))">
                                 <template x-if="!tersalin"><span><x-bi-link-45deg class="w-5 h-5" /></span></template>
                                 <template x-if="tersalin"><span><x-bi-check-lg class="w-5 h-5" /></span></template>
                             </button>
                         </div>
 
-                        <a href="{{ route('blog') }}" class="orc-kembali">
+                        <a href="{{ tautan('blog') }}" class="orc-kembali">
                             <x-bi-arrow-left class="w-4 h-4" />
-                            Kembali ke Blog
+                            {{ __('Kembali ke Blog') }}
                         </a>
                     </div>
                 </article>
@@ -236,11 +236,11 @@ new #[Layout('components.layouts.guest')] class extends Component
                         <div class="orc-kartu-samping">
                             <div class="judul">
                                 <x-bi-collection class="w-5 h-5" />
-                                Bacaan Lainnya
+                                {{ __('Bacaan Lainnya') }}
                             </div>
 
                             @foreach ($lainnya as $lain)
-                                <a href="{{ route('blog.detail', $lain) }}" class="orc-samping-pos">
+                                <a href="{{ tautan('blog.detail', $lain) }}" class="orc-samping-pos">
                                     {{-- Bidang sampul yang SAMA dengan kartu di daftar
                                          /blog: artikel tanpa sampul tampil sebagai
                                          bidang berlambang, bukan foto pantai yang
@@ -258,17 +258,16 @@ new #[Layout('components.layouts.guest')] class extends Component
                     {{-- Ajakan yang nyambung dengan isi blog: yang membaca panduan
                          perjalanan sedang menimbang mau berangkat ke mana. --}}
                     <div class="orc-kartu-ajakan">
-                        <h4>Siap berangkat?</h4>
-                        <p>Lihat paket open trip, private trip, dan study tour Orcha Journey — harganya sudah termasuk
-                            transportasi, pemandu, dan tiket masuk.</p>
-                        <a href="{{ route('paket-wisata') }}" class="tombol">
+                        <h4>{{ __('Siap berangkat?') }}</h4>
+                        <p>{{ __('Lihat paket open trip, private trip, dan study tour Orcha Journey — harganya sudah termasuk transportasi, pemandu, dan tiket masuk.') }}</p>
+                        <a href="{{ tautan('paket-wisata') }}" class="tombol">
                             <x-bi-map class="w-4 h-4" />
-                            Lihat Paket Wisata
+                            {{ __('Lihat Paket Wisata') }}
                         </a>
                         <a href="https://api.whatsapp.com/send?phone={{ config('orcha.whatsapp') }}&text={{ rawurlencode('Halo Orcha Journey, saya baru membaca artikel "' . $a->judul . '" dan ingin bertanya.') }}"
                             target="_blank" rel="noopener" class="wa">
                             <x-bi-whatsapp class="w-4 h-4" />
-                            atau tanya lewat WhatsApp
+                            {{ __('atau tanya lewat WhatsApp') }}
                         </a>
                     </div>
                 </aside>

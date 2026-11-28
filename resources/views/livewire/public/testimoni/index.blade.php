@@ -61,10 +61,10 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
             'isi' => ['required', 'string', 'min:20', 'max:1000'],
             'nilai' => ['required', 'integer', 'min:1', 'max:5'],
         ], [], [
-            'kode' => 'kode pesanan',
-            'empatDigit' => '4 digit WhatsApp',
-            'isi' => 'cerita perjalanan',
-            'nilai' => 'penilaian',
+            'kode' => __('kode pesanan'),
+            'empatDigit' => __('4 digit WhatsApp'),
+            'isi' => __('cerita perjalanan'),
+            'nilai' => __('penilaian'),
         ]);
 
         $pesanan = PemilikPesanan::cariTerbatas($this->kode, $this->empatDigit, request()->ip());
@@ -72,7 +72,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
         if (! $pesanan) {
             // Satu pesan untuk kedua kegagalan — pembeda apa pun mengubah
             // halaman ini jadi alat pemeriksa kode.
-            $this->addError('kode', 'Kode pesanan dan empat digit WhatsApp tidak cocok. Keduanya ada di email yang Anda terima saat memesan.');
+            $this->addError('kode', __('Kode pesanan dan empat digit WhatsApp tidak cocok. Keduanya ada di email yang Anda terima saat memesan.'));
 
             return;
         }
@@ -85,7 +85,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
          | ada satu pun tanda bahwa itu orang yang sama.
          */
         if (Testimoni::where('kode_pesanan', $pesanan->kode)->exists()) {
-            $this->addError('kode', 'Testimoni untuk pesanan ini sudah pernah dikirim. Terima kasih!');
+            $this->addError('kode', __('Testimoni untuk pesanan ini sudah pernah dikirim. Terima kasih!'));
 
             return;
         }
@@ -132,8 +132,8 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
 @endphp
 
 <div>
-    <x-page-hero title="Testimoni Pelanggan" eyebrow="Apa Kata Mereka"
-        subtitle="Semua ulasan dari peserta open trip, private trip, study tour, dan penyewa armada Orcha Journey."
+    <x-page-hero :title="__('Testimoni Pelanggan')" :eyebrow="__('Apa Kata Mereka')"
+        subtitle="{{ __('Semua ulasan dari peserta open trip, private trip, study tour, dan penyewa armada Orcha Journey.') }}"
         image="images/HERO/testimoni.webp" posisi="center 60%" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -149,7 +149,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
         {{-- Ringkasan penilaian --}}
         <div class="grid gap-4 sm:gap-5 lg:grid-cols-12">
                 <div class="text-center panel-orcha reveal lg:col-span-4">
-                    <p class="label-bagian justify-center"><span class="w-6 h-px bg-orcha-sun"></span> Nilai</p>
+                    <p class="label-bagian justify-center"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Nilai') }}</p>
                     <p class="mt-3 angka-nilai">
                         {{ number_format($rataRata, 1, ',', '.') }}</p>
                     <div class="flex items-center justify-center gap-1 mt-2">
@@ -158,12 +158,12 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                                 class="w-5 h-5 {{ $i < round($rataRata) ? 'text-orcha-sun' : 'text-slate-200' }}" />
                         @endfor
                     </div>
-                    <p class="mt-3 text-sm text-slate-500">dari {{ $total }} ulasan pelanggan</p>
+                    <p class="mt-3 text-sm text-slate-500">{{ __('dari :jumlah ulasan pelanggan', ['jumlah' => $total]) }}</p>
                 </div>
 
                 <div class="panel-orcha reveal lg:col-span-8">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Sebaran</p>
-                    <h2 class="mt-3 mb-5 judul-panel-kecil">Berapa bintang yang mereka beri.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Sebaran') }}</p>
+                    <h2 class="mt-3 mb-5 judul-panel-kecil">{{ __('Berapa bintang yang mereka beri.') }}</h2>
 
                     <div class="space-y-2.5">
                         @foreach ($sebaran as $baris)
@@ -194,17 +194,17 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
         <div class="panel-orcha reveal">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <label class="relative w-full lg:max-w-sm">
-                    <span class="sr-only">Cari testimoni</span>
+                    <span class="sr-only">{{ __('Cari testimoni') }}</span>
                     <x-heroicon-o-magnifying-glass
                         class="absolute w-5 h-5 -translate-y-1/2 left-4 top-1/2 text-slate-400" />
                     <input type="search" wire:model.live.debounce.400ms="search"
-                        placeholder="Cari nama atau isi ulasan..."
+                        placeholder="{{ __('Cari nama atau isi ulasan...') }}"
                         class="w-full py-3 pr-4 text-sm bg-white border pl-11 rounded-2xl border-orcha-foam focus:border-orcha-sky focus:outline-none focus:ring-2 focus:ring-orcha-sky/25">
                 </label>
 
                 <div class="tab-scroller lg:justify-end">
                     <button type="button" wire:click="$set('rating', '')"
-                        class="tab-orcha {{ $rating === '' ? 'tab-orcha-active' : '' }}">Semua</button>
+                        class="tab-orcha {{ $rating === '' ? 'tab-orcha-active' : '' }}">{{ __('Semua') }}</button>
                     @foreach ([5, 4, 3, 2, 1] as $bintang)
                         <button type="button" wire:click="$set('rating', '{{ $bintang }}')"
                             class="tab-orcha {{ (int) $rating === $bintang ? 'tab-orcha-active' : '' }}">
@@ -221,10 +221,10 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                 <span class="grid mx-auto w-14 h-14 place-items-center rounded-2xl ubin-toska">
                     <x-heroicon-o-chat-bubble-left-right class="w-7 h-7" />
                 </span>
-                <p class="mt-4 font-bold text-orcha-navy">Tidak ada testimoni yang cocok.</p>
-                <p class="mt-1 text-sm text-slate-500">Coba ubah kata kunci atau pilih bintang lain.</p>
+                <p class="mt-4 font-bold text-orcha-navy">{{ __('Tidak ada testimoni yang cocok.') }}</p>
+                <p class="mt-1 text-sm text-slate-500">{{ __('Coba ubah kata kunci atau pilih bintang lain.') }}</p>
                 <button type="button" wire:click="resetFilter" class="mt-5 btn-orcha btn-orcha-outline">
-                    Tampilkan Semua
+                    {{ __('Tampilkan Semua') }}
                 </button>
             </div>
         @else
@@ -288,9 +288,9 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                                              dicari calon pembeli. --}}
                                         @if ($testimoni->terverifikasi)
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[.65rem] font-bold rounded-full text-emerald-700 bg-emerald-100"
-                                                title="Ditulis pelanggan yang pesanannya terverifikasi">
+                                                title="{{ __('Ditulis pelanggan yang pesanannya terverifikasi') }}">
                                                 <x-heroicon-s-check-badge class="w-3 h-3" />
-                                                Terverifikasi
+                                                {{ __('Terverifikasi') }}
                                             </span>
                                         @endif
                                     </p>
@@ -322,11 +322,9 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
             <div class="panel-orcha panel-orcha-krem reveal" id="kirim-testimoni">
                 @if ($terkirim)
                     <div class="text-center">
-                        <p class="text-lg font-bold font-heading text-orcha-navy">Terima kasih — ceritanya sudah kami
-                            terima.</p>
+                        <p class="text-lg font-bold font-heading text-orcha-navy">{{ __('Terima kasih — ceritanya sudah kami terima.') }}</p>
                         <p class="mt-2 text-sm text-slate-600">
-                            Tim kami membacanya dulu sebelum ditayangkan di halaman ini. Biasanya tidak sampai satu
-                            hari kerja.
+                            {{ __('Tim kami membacanya dulu sebelum ditayangkan di halaman ini. Biasanya tidak sampai satu hari kerja.') }}
                         </p>
                     </div>
                 @else
@@ -354,16 +352,15 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                                 <x-heroicon-o-pencil-square class="w-6 h-6" />
                             </span>
 
-                            <p class="mt-4 label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Cerita Anda</p>
-                            <h2 class="mt-3 judul-panel-kecil">Sudah jalan bersama kami?</h2>
+                            <p class="mt-4 label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Cerita Anda') }}</p>
+                            <h2 class="mt-3 judul-panel-kecil">{{ __('Sudah jalan bersama kami?') }}</h2>
                             <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                                Tuliskan ceritanya di sini. Kami perlu kode pesanan Anda supaya yang tayang di
-                                halaman ini benar-benar datang dari yang pernah berangkat.
+                                {{ __('Tuliskan ceritanya di sini. Kami perlu kode pesanan Anda supaya yang tayang di halaman ini benar-benar datang dari yang pernah berangkat.') }}
                             </p>
 
                             <p class="mt-4 lencana-aman">
                                 <x-heroicon-s-check-badge class="w-4 h-4" />
-                                <span>Yang kodenya cocok ditandai Terverifikasi.</span>
+                                <span>{{ __('Yang kodenya cocok ditandai Terverifikasi.') }}</span>
                             </p>
 
                         </div>
@@ -373,7 +370,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                          sama seperti pencari pesanan di halaman pembayaran. --}}
                     <div class="grid gap-4 sm:grid-cols-5">
                         <div class="sm:col-span-3">
-                            <label for="ts-kode" class="label-orcha">Kode pesanan <x-wajib /></label>
+                            <label for="ts-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                             <input id="ts-kode" type="text" wire:model="kode" maxlength="30"
                                 placeholder="OT-3108-K7QMXV" class="uppercase isian-orcha @error('kode') isian-galat @enderror">
                             @error('kode')
@@ -382,7 +379,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label for="ts-digit" class="label-orcha">4 digit WhatsApp <x-wajib /></label>
+                            <label for="ts-digit" class="label-orcha">{{ __('4 digit WhatsApp') }} <x-wajib /></label>
                             <input id="ts-digit" type="text" inputmode="numeric" wire:model="empatDigit" maxlength="4"
                                 placeholder="7890"
                                 class="isian-orcha tracking-[.4em] font-bold text-center @error('empatDigit') isian-galat @enderror">
@@ -393,11 +390,11 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                     </div>
 
                     <div class="mt-4">
-                        <label class="label-orcha">Penilaian <x-wajib /></label>
+                        <label class="label-orcha">{{ __('Penilaian') }} <x-wajib /></label>
                         {{-- Bintangnya tombol sungguhan, bukan gambar yang diklik:
                              yang memakai papan ketik dan pembaca layar harus bisa
                              memilih nilainya juga. --}}
-                        <div class="flex gap-1 mt-1" role="group" aria-label="Penilaian">
+                        <div class="flex gap-1 mt-1" role="group" aria-label="{{ __('Penilaian') }}">
                             @foreach (range(1, 5) as $bintang)
                                 <button type="button" wire:click="$set('nilai', {{ $bintang }})"
                                     aria-label="{{ $bintang }} bintang"
@@ -418,9 +415,9 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                     </div>
 
                     <div class="mt-4">
-                        <label for="ts-isi" class="label-orcha">Cerita perjalanan Anda <x-wajib /></label>
+                        <label for="ts-isi" class="label-orcha">{{ __('Cerita perjalanan Anda') }} <x-wajib /></label>
                         <textarea id="ts-isi" wire:model="isi" rows="4" maxlength="1000"
-                            placeholder="Apa yang paling berkesan? Bagaimana sopir dan armadanya?"
+                            placeholder="{{ __('Apa yang paling berkesan? Bagaimana sopir dan armadanya?') }}"
                             class="isian-orcha @error('isi') isian-galat @enderror"></textarea>
                         @error('isi')
                             <p class="galat-orcha">{{ $message }}</p>
@@ -428,8 +425,8 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                     </div>
 
                     <button type="button" wire:click="kirim" class="w-full mt-5 btn-orcha btn-orcha-sun sm:w-auto">
-                        <span wire:loading.remove wire:target="kirim">Kirim Testimoni</span>
-                        <span wire:loading wire:target="kirim">Mengirim…</span>
+                        <span wire:loading.remove wire:target="kirim">{{ __('Kirim Testimoni') }}</span>
+                        <span wire:loading wire:target="kirim">{{ __('Mengirim…') }}</span>
                     </button>
                         </div>
 
@@ -437,7 +434,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                             <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
                                 class="inline-flex btn-orcha btn-orcha-outline">
                                 <x-bi-whatsapp class="w-5 h-5" />
-                                Lewat WhatsApp
+                                {{ __('Lewat WhatsApp') }}
                             </a>
                         </div>
                     </div>

@@ -22,8 +22,8 @@
     // ia yang jadi angka utama; sisanya keterangan tambahan yang tidak semua
     // unit punya.
     $tarifLain = collect([
-        ['Per jam', $kendaraan->harga_per_jam],
-        ['Paket 12 jam', $kendaraan->harga_12_jam],
+        [__('Per jam'), $kendaraan->harga_per_jam],
+        [__('Paket 12 jam'), $kendaraan->harga_12_jam],
     ])->filter(fn ($baris) => (float) $baris[1] > 0);
 
     $operasionalTermasuk = collect($kendaraan->rincian_operasional)->contains('termasuk', true);
@@ -65,7 +65,7 @@
                      yang mencari unit lepas kunci berhak tahu sebelum mengisi apa pun. --}}
                 <span
                     class="px-3 py-1 text-xs font-bold rounded-full bg-orcha-sun/95 text-orcha-navy backdrop-blur">
-                    Selalu dengan sopir
+                    {{ __('Selalu dengan sopir') }}
                 </span>
             @endunless
         </div>
@@ -117,7 +117,7 @@
                 {{-- capacity berisi kursi PENUMPANG, jadi inilah angka yang boleh
                      dijanjikan. Kursi totalnya disebut dalam tanda kurung hanya
                      bila berbeda, yaitu saat satu kursi terpakai sopir. --}}
-                {{ $kendaraan->capacity }} penumpang
+                {{ __(':jumlah penumpang', ['jumlah' => $kendaraan->capacity]) }}
                 @unless ($kendaraan->lepas_kunci)
                     <span class="text-xs text-slate-400">({{ $kendaraan->kursi_total }} kursi)</span>
                 @endunless
@@ -146,7 +146,7 @@
 
                  whitespace-nowrap pada angka: "Rp 250.000" tidak pernah boleh
                  patah di antara "Rp" dan nominalnya. --}}
-            <p class="text-[0.68rem] font-semibold tracking-wide uppercase text-slate-500">Per hari (24 jam)</p>
+            <p class="text-[0.68rem] font-semibold tracking-wide uppercase text-slate-500">{{ __('Per hari (24 jam)') }}</p>
             <p class="mt-0.5 text-2xl font-black leading-none whitespace-nowrap font-heading text-orcha-navy tabular">
                 {{ $rupiah($kendaraan->price_per_day) }}
             </p>
@@ -175,7 +175,7 @@
                                  dihitung harian, jadi satuannya tetap disebut. --}}
                             <span class="inline-flex items-center gap-1 text-slate-500">
                                 <x-heroicon-o-map-pin class="w-3.5 h-3.5 shrink-0 text-orcha-ocean" />
-                                Luar kota per hari
+                                {{ __('Luar kota per hari') }}
                             </span>
                             <span class="font-bold text-orcha-ocean tabular">
                                 {{ $rupiah($kendaraan->harga_luar_kota) }}
@@ -206,7 +206,7 @@
              menyuruh penyewa mencari perbedaan yang tidak ada. --}}
         @if ($kendaraan->beda_aturan_luar_kota)
             <ul class="mt-4 space-y-2 text-xs text-slate-500">
-                @foreach ([['Dalam kota', $kendaraan->ringkasan_dalam_kota, 'o-building-office-2'], ['Luar kota', $kendaraan->ringkasan_luar_kota, 'o-map-pin']] as [$wilayah, $ringkasan, $ikon])
+                @foreach ([['Dalam kota', $kendaraan->ringkasan_dalam_kota, 'o-building-office-2'], [__('Luar kota'), $kendaraan->ringkasan_luar_kota, 'o-map-pin']] as [$wilayah, $ringkasan, $ikon])
                     <li class="flex items-start gap-1.5">
                         <x-dynamic-component :component="'heroicon-' . $ikon"
                             class="w-4 h-4 mt-px shrink-0 text-orcha-sun" />
@@ -242,10 +242,10 @@
             </ul>
         @endif
 
-        <a href="{{ route('sewa-kendaraan.pesan', ['unit' => $kendaraan->uuid]) }}"
+        <a href="{{ tautan('sewa-kendaraan.pesan', ['unit' => $kendaraan->uuid]) }}"
             class="w-full mt-4 btn-orcha btn-orcha-primary !py-2.5 !text-sm">
             <x-heroicon-o-pencil-square class="w-4 h-4" />
-            Pesan Unit Ini
+            {{ __('Pesan Unit Ini') }}
         </a>
     </div>
 </article>

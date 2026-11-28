@@ -134,8 +134,8 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
 @endphp
 
 <div>
-    <x-page-hero title="Destinasi Populer" eyebrow="Seluruh Indonesia"
-        subtitle="Dari Pulau Weh sampai Raja Ampat. Tempat-tempat yang paling sering diminta pelanggan kami, lengkap dengan jumlah pengunjung yang sudah kami antar."
+    <x-page-hero :title="__('Destinasi Populer')" :eyebrow="__('Seluruh Indonesia')"
+        subtitle="{{ __('Dari Pulau Weh sampai Raja Ampat. Tempat-tempat yang paling sering diminta pelanggan kami, lengkap dengan jumlah pengunjung yang sudah kami antar.') }}"
         image="images/HERO/destinasi.webp" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -159,11 +159,11 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                 </div>
 
                 <label class="relative w-full lg:max-w-sm">
-                    <span class="sr-only">Cari destinasi</span>
+                    <span class="sr-only">{{ __('Cari destinasi') }}</span>
                     <x-heroicon-o-magnifying-glass
                         class="absolute w-5 h-5 -translate-y-1/2 left-4 top-1/2 text-slate-400" />
                     <input type="search" wire:model.live.debounce.400ms="search"
-                        placeholder="Cari nama destinasi atau provinsi..."
+                        placeholder="{{ __('Cari nama destinasi atau provinsi...') }}"
                         class="w-full py-3 pr-4 text-sm bg-white border pl-11 rounded-2xl border-orcha-foam focus:border-orcha-sun focus:outline-none focus:ring-2 focus:ring-orcha-sun/30">
                 </label>
             </div>
@@ -177,7 +177,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
             <div class="mb-10 tab-scroller lg:justify-center">
                 <button type="button" wire:click="$set('wilayah', '')"
                     class="tab-orcha {{ $wilayah === '' ? 'tab-orcha-active' : '' }}">
-                    Semua Wilayah <span class="opacity-60">({{ $total }})</span>
+                    {{ __('Semua Wilayah') }} <span class="opacity-60">({{ $total }})</span>
                 </button>
                 @foreach ($daftarWilayah as $baris)
                     <button type="button" wire:click="$set('wilayah', '{{ $baris['kunci'] }}')"
@@ -190,9 +190,8 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
             @if ($destinations->isEmpty())
                 <div class="text-center panel-orcha reveal">
                     <x-heroicon-o-map-pin class="w-12 h-12 mx-auto text-orcha-mist" />
-                    <p class="mt-3 font-semibold text-orcha-navy">Destinasi tidak ditemukan.</p>
-                    <p class="mt-1 text-sm text-slate-500">Coba kata kunci lain, atau tanyakan destinasi impian Anda ke
-                        kami.</p>
+                    <p class="mt-3 font-semibold text-orcha-navy">{{ __('Destinasi tidak ditemukan.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Coba kata kunci lain, atau tanyakan destinasi impian Anda ke kami.') }}</p>
                 </div>
             @else
                 {{-- ==========================================================
@@ -276,7 +275,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                              sebelahnya juga memakai ikon yang menerangkan
                                              isinya, bukan yang menghiasinya. --}}
                                         <x-heroicon-s-clock class="w-4 h-4" />
-                                        Baru
+                                        {{ __('Baru') }}
                                     </span>
                                 @endif
 
@@ -300,7 +299,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                          menuju halaman destinasi selain peta situs. --}}
                                     <h2
                                         class="font-bold leading-tight text-white font-heading {{ $loop->first ? 'text-2xl sm:text-3xl xl:text-4xl' : 'text-xl sm:text-2xl' }}">
-                                        <a href="{{ route('destinasi.detail', $dest) }}" wire:navigate
+                                        <a href="{{ tautan('destinasi.detail', $dest) }}" wire:navigate
                                             class="transition hover:text-orcha-sun">
                                             {{ $dest->destination_name }}
                                         </a>
@@ -399,7 +398,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                         <button type="button" wire:click="buka({{ $dest->id }})"
                                             class="flex-1 btn-orcha btn-orcha-sun !py-2.5 !text-sm {{ $loop->first ? 'sm:flex-none sm:!px-8' : '' }}">
                                             <x-heroicon-o-photo class="w-4 h-4" />
-                                            Lihat Detail
+                                            {{ __('Lihat Detail') }}
                                         </button>
 
                                         <a href="{{ $wa("Halo Orcha Journey, saya ingin ke {$dest->destination_name}. Ada paket atau armadanya?") }}"
@@ -425,14 +424,13 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
         <section class="panel-orcha panel-orcha-krem">
             <div class="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left sm:justify-between">
                 <div>
-                    <p class="text-lg font-bold font-heading text-orcha-navy">Punya destinasi impian sendiri?</p>
-                    <p class="mt-1 text-sm text-slate-600">Sebutkan tempatnya — kami susun rute, armada, dan biayanya
-                        untuk Anda.</p>
+                    <p class="text-lg font-bold font-heading text-orcha-navy">{{ __('Punya destinasi impian sendiri?') }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ __('Sebutkan tempatnya — kami susun rute, armada, dan biayanya untuk Anda.') }}</p>
                 </div>
                 <a href="{{ $wa('Halo Orcha Journey, saya ingin membuat perjalanan ke destinasi pilihan saya.') }}"
                     target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-sun">
                     <x-bi-whatsapp class="w-5 h-5" />
-                    Rencanakan Sekarang
+                    {{ __('Rencanakan Sekarang') }}
                 </a>
             </div>
         </section>
@@ -475,7 +473,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
             role="dialog" aria-modal="true" aria-labelledby="judul-destinasi" wire:key="detail-{{ $detail->id }}">
             {{-- Latar gelap ikut menutup: itu yang pertama dicoba orang saat
                  ingin keluar, sebelum mencari tombol silang. --}}
-            <button type="button" wire:click="tutupDetail" aria-label="Tutup detail"
+            <button type="button" wire:click="tutupDetail" aria-label="{{ __('Tutup detail') }}"
                 class="absolute inset-0 tirai-dest bg-orcha-navy/70 backdrop-blur-sm"></button>
 
             {{-- Tombol panah DAN papan ketik menggerakkan foto yang sama.
@@ -520,7 +518,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                          kartu, berapa pun tinggi fotonya. --}}
                     <div class="absolute inset-0 pointer-events-none selubung-dest"></div>
 
-                    <button type="button" wire:click="tutupDetail" aria-label="Tutup detail"
+                    <button type="button" wire:click="tutupDetail" aria-label="{{ __('Tutup detail') }}"
                         class="absolute z-10 flex items-center justify-center rounded-full tombol-jendela-dest w-11 h-11 top-4 right-4">
                         <x-heroicon-o-x-mark class="w-5 h-5" />
                     </button>
@@ -544,11 +542,11 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                              Di layar lebar fotonya dua kali lebih tinggi dan
                              tengah tetap tempat yang benar. --}}
                         <button type="button" @click="aktif = (aktif - 1 + jumlah) % jumlah"
-                            aria-label="Foto sebelumnya"
+                            aria-label="{{ __('Foto sebelumnya') }}"
                             class="absolute z-10 flex items-center justify-center -translate-y-1/2 rounded-full tombol-jendela-dest w-11 h-11 left-4 top-[38%] sm:top-1/2">
                             <x-heroicon-o-chevron-left class="w-5 h-5" />
                         </button>
-                        <button type="button" @click="aktif = (aktif + 1) % jumlah" aria-label="Foto berikutnya"
+                        <button type="button" @click="aktif = (aktif + 1) % jumlah" aria-label="{{ __('Foto berikutnya') }}"
                             class="absolute z-10 flex items-center justify-center -translate-y-1/2 rounded-full tombol-jendela-dest w-11 h-11 right-4 top-[38%] sm:top-1/2">
                             <x-heroicon-o-chevron-right class="w-5 h-5" />
                         </button>
@@ -598,11 +596,11 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                     @if (count($galeri) > 1)
                         <div class="relative mb-6">
                             <div class="flex items-center justify-between gap-3 mb-3">
-                                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Galeri</p>
+                                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Galeri') }}</p>
                                 <p class="text-xs font-semibold tracking-wider uppercase text-slate-400">
-                                    Foto <span
+                                    {{ __('Foto') }} <span
                                         x-text="String(aktif + 1).padStart(2, '0')">01</span>
-                                    dari {{ str_pad(count($galeri), 2, '0', STR_PAD_LEFT) }}
+                                    {{ __('dari :total', ['total' => str_pad(count($galeri), 2, '0', STR_PAD_LEFT)]) }}
                                 </p>
                             </div>
 
@@ -625,7 +623,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                         @if ($detail->deskripsi)
                             <p class="text-[0.95rem] leading-relaxed text-slate-600">{{ $detail->deskripsi }}</p>
                         @else
-                            <p class="text-sm text-slate-400">Keterangan destinasi ini belum ditulis.</p>
+                            <p class="text-sm text-slate-400">{{ __('Keterangan destinasi ini belum ditulis.') }}</p>
                         @endif
                     </div>
 
@@ -638,12 +636,12 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                             target="_blank" rel="noopener noreferrer"
                             class="btn-orcha btn-orcha-primary !py-2.5 !text-sm">
                             <x-bi-whatsapp class="w-4 h-4" />
-                            Tanya Paket ke Sini
+                            {{ __('Tanya Paket ke Sini') }}
                         </a>
-                        <a href="{{ route('sewa-kendaraan') }}" wire:navigate
+                        <a href="{{ tautan('sewa-kendaraan') }}" wire:navigate
                             class="btn-orcha btn-orcha-outline !py-2.5 !text-sm">
                             <x-heroicon-o-truck class="w-4 h-4" />
-                            Lihat Armada
+                            {{ __('Lihat Armada') }}
                         </a>
                     </div>
                 </div>
