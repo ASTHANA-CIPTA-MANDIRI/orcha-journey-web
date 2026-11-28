@@ -9,7 +9,6 @@ use App\Support\RencanaAngsuran;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Rencana angsuran, dikelola admin dari lemon.
@@ -102,48 +101,30 @@ class AngsuranController extends ApiController
             'catatan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $jadwal = RencanaAngsuran::susun($pendaftaran, (int) $data['jumlah_termin']);
-
         /*
-         | Ditolak di sini, bukan hanya di layar.
+         | Aturannya hidup di RencanaAngsuran::terbitkan(), bukan di sini.
          |
-         | Batas terminnya bergantung pada tanggal berangkat, dan tanggal itu
-         | bisa berubah antara layar dibuka dan tombol ditekan. Layar yang
-         | menampilkan "boleh 3x" lima menit lalu bukan alasan untuk
-         | menerbitkan jadwal yang hari ini sudah tidak muat.
+         | Halaman bayar publik menerbitkan rencana lewat jalan yang sama
+         | persis; menyalin aturannya ke tempat kedua berarti cukup satu dari
+         | keduanya lupa diperbarui untuk menerbitkan jadwal yang tidak sah.
+         |
+         | Penolakannya tetap di sisi SERVER, bukan hanya di layar: batas
+         | terminnya bergantung pada tanggal berangkat, dan tanggal itu bisa
+         | berubah antara layar dibuka dan tombol ditekan.
          */
-        if ($jadwal === []) {
+        $rencana = RencanaAngsuran::terbitkan(
+            $pendaftaran,
+            (int) $data['jumlah_termin'],
+            $request->attributes->get('admin_pemanggil'),
+            $data['catatan'] ?? null,
+        );
+
+        if (! $rencana) {
             return response()->json([
                 'pesan' => 'Jumlah termin itu tidak diizinkan untuk pesanan ini. '
                     .'Maksimal '.RencanaAngsuran::maksTermin($pendaftaran).' termin.',
             ], 422);
         }
-
-        $rencana = DB::transaction(function () use ($pendaftaran, $data, $jadwal, $request) {
-            // Satu pesanan hanya boleh punya satu rencana aktif. Yang lama
-            // ditandai dibatalkan, tidak dihapus: saat ada sengketa yang perlu
-            // dijawab adalah "dulu dijanjikan apa".
-            Angsuran::aktif()->where('kode', $pendaftaran->kode)
-                ->update(['dibatalkan_pada' => now()]);
-
-            $rencana = Angsuran::create([
-                'kode' => $pendaftaran->kode,
-                'jumlah_termin' => count($jadwal),
-                'total' => $pendaftaran->omzet,
-                'dibuat_oleh' => $request->attributes->get('admin_pemanggil'),
-                'catatan' => $data['catatan'] ?? null,
-            ]);
-
-            foreach ($jadwal as $baris) {
-                $rencana->termin()->create([
-                    'urutan' => $baris['urutan'],
-                    'nominal' => $baris['nominal'],
-                    'jatuh_tempo' => $baris['jatuh_tempo'],
-                ]);
-            }
-
-            return $rencana;
-        });
 
         $this->catat($request, 'membuat rencana angsuran', [
             'kode' => $pendaftaran->kode,

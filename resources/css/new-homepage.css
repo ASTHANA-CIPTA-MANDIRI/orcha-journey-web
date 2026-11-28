@@ -4723,3 +4723,56 @@ input[type="radio"] {
         transition: none;
     }
 }
+
+/* ----------------------------------------------------------
+   Pilihan bayar bertahap di halaman pembayaran
+
+   Ditawarkan HANYA bila sistem mengizinkannya, dan rupanya sengaja lebih
+   tenang daripada kartu nominal di atasnya: ini jalan keluar bagi yang
+   tidak sanggup membayar sekaligus, bukan ajakan utama. Emas di halaman
+   ini sudah memegang tombol bayar.
+----------------------------------------------------------- */
+
+.ubin-termin {
+    width: 100%;
+    padding: 1rem 1.15rem;
+    text-align: left;
+    border: 1px solid #f1e8dc;
+    border-radius: 1.2rem;
+    background: #fffdfa;
+    transition:
+        border-color 0.3s ease,
+        background-color 0.3s ease;
+}
+
+.ubin-termin:hover {
+    border-color: rgb(31 125 110 / 0.45);
+    background: rgb(31 125 110 / 0.05);
+}
+
+.ubin-termin-judul {
+    font-family: var(--font-heading);
+    font-weight: 900;
+    font-size: 1.05rem;
+    color: var(--color-orcha-navy);
+}
+
+/* Baris tiap termin: urutan, nominal, jatuh tempo. */
+.baris-termin {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0;
+    font-size: 0.8rem;
+    color: #6f6459;
+}
+
+.baris-termin + .baris-termin {
+    border-top: 1px dashed #ece0cf;
+}
+
+.baris-termin strong {
+    font-weight: 800;
+    color: var(--color-orcha-navy);
+}

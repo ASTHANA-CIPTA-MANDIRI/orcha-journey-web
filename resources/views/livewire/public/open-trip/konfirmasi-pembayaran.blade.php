@@ -1,12 +1,12 @@
 <?php
 
+use App\Models\OpenTrip\Angsuran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Services\DokuCheckout;
-use App\Models\OpenTrip\Angsuran;
 use App\Support\MulaiPembayaranDoku;
-use App\Support\RencanaAngsuran;
 use App\Support\PemilikPesanan;
+use App\Support\RencanaAngsuran;
 use App\Support\TagihanPesanan;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -31,7 +31,8 @@ use Livewire\Volt\Component;
  * Itu sengaja bukan sesuatu yang bisa dikerjakan orang tanpa admin — bedanya
  * persis di situ.
  */
-new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journey')] class extends Component {
+new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journey')] class extends Component
+{
     public string $kode = '';
 
     /**
@@ -151,7 +152,7 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
 
         try {
             $bayar = MulaiPembayaranDoku::untuk($pesanan, $this->jenis);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $this->galatBayar = $e->getMessage();
 
             return;
@@ -171,6 +172,156 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
     public function ulangi(): void
     {
         $this->siapBayar = null;
+        $this->galatBayar = '';
+    }
+
+    /**
+     | Pilihan bayar bertahap yang boleh diambil pelanggan untuk pesanan ini.
+     |
+     | Kosong berarti tidak ditawarkan sama sekali — dan itu yang terjadi pada
+     | sebagian besar pesanan. Syaratnya empat, masing-masing karena alasannya
+     | sendiri:
+     |
+     |  - belum ada rencana yang berjalan (satu pesanan satu rencana);
+     |  - BELUM ADA pembayaran yang masuk. RencanaAngsuran::susun() menyusun
+     |    jadwalnya dari TOTAL tagihan, bukan dari sisanya — menerbitkannya
+     |    setelah uang muka masuk akan menagih uang muka itu untuk kedua
+     |    kalinya;
+     |  - tagihannya belum lunas;
+     |  - sistem mengizinkan minimal dua termin. Batasnya gabungan tangga
+     |    harga dan kalender; lihat RencanaAngsuran::maksTermin().
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function pilihanAngsuran(): array
+    {
+        $pesanan = $this->pesanan();
+
+        if (! $pesanan) {
+            return [];
+        }
+
+        $tagihan = TagihanPesanan::untuk($pesanan);
+
+        if ($tagihan === [] || $tagihan['lunas'] || $tagihan['sudah'] > 0) {
+            return [];
+        }
+
+        if (Angsuran::aktifUntuk($pesanan->kode)) {
+            return [];
+        }
+
+        $pilihan = [];
+
+        for ($n = 2; $n <= RencanaAngsuran::maksTermin($pesanan); $n++) {
+            $jadwal = RencanaAngsuran::susun($pesanan, $n);
+
+            if ($jadwal !== []) {
+                $pilihan[] = ['jumlah' => $n, 'termin' => $jadwal];
+            }
+        }
+
+        return $pilihan;
+    }
+
+    /**
+     * Pelanggan memilih bayar bertahap.
+     *
+     * Lewat RencanaAngsuran::terbitkan() — jalan yang SAMA PERSIS dengan yang
+     * dipakai admin dari lemon. Ia memeriksa ulang kelayakannya di sisi
+     * server: jumlah termin yang sah lima menit lalu bisa tidak sah hari ini
+     * bila tanggal berangkatnya digeser, dan tombol di layar bukan alasan
+     * untuk menerbitkan jadwal yang tidak muat.
+     */
+    public function pilihAngsuran(int $jumlahTermin): void
+    {
+        $pesanan = $this->pesanan();
+
+        if (! $pesanan) {
+            return;
+        }
+
+        $tagihan = TagihanPesanan::untuk($pesanan);
+
+        // Penjagaan yang sama dengan pilihanAngsuran(), diulang DI SINI karena
+        // yang menekan tombol belum tentu melihat layar yang masih berlaku.
+        if ($tagihan === [] || $tagihan['lunas'] || $tagihan['sudah'] > 0 || Angsuran::aktifUntuk($pesanan->kode)) {
+            $this->galatBayar = 'Pembayaran bertahap tidak bisa dipakai untuk pesanan ini lagi.';
+
+            return;
+        }
+
+        $rencana = RencanaAngsuran::terbitkan($pesanan, $jumlahTermin, 'pelanggan');
+
+        if (! $rencana) {
+            $this->galatBayar = 'Pilihan itu sudah tidak tersedia. Silakan pilih yang lain.';
+
+            return;
+        }
+
+        $this->jenis = 'angsuran';
+        $this->jenisDipilihSendiri = true;
+    }
+
+    /**
+     * Boleh membatalkan cicilan selama BELUM ADA uang yang masuk.
+     *
+     * Batasnya di situ, bukan di "termin pertama belum lunas": begitu ada
+     * rupiah pertama yang diterima, uang itu sudah tercatat sebagai pembayaran
+     * termin — membatalkan jadwalnya sesudah itu membuat uang yang sudah masuk
+     * kehilangan keterangan untuk apa ia dibayarkan. Yang terlanjur mencicil
+     * dan ingin berubah tetap bisa, lewat admin, yang memang punya wewenang
+     * merapikannya.
+     */
+    public function bolehBatalkanAngsuran(): bool
+    {
+        $pesanan = $this->pesanan();
+
+        if (! $pesanan || ! Angsuran::aktifUntuk($pesanan->kode)) {
+            return false;
+        }
+
+        $tagihan = TagihanPesanan::untuk($pesanan);
+
+        return $tagihan !== [] && ! $tagihan['lunas'] && $tagihan['sudah'] === 0;
+    }
+
+    /**
+     * Batalkan cicilan, kembali ke pilihan uang muka / bayar lunas.
+     *
+     * Rencananya DITANDAI batal, tidak dihapus: saat belakangan ada yang
+     * dipersoalkan, yang perlu dijawab adalah "dulu dijanjikan apa".
+     *
+     * Tagihannya sendiri tidak berubah sama sekali — yang hilang cuma
+     * jadwalnya, dan sisanya kembali jatuh tempo H-5 seperti pesanan biasa.
+     */
+    public function batalkanAngsuran(): void
+    {
+        $pesanan = $this->pesanan();
+
+        // Diperiksa ulang DI SINI: yang menekan tombol belum tentu melihat
+        // layar yang masih berlaku, dan pembayaran bisa masuk di sela itu.
+        if (! $pesanan || ! $this->bolehBatalkanAngsuran()) {
+            $this->galatBayar = 'Cicilan ini tidak bisa dibatalkan lagi. Hubungi kami lewat WhatsApp.';
+
+            return;
+        }
+
+        Angsuran::aktif()->where('kode', $pesanan->kode)->update(['dibatalkan_pada' => now()]);
+
+        $this->jenis = 'dp';
+        $this->jenisDipilihSendiri = false;
+        $this->siapBayar = null;
+
+        /*
+         | Pesannya lewat $galatBayar yang memang TERGAMBAR di layar ini,
+         | bukan lewat dispatch('cek-error') — nama peristiwa itu kebiasaan
+         | dari proyek lain, dan di sini tidak ada satu pun penangkapnya.
+         | Pesan yang dikirim ke peristiwa yang tak bertelinga hilang tanpa
+         | jejak: pelanggan menekan tombol, tidak terjadi apa-apa, dan tidak
+         | ada galat yang memberi tahu siapa pun.
+         */
+
         $this->galatBayar = '';
     }
 
@@ -548,6 +699,36 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                                 bila perlu penyesuaian jadwal.
                                             </p>
                                         @endif
+
+                                        {{-- Batal mencicil — selama BELUM ADA uang yang masuk.
+
+                                             Sesudah rupiah pertama diterima, uang itu sudah tercatat
+                                             sebagai pembayaran termin; membatalkan jadwalnya membuat
+                                             uang yang sudah masuk kehilangan keterangan untuk apa ia
+                                             dibayarkan. Yang terlanjur mencicil tetap bisa berubah
+                                             lewat admin.
+
+                                             Rupanya sengaja TENANG — tautan biasa, bukan tombol
+                                             merah. Membatalkan cicilan bukan tindakan berbahaya,
+                                             cuma berpindah pikiran, dan tombol yang menakutkan
+                                             membuat orang menghindari halaman ini sama sekali. --}}
+                                        @if ($this->bolehBatalkanAngsuran())
+                                            <div class="pt-4 mt-4 border-t border-dashed border-[#e4d7c3]">
+                                                <p class="text-sm text-slate-600">
+                                                    Berubah pikiran? Cicilan ini masih bisa dibatalkan
+                                                    karena belum ada pembayaran yang masuk.
+                                                </p>
+
+                                                <button type="button" wire:click="batalkanAngsuran"
+                                                    wire:loading.attr="disabled" wire:target="batalkanAngsuran"
+                                                    class="mt-2 tautan-lanjut">
+                                                    <span wire:loading.remove wire:target="batalkanAngsuran">Batalkan
+                                                        cicilan, kembali ke uang muka</span>
+                                                    <span wire:loading wire:target="batalkanAngsuran">Membatalkan…</span>
+                                                    <x-heroicon-s-arrow-right class="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        @endif
                                     </div>
                                 @endif
 
@@ -598,6 +779,62 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                         Harga di atas belum termasuk kode unik — penandanya ditambahkan pada
                                         langkah berikutnya, dan angkanya kami tampilkan sebelum Anda membayar.
                                     </p>
+
+                                    {{-- Bayar bertahap.
+
+                                         Ditawarkan SESUDAH kartu nominal, bukan di sebelahnya: yang
+                                         sanggup membayar sekaligus tidak perlu ditawari cicilan, dan
+                                         pilihan yang disodorkan berdampingan membuat keduanya tampak
+                                         sama ringannya padahal yang satu menambah dua tagihan lagi
+                                         yang harus diingat.
+
+                                         Daftarnya dirakit RencanaAngsuran, sumber yang sama dengan
+                                         yang dipakai admin — termasuk batas kalendernya, jadi yang
+                                         muncul di sini memang yang benar-benar muat sampai tenggat
+                                         pelunasan. --}}
+                                    @php $pilihanTermin = $this->pilihanAngsuran(); @endphp
+
+                                    @if ($pilihanTermin !== [])
+                                        <div class="pt-5 mt-5 border-t border-dashed border-[#e4d7c3]">
+                                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span>
+                                                Belum sanggup sekaligus?</p>
+                                            <h3 class="mt-2 judul-panel-kecil">Bayar bertahap.</h3>
+                                            <p class="mt-1.5 text-sm text-slate-600">
+                                                Termin pertama sebesar uang muka — kursi Anda ditahan setelah
+                                                termin itu masuk. Sisanya dibagi rata sampai batas pelunasan.
+                                            </p>
+
+                                            <div class="grid gap-3 mt-4 sm:grid-cols-2">
+                                                @foreach ($pilihanTermin as $opsi)
+                                                    <button type="button"
+                                                        wire:click="pilihAngsuran({{ $opsi['jumlah'] }})"
+                                                        wire:loading.attr="disabled" wire:target="pilihAngsuran"
+                                                        class="ubin-termin">
+                                                        <span class="ubin-termin-judul">{{ $opsi['jumlah'] }}x
+                                                            bayar</span>
+
+                                                        <div class="mt-2">
+                                                            @foreach ($opsi['termin'] as $baris)
+                                                                <div class="baris-termin">
+                                                                    <span>{{ $baris['label'] }}</span>
+                                                                    <span>
+                                                                        <strong>Rp
+                                                                            {{ number_format($baris['nominal'], 0, ',', '.') }}</strong>
+                                                                        · {{ $baris['jatuh_tempo']->translatedFormat('j M') }}
+                                                                    </span>
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    </button>
+                                                @endforeach
+                                            </div>
+
+                                            <p class="mt-3 text-xs label-ringkas">
+                                                Pilihannya mengikuti sisa waktu sampai keberangkatan, jadi
+                                                jumlahnya bisa berkurang bila tanggalnya makin dekat.
+                                            </p>
+                                        </div>
+                                    @endif
                                 </div>
                             @elseif ($pesanan && $tagihan && $tagihan['lunas'])
                                 <div

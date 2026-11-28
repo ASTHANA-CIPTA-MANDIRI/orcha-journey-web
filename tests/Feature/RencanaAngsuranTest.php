@@ -545,3 +545,170 @@ test('termin pertama bernama uang muka di layar maupun di surat', function () {
         ->and(RencanaAngsuran::labelTermin(2))->toBe('Angsuran ke-1')
         ->and(RencanaAngsuran::labelTermin(3))->toBe('Angsuran ke-2');
 });
+
+/* -------------------------------------------------------------------------
+ | Pelanggan memilih sendiri
+ |
+ | Sebelumnya rencana angsuran HANYA bisa dibuat admin dari lemon, jadi
+ | ambang harga berapa pun tidak pernah memunculkan pilihan di layar
+ | pelanggan — ia harus meminta lewat WhatsApp lebih dulu.
+ * ------------------------------------------------------------------------- */
+
+test('pelanggan melihat pilihan bayar bertahap dan bisa menerbitkannya sendiri', function () {
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    $layar = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    $pilihan = $layar->instance()->pilihanAngsuran();
+
+    expect($pilihan)->not->toBeEmpty()
+        // Termin pertama SELALU sebesar uang muka: kursi ditahan setelahnya,
+        // jadi termin pembuka yang lebih kecil menahan kursi dengan
+        // pembayaran seuprit.
+        ->and($pilihan[0]['termin'][0]['nominal'])->toBe(TagihanPesanan::untuk($pesanan)['dp']);
+
+    $layar->call('pilihAngsuran', $pilihan[0]['jumlah']);
+
+    $rencana = Angsuran::aktifUntuk($pesanan->kode);
+
+    expect($rencana)->not->toBeNull()
+        ->and($rencana->jumlah_termin)->toBe($pilihan[0]['jumlah'])
+        // Dicatat siapa yang menerbitkannya. Saat belakangan ditanya "siapa
+        // yang menjanjikan cicilan ini", jawabannya harus ada.
+        ->and($rencana->dibuat_oleh)->toBe('pelanggan')
+        // Dan jumlah seluruh terminnya PAS dengan tagihannya — bukan kurang
+        // beberapa ribu karena pembulatan.
+        ->and($rencana->termin->sum('nominal'))->toBe(TagihanPesanan::untuk($pesanan)['total']);
+});
+
+test('pilihan bertahap hilang setelah ada uang yang masuk', function () {
+    /*
+     | Penjaga yang paling penting di berkas ini.
+     |
+     | RencanaAngsuran::susun() menyusun jadwalnya dari TOTAL tagihan, bukan
+     | dari sisanya. Menerbitkan rencana sesudah uang muka masuk berarti
+     | menagih uang muka itu UNTUK KEDUA KALINYA — dan yang membayar duluan
+     | justru pelanggan yang paling patuh.
+     */
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    KonfirmasiPembayaran::create([
+        'kode' => $pesanan->kode, 'jenis' => 'dp', 'nominal' => 471_000,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Siti', 'status' => 'diterima',
+    ]);
+
+    $layar = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    expect($layar->instance()->pilihanAngsuran())->toBe([]);
+
+    // Dan tombolnya pun tidak bisa dipaksa dari luar layar.
+    $layar->call('pilihAngsuran', 2);
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->toBeNull();
+});
+
+test('jumlah termin yang tidak diizinkan ditolak server, bukan hanya disembunyikan layar', function () {
+    /*
+     | Batas terminnya bergantung pada tanggal berangkat, dan tanggal itu bisa
+     | digeser admin antara layar dibuka dan tombol ditekan. Layar yang
+     | menampilkan "boleh 3x" lima menit lalu bukan alasan menerbitkan jadwal
+     | yang hari ini sudah tidak muat.
+     */
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432')
+        ->call('pilihAngsuran', 99);
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->toBeNull();
+});
+
+test('pesanan di bawah ambang tidak ditawari bertahap sama sekali', function () {
+    $kecil = pesananAngsuran(400_000, 2, 90);
+
+    expect(
+        Volt::test('public.open-trip.konfirmasi-pembayaran')
+            ->set('kode', $kecil->kode)
+            ->set('empatDigit', '5432')
+            ->instance()
+            ->pilihanAngsuran()
+    )->toBe([]);
+});
+
+test('pelanggan boleh membatalkan cicilan selama belum ada pembayaran', function () {
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    $layar = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    $layar->call('pilihAngsuran', 2);
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull()
+        ->and($layar->instance()->bolehBatalkanAngsuran())->toBeTrue();
+
+    $layar->call('batalkanAngsuran');
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->toBeNull();
+
+    /*
+     | DITANDAI batal, bukan dihapus. Saat belakangan ada yang dipersoalkan,
+     | yang perlu dijawab adalah "dulu dijanjikan apa" — dan rencana yang
+     | hilang tanpa jejak tidak bisa menjawabnya.
+     */
+    $bekas = Angsuran::where('kode', $pesanan->kode)->first();
+
+    expect($bekas)->not->toBeNull()
+        ->and($bekas->dibatalkan_pada)->not->toBeNull()
+        ->and($bekas->termin()->count())->toBe(2);
+
+    /*
+     | Dan pilihan uang muka / bayar lunas KEMBALI ditawarkan.
+     |
+     | Diperiksa lewat markah yang tergambar, bukan lewat pilihanBayar():
+     | metode itu private, dan memanggilnya dari uji berarti menguji sesuatu
+     | yang tidak pernah dilihat pelanggan.
+     */
+    $layar->assertSee('Uang Muka')
+        ->assertSee('Bayar Lunas')
+        ->assertDontSee('Jadwal angsuran Anda.');
+});
+
+test('cicilan tidak bisa dibatalkan setelah ada uang yang masuk', function () {
+    /*
+     | Batasnya di "ada uang masuk", bukan di "termin pertama lunas": begitu
+     | rupiah pertama diterima, uang itu sudah tercatat sebagai pembayaran
+     | termin. Membatalkan jadwalnya sesudah itu membuat uang yang sudah masuk
+     | kehilangan keterangan untuk apa ia dibayarkan.
+     */
+    $pesanan = pesananAngsuran(785_000, 2, 90);
+
+    $layar = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    $layar->call('pilihAngsuran', 2);
+
+    KonfirmasiPembayaran::create([
+        'kode' => $pesanan->kode, 'jenis' => 'dp', 'nominal' => 471_000,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Siti', 'status' => 'diterima',
+    ]);
+
+    $layar2 = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $pesanan->kode)
+        ->set('empatDigit', '5432');
+
+    expect($layar2->instance()->bolehBatalkanAngsuran())->toBeFalse();
+
+    // Dan tombolnya tidak bisa dipaksa dari luar layar.
+    $layar2->call('batalkanAngsuran');
+
+    expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull();
+});

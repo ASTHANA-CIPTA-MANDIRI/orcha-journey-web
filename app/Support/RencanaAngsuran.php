@@ -6,6 +6,7 @@ use App\Models\OpenTrip\Angsuran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Aturan angsuran: berapa kali boleh, berapa nominalnya, dan kapan jatuh
@@ -30,6 +31,59 @@ use Illuminate\Support\Carbon;
  */
 class RencanaAngsuran
 {
+    /**
+     * Terbitkan rencana angsuran untuk sebuah pesanan.
+     *
+     * SATU-SATUNYA tempat rencana dibuat — dipakai admin lewat
+     * AngsuranController maupun pelanggan lewat halaman bayar. Sebelumnya
+     * aturannya hidup di dalam controller, dan menambah satu jalan masuk
+     * berarti menyalin aturan yang sama ke tempat kedua: cukup satu dari
+     * keduanya lupa diperbarui untuk menerbitkan jadwal yang tidak sah.
+     *
+     * Memulangkan null bila jumlah terminnya tidak diizinkan. Diperiksa DI
+     * SINI, bukan hanya di layar: batas terminnya bergantung pada tanggal
+     * berangkat, dan tanggal itu bisa berubah antara layar dibuka dan tombol
+     * ditekan.
+     */
+    public static function terbitkan(
+        PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
+        int $jumlahTermin,
+        ?string $dibuatOleh = null,
+        ?string $catatan = null,
+    ): ?Angsuran {
+        $jadwal = self::susun($pesanan, $jumlahTermin);
+
+        if ($jadwal === []) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($pesanan, $jadwal, $dibuatOleh, $catatan) {
+            // Satu pesanan hanya boleh punya satu rencana aktif. Yang lama
+            // ditandai dibatalkan, TIDAK dihapus: saat ada sengketa, yang perlu
+            // dijawab adalah "dulu dijanjikan apa".
+            Angsuran::aktif()->where('kode', $pesanan->kode)
+                ->update(['dibatalkan_pada' => now()]);
+
+            $rencana = Angsuran::create([
+                'kode' => $pesanan->kode,
+                'jumlah_termin' => count($jadwal),
+                'total' => $pesanan->omzet,
+                'dibuat_oleh' => $dibuatOleh,
+                'catatan' => $catatan,
+            ]);
+
+            foreach ($jadwal as $baris) {
+                $rencana->termin()->create([
+                    'urutan' => $baris['urutan'],
+                    'nominal' => $baris['nominal'],
+                    'jatuh_tempo' => $baris['jatuh_tempo'],
+                ]);
+            }
+
+            return $rencana;
+        });
+    }
+
     /**
      * Berapa kali pesanan ini boleh diangsur. 1 berarti tidak boleh.
      *
