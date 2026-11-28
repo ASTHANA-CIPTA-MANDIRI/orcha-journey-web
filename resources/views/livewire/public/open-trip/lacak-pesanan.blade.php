@@ -101,40 +101,53 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
          beranda, blog, FAQ, dan testimoni. Sebelumnya pembungkusnya memberi
          jarak atas di atas latar putih — pita putih kosong antara foto kepala
          halaman dan isi pertama. --}}
-    <div class="container-orcha rak-panel pb-6">
-        <div class="max-w-3xl mx-auto">
+    {{-- PETAK DUA KOLOM, bukan satu lajur panjang.
 
-            <div class="panel-orcha reveal">
-                <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-                    <div>
+         Hasil pencarian ini lima panel yang bertumpuk: status, tagihan,
+         daftar pembayaran, formulir kesehatan, dan pembatalan. Satu lajur
+         sempit di tengah layar selebar 1440 berarti menggulung empat layar
+         penuh untuk membaca yang sebagian besar muat berdampingan — dan yang
+         paling dicari pelanggan, SISA TAGIHAN, justru paling jauh dari mata
+         saat halaman pertama terbuka. --}}
+    <div class="container-orcha rak-panel pb-6">
+        <div class="grid gap-4 sm:gap-5 lg:grid-cols-12">
+
+            <div class="panel-orcha reveal lg:col-span-12">
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Pesanan Anda</p>
+                <h2 class="mt-3 judul-panel-kecil">Cari pesanan.</h2>
+
+                <div class="grid gap-4 mt-5 sm:grid-cols-12 sm:items-end">
+                    <div class="sm:col-span-6">
                         <label for="lp-kode" class="label-orcha">Kode pesanan <x-wajib /></label>
                         <input id="lp-kode" type="text" wire:model="kode" maxlength="30"
                             placeholder="OT-3108-K7QMXV atau SK-3108-B2MQXV" class="uppercase isian-orcha">
                     </div>
 
-                    <div>
+                    <div class="sm:col-span-3">
                         <label for="lp-digit" class="label-orcha">4 digit WhatsApp <x-wajib /></label>
                         <input id="lp-digit" type="text" inputmode="numeric" maxlength="4" wire:model="empatDigit"
-                            placeholder="7890" class="isian-orcha tracking-[.4em] font-bold sm:w-32">
+                            placeholder="7890" class="font-bold text-center isian-orcha tracking-[.4em]">
+                    </div>
+
+                    <div class="sm:col-span-3">
+                        <button type="button" wire:click="lihat" class="w-full btn-orcha btn-orcha-sun">
+                            <span wire:loading.remove wire:target="lihat">Lihat Pesanan</span>
+                            <span wire:loading wire:target="lihat">Mencari…</span>
+                        </button>
                     </div>
                 </div>
 
-                <p class="mt-3 text-xs text-slate-500">
+                <p class="mt-3 catatan-isian">
                     Kode ada di email dan tanda terima yang Anda terima saat memesan. Empat digitnya diambil dari
                     nomor WhatsApp yang Anda pakai waktu itu.
                 </p>
-
-                <button type="button" wire:click="lihat" class="w-full mt-5 btn-orcha btn-orcha-primary sm:w-auto">
-                    <span wire:loading.remove wire:target="lihat">Lihat Pesanan</span>
-                    <span wire:loading wire:target="lihat">Mencari…</span>
-                </button>
             </div>
 
             @if ($dicari && ! $pesanan)
                 {{-- Satu pesan untuk kedua kegagalan. Pesan yang membedakan
                      "kode tidak ada" dari "nomor salah" akan mengubah halaman ini
                      jadi alat pemeriksa kode. --}}
-                <div class="p-5 mt-6 text-sm rounded-2xl bg-rose-50 text-rose-800">
+                <div class="p-5 text-sm rounded-2xl bg-rose-50 text-rose-800 lg:col-span-12">
                     Kode pesanan dan empat digit WhatsApp tidak cocok. Periksa kembali keduanya — keduanya ada di
                     email yang Anda terima saat memesan.
                 </div>
@@ -146,7 +159,10 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                     [$rupa, $penjelasan] = $rupaStatus[$status] ?? ['bg-slate-100 text-slate-700', ''];
                 @endphp
 
-                <div class="mt-6 panel-orcha reveal">
+                {{-- KIRI: siapa, trip apa, kapan — lalu kesiapan peserta. --}}
+                <div class="space-y-4 sm:space-y-5 lg:col-span-7">
+
+                <div class="panel-orcha reveal">
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="px-3 py-1 text-xs font-bold rounded-full {{ $rupa }}">
                             {{ $pesanan->status_label ?? 'Baru' }}
@@ -160,22 +176,22 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 
                     <dl class="grid gap-4 mt-6 sm:grid-cols-2">
                         <div>
-                            <dt class="text-xs font-semibold tracking-wider uppercase text-slate-500">Pemesan</dt>
-                            <dd class="font-bold text-orcha-navy">{{ $pesanan->nama }}</dd>
+                            <dt class="label-fakta">Pemesan</dt>
+                            <dd class="nilai-fakta">{{ $pesanan->nama }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-semibold tracking-wider uppercase text-slate-500">
+                            <dt class="label-fakta">
                                 {{ $sewa ? 'Kendaraan' : 'Trip' }}
                             </dt>
-                            <dd class="font-bold text-orcha-navy">
+                            <dd class="nilai-fakta">
                                 {{ $sewa ? ($pesanan->nama_kendaraan ?: 'Belum ditentukan') : ($pesanan->nama_paket ?: 'Belum ditentukan') }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-semibold tracking-wider uppercase text-slate-500">
+                            <dt class="label-fakta">
                                 {{ $sewa ? 'Mulai sewa' : 'Tanggal berangkat' }}
                             </dt>
-                            <dd class="font-bold text-orcha-navy">
+                            <dd class="nilai-fakta">
                                 @if ($sewa)
                                     {{ $pesanan->jadwal_mulai?->translatedFormat('j F Y, H:i') ?: 'Menyusul' }}
                                 @else
@@ -191,23 +207,33 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         </div>
                         @unless ($sewa)
                             <div>
-                                <dt class="text-xs font-semibold tracking-wider uppercase text-slate-500">Peserta</dt>
-                                <dd class="font-bold text-orcha-navy">{{ $pesanan->jumlah_peserta }} orang</dd>
+                                <dt class="label-fakta">Peserta</dt>
+                                <dd class="nilai-fakta">{{ $pesanan->jumlah_peserta }} orang</dd>
                             </div>
                         @endunless
                     </dl>
                 </div>
 
-                @if ($tagihan)
-                    <div class="mt-6 panel-orcha reveal">
-                        <h2 class="text-lg font-bold font-heading text-orcha-navy">Tagihan</h2>
 
-                        <dl class="mt-4 divide-y divide-slate-100">
+
+                {{-- KANAN: uang. Ditaruh di kolom sendiri supaya SISA TAGIHAN
+                     terlihat tanpa menggulung — itu yang dicari hampir semua
+                     orang yang membuka halaman ini. --}}
+                </div>
+
+                <div class="space-y-4 sm:space-y-5 lg:col-span-5 lg:row-span-2">
+
+                @if ($tagihan)
+                    <div class="panel-orcha reveal">
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Uang</p>
+                        <h2 class="mt-3 judul-panel-kecil">Tagihan.</h2>
+
+                        <dl class="mt-4 divide-y divide-[#f1e8dc]">
                             @foreach ([['Total', $tagihan['total']], ['Sudah dibayar', $tagihan['sudah']], ['Sisa', $tagihan['sisa']]] as [$label, $angka])
                                 <div class="flex items-center justify-between py-3">
                                     <dt class="text-slate-600">{{ $label }}</dt>
                                     <dd
-                                        class="font-bold {{ $label === 'Sisa' && $angka > 0 ? 'text-orcha-ocean' : 'text-orcha-navy' }}">
+                                        class="font-bold {{ $label === 'Sisa' && $angka > 0 ? 'text-orcha-toska' : 'text-orcha-navy' }}">
                                         {{ $rupiah($angka) }}
                                     </dd>
                                 </div>
@@ -219,7 +245,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                              gerbangnya sedang tidak bisa dihubungi. --}}
                         @if ($tagihan['sisa'] > 0 && $status !== 'batal')
                             <a href="{{ route('konfirmasi-pembayaran', ['kode' => $pesanan->kode]) }}" wire:navigate
-                                class="w-full mt-5 btn-orcha btn-orcha-primary sm:w-auto">
+                                class="w-full mt-5 btn-orcha btn-orcha-sun">
                                 {{ $gerbangAktif ? 'Bayar Sekarang' : 'Kirim Bukti Pembayaran' }}
                             </a>
                         @endif
@@ -227,17 +253,18 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                 @endif
 
                 @if ($pembayaran->isNotEmpty())
-                    <div class="mt-6 panel-orcha reveal">
+                    <div class="panel-orcha reveal">
                         {{-- "Bukti yang Anda Kirim" hanya benar bila pelanggan memang
                              mengirimkannya. Sejak pembayaran publik lewat gerbang, daftar
                              ini berisi pembayaran yang masuk sendiri — dan sebagian
                              dicatatkan admin. Judul yang salah membuat pelanggan mencari
                              gambar yang tidak pernah ia unggah. --}}
-                        <h2 class="text-lg font-bold font-heading text-orcha-navy">
-                            {{ $gerbangAktif ? 'Pembayaran Anda' : 'Bukti yang Anda Kirim' }}
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Riwayat</p>
+                        <h2 class="mt-3 judul-panel-kecil">
+                            {{ $gerbangAktif ? 'Pembayaran Anda.' : 'Bukti yang Anda kirim.' }}
                         </h2>
 
-                        <ul class="mt-4 divide-y divide-slate-100">
+                        <ul class="mt-4 divide-y divide-[#f1e8dc]">
                             @foreach ($pembayaran as $bayar)
                                 <li class="py-4">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -270,9 +297,20 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                     </div>
                 @endif
 
+                </div>
+
+                {{-- Kesiapan peserta ditaruh SESUDAH kolom uang di markah.
+
+                     Di layar sempit urutannya menentukan: yang dicari hampir
+                     semua orang yang membuka halaman ini adalah SISA TAGIHAN,
+                     dan menaruh formulir kesehatan di atasnya berarti ia harus
+                     digulung dulu. Di layar lebar ia kembali ke bawah kartu
+                     status lewat petak sendiri — kolom uang sudah menempati
+                     dua baris di sebelahnya. --}}
                 @unless ($sewa)
-                    <div class="mt-6 panel-orcha reveal">
-                        <h2 class="text-lg font-bold font-heading text-orcha-navy">Formulir Kesehatan Peserta</h2>
+                    <div class="panel-orcha reveal lg:col-span-7">
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Peserta</p>
+                        <h2 class="mt-3 judul-panel-kecil">Formulir kesehatan.</h2>
 
                         <p class="mt-2 text-slate-600">
                             {{ $pesanan->kesehatan_terisi }} dari {{ $pesanan->jumlah_peserta }} peserta sudah mengisi.
@@ -303,10 +341,10 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                 @endunless
 
                 @if ($status !== 'batal')
-                    <p class="mt-6 text-sm text-center text-slate-500">
+                    <p class="text-sm text-center lg:col-span-12 label-ringkas">
                         Perlu membatalkan?
                         <a href="{{ route('pembatalan', ['kode' => $pesanan->kode]) }}" wire:navigate
-                            class="font-semibold text-orcha-ocean hover:underline">Ajukan pembatalan</a>.
+                            class="font-semibold text-orcha-toska hover:underline">Ajukan pembatalan</a>.
                     </p>
                 @endif
             @endif

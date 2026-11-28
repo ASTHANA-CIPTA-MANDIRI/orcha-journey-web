@@ -111,3 +111,57 @@ test('tautan berparameter kode saja tidak membuka pesanan', function () {
         ->assertDontSee('Budi Santoso')
         ->assertDontSee('DP Masuk');
 });
+
+test('hasil lacak tersusun dua kolom, dan tagihan selalu sebelum formulir kesehatan', function () {
+    /*
+     | Hasil pencarian ini lima panel. Satu lajur sempit di tengah layar lebar
+     | berarti menggulung berlayar-layar untuk membaca yang sebagian besar muat
+     | berdampingan — dan yang paling dicari, SISA TAGIHAN, justru paling jauh
+     | dari mata saat halaman pertama terbuka.
+     |
+     | Yang dijaga di sini bukan rupanya melainkan URUTAN MARKAHNYA, karena
+     | itulah yang menentukan apa yang dibaca lebih dulu di layar sempit:
+     | tagihan HARUS mendahului formulir kesehatan. Menaruh kesiapan peserta di
+     | atasnya memaksa orang menggulungnya dulu untuk melihat sisa utangnya.
+     |
+     | Di layar lebar urutan itu tidak terasa — kolom uang menempati dua baris
+     | di sebelah kanan — jadi kekeliruannya hanya terlihat di ponsel, tempat
+     | yang paling jarang diperiksa.
+     */
+    /*
+     | Harga jualnya diisi DI SINI. Pendaftaran bawaan berkas ini dibuat tanpa
+     | harga, dan TagihanPesanan::untuk() memulangkan array kosong untuk
+     | pesanan yang memang belum berharga — panel tagihannya tidak tergambar
+     | sama sekali, dan ujinya merah sambil menunjuk urutan yang sebenarnya
+     | tidak salah.
+     */
+    $this->pendaftaran->update(['harga_jual' => 785_000]);
+
+    $isi = Volt::test('public.open-trip.lacak-pesanan')
+        ->set('kode', $this->pendaftaran->kode)
+        ->set('empatDigit', '7890')
+        ->call('lihat')
+        ->html();
+
+    $tagihan = strpos($isi, 'Tagihan.');
+    $kesehatan = strpos($isi, 'Formulir kesehatan.');
+
+    expect($tagihan)->not->toBeFalse('panel tagihan tidak tergambar')
+        ->and($kesehatan)->not->toBeFalse('panel formulir kesehatan tidak tergambar')
+        ->and($tagihan)->toBeLessThan($kesehatan);
+
+    // Dan petaknya memang dua kolom, bukan satu lajur.
+    $blade = preg_replace(
+        ['/\{\{--.*?--\}\}/s', '#/\*.*?\*/#s'],
+        '',
+        file_get_contents(resource_path('views/livewire/public/open-trip/lacak-pesanan.blade.php'))
+    );
+
+    expect($blade)->toContain('lg:grid-cols-12')
+        ->and($blade)->toContain('lg:col-span-7')
+        ->and($blade)->toContain('lg:col-span-5')
+        // Kolom uang menempati DUA baris supaya kesiapan peserta kembali ke
+        // bawah kartu status di layar lebar, tanpa menyisakan bidang kosong.
+        ->and($blade)->toContain('lg:row-span-2')
+        ->and($blade)->not->toContain('max-w-3xl');
+});
