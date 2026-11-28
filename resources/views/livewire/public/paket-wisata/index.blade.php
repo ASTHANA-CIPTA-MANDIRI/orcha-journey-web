@@ -110,7 +110,7 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
                  Kunci 'gambar' bersifat pilihan: yang punya gambar tampil
                  bergambar, sisanya tetap dengan ikon garisnya. --}}
             <section class="relative overflow-hidden panel-orcha panel-orcha-gelap">
-                <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true"
+                <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true"
                     loading="lazy" width="512" height="512" class="cap-orca">
 
                 <div class="relative max-w-2xl mb-6 sm:mb-8 reveal">

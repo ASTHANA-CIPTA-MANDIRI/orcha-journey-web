@@ -112,7 +112,7 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
                          tetapi sebagai paragraf ketiga dari empat ia terlewat
                          begitu saja. --}}
                     <figure class="relative p-5 mt-6 border-l-4 rounded-r-2xl border-orcha-sun bg-orcha-sun/10">
-                        <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true" loading="lazy"
+                        <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true" loading="lazy"
                             width="512" height="512"
                             class="absolute w-16 h-16 opacity-10 pointer-events-none select-none -bottom-1 right-2">
                         <blockquote class="relative text-sm leading-relaxed sm:text-base text-orcha-navy">
@@ -238,7 +238,7 @@ new #[Layout('components.layouts.guest')] #[Title('Tentang Kami — Orcha Journe
         {{-- Bentuknya mengikuti "Cara Pesan" di beranda: panel gelap, ubin
              krem, dan angka besar di sudut kanan tiap ubin. --}}
         <section class="relative overflow-hidden panel-orcha panel-orcha-gelap">
-            <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true"
+            <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true"
                 loading="lazy" width="512" height="512" class="cap-orca">
 
             <div class="relative max-w-2xl mb-6 sm:mb-8 reveal">

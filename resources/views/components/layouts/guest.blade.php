@@ -72,10 +72,10 @@
     <meta name="twitter:image" content="{{ $gambarSeo }}">
 
 
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ asset('favicon-v2.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32-v2.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16-v2.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon-v2.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -335,7 +335,7 @@
                 {{-- 1. LAMBANG --}}
                 <a href="{{ route('home') }}"
                     class="flex items-center gap-2 py-2 pl-2 pr-4 transition rounded-full shrink-0 sm:pr-5 gelembung group">
-                    <img src="{{ asset('orcha-logo-only.png') }}" alt="Logo Orcha Journey" width="56" height="56"
+                    <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="Logo Orcha Journey" width="56" height="56"
                         fetchpriority="high" decoding="async"
                         class="object-contain transition-transform duration-300 w-9 h-9 group-hover:scale-105">
                     <span class="text-base font-extrabold tracking-tight sm:text-lg font-heading text-orcha-navy">
@@ -507,7 +507,7 @@
 
                 <div class="lg:col-span-4">
                     <div class="flex items-center justify-center gap-3 mb-5 sm:justify-start">
-                        <img src="{{ asset('orcha-logo-only.png') }}" alt="Orcha Journey" width="48" height="48"
+                        <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="Orcha Journey" width="48" height="48"
                             loading="lazy" decoding="async" class="object-contain w-12 h-12">
                         <span class="text-xl font-extrabold tracking-tight text-orcha-navy font-heading">Orcha <span
                                 class="text-orcha-amber">Journey</span></span>

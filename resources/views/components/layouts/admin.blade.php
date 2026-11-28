@@ -7,10 +7,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? config('app.name') }}</title>
 
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ asset('favicon-v2.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32-v2.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16-v2.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon-v2.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@
     <x-mary-nav sticky class="lg:hidden admin-brandbar">
         <x-slot:brand>
             <a href="/admin/dashboard" class="flex items-center gap-2">
-                <img src="{{ asset('orcha-logo-only.png') }}" alt="Orcha Journey" width="32" height="32"
+                <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="Orcha Journey" width="32" height="32"
                     class="object-contain w-8 h-8">
                 <span class="text-base font-black tracking-tight uppercase font-heading">Orcha <span
                         class="text-orcha-sky">Journey</span></span>
@@ -63,7 +63,7 @@
         <x-slot:sidebar drawer="main-drawer" collapsible class="bg-base-100 lg:bg-base-100">
 
             <div class="flex flex-col items-center gap-2 px-4 py-6 border-b border-base-300">
-                <img src="{{ asset('orcha-logo-only.png') }}" alt="Logo Orcha Journey" width="64" height="64"
+                <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="Logo Orcha Journey" width="64" height="64"
                     class="object-contain w-16 h-16">
                 <p class="text-sm font-black tracking-tight text-center uppercase font-heading text-orcha-navy">
                     Orcha <span class="text-orcha-wave">Journey</span>

@@ -79,7 +79,7 @@ new #[Layout('components.layouts.guest')] class extends Component
         'publisher' => [
             '@type' => 'Organization',
             'name' => 'Orcha Journey',
-            'logo' => ['@type' => 'ImageObject', 'url' => asset('orcha-logo-only.png')],
+            'logo' => ['@type' => 'ImageObject', 'url' => asset('orcha-logo-only-v2.png')],
         ],
         'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $url],
     ]);

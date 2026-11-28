@@ -57,7 +57,7 @@
              — pemilih berkekhususan (0,2,1) yang mengalahkan utilitas
              Tailwind, sehingga lambang ini ikut diregangkan memenuhi
              bingkainya. --}}
-        <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true" loading="lazy"
+        <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true" loading="lazy"
             width="512" height="512"
             class="!w-2/5 !h-auto max-w-[7.5rem] {{ $terang ? 'opacity-30' : 'opacity-25' }}">
     </span>

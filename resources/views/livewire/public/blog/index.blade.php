@@ -109,7 +109,7 @@ new #[Layout('components.layouts.guest')] #[Title('Blog — Panduan & Cerita Per
             <section class="relative overflow-hidden panel-orcha panel-orcha-gelap">
                 {{-- Lambang orca sebagai cap air, sama seperti "Cara Pesan" di
                      beranda. aria-hidden + alt kosong: ini hiasan. --}}
-                <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true" loading="lazy"
+                <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true" loading="lazy"
                     width="512" height="512" class="cap-orca">
 
                 <div class="relative grid items-center gap-7 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,1fr)] lg:gap-11">

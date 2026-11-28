@@ -49,6 +49,15 @@
     # penuh tanpa cara memaksanya menyegarkan. Tiga puluh hari sudah
     # menghapus hampir seluruh unduhan ulang, sambil menyisakan jalan keluar
     # bila fotonya perlu diganti.
+    #
+    # Tiga puluh hari itu tetap TERLALU LAMA untuk logo. Karena itu berkas
+    # merek memakai nomor versi PADA NAMANYA (orcha-logo-only-v2.png): saat
+    # logonya diganti, namanya ikut naik ke -v3 supaya alamatnya berubah dan
+    # simpanan lama ditinggalkan seketika. Jangan pernah menimpa isi berkas
+    # merek dengan nama yang sama — itu membuat pengunjung lama melihat logo
+    # usang selama sebulan, dan menambahkan ?v=2 tidak menolong karena
+    # pengoptimal gambar hosting membuang query string. Dijaga uji
+    # "berkas merek yang diunduh peramban memakai nama bernomor versi".
     <FilesMatch "\.(webp|jpe?g|png|gif|svg|ico|avif)$">
         Header set Cache-Control "public, max-age=2592000"
     </FilesMatch>

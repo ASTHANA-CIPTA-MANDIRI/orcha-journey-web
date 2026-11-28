@@ -44,7 +44,7 @@
                      ia digambar di inset -9px dan akan ikut terpotong habis
                      kalau ditaruh di dalam. --}}
                 <span class="orc-disc">
-                    <img class="orc-mark" src="{{ asset('orcha-logo-only.png') }}" alt="Orcha Journey"
+                    <img class="orc-mark" src="{{ asset('orcha-logo-only-v2.png') }}" alt="Orcha Journey"
                         width="128" height="128" fetchpriority="high" decoding="async">
                     <span class="orc-sheen" aria-hidden="true"></span>
                 </span>

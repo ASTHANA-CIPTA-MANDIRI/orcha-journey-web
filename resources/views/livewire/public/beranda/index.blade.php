@@ -910,7 +910,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
 
                  aria-hidden + alt kosong: ini hiasan. Nama perusahaannya sudah
                  dibacakan pembaca layar di bilah atas, tidak perlu diulang. --}}
-            <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true"
+            <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true"
                 loading="lazy" width="512" height="512" class="cap-orca">
 
             <div class="relative max-w-2xl mb-6 reveal">

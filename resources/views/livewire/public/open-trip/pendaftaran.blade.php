@@ -666,7 +666,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 {{-- Cap air lambang orca, sama seperti panel sorotan
                                      blog dan "Cara Pesan" di beranda. Hiasan: aria-hidden
                                      dan alt kosong. --}}
-                                <img src="{{ asset('orcha-logo-only.png') }}" alt="" aria-hidden="true"
+                                <img src="{{ asset('orcha-logo-only-v2.png') }}" alt="" aria-hidden="true"
                                     loading="lazy" width="512" height="512" class="cap-orca">
 
                                 <div class="relative text-center">

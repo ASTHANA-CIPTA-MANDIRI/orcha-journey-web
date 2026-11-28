@@ -1,14 +1,18 @@
 <?php
 
 use App\Models\Etalase\Galeri;
+use App\Models\Etalase\Testimoni;
+use App\Models\PaketWisata\TravelPackage;
 use Illuminate\Support\Facades\File;
+use Livewire\Volt\Volt;
+use Symfony\Component\Finder\Finder;
 
 /**
  * Menjaga hal-hal tampilan yang mudah terlewat: favicon, aksen tipografi,
  * dan kolom samping yang ikut menggulung.
  */
 test('favicon Orcha tersedia dan tertaut di semua tata letak', function () {
-    foreach (['favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png'] as $berkas) {
+    foreach (['favicon.ico', 'favicon-v2.ico', 'favicon-16-v2.png', 'favicon-32-v2.png', 'apple-touch-icon-v2.png'] as $berkas) {
         expect(file_exists(public_path($berkas)))->toBeTrue("$berkas tidak ada");
     }
 
@@ -17,8 +21,8 @@ test('favicon Orcha tersedia dan tertaut di semua tata letak', function () {
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('favicon.ico', false)
-        ->assertSee('apple-touch-icon.png', false);
+        ->assertSee('favicon-v2.ico', false)
+        ->assertSee('apple-touch-icon-v2.png', false);
 });
 
 test('halaman formulir memakai kolom samping yang ikut menggulung', function (string $nama) {
@@ -380,7 +384,7 @@ test('layar muat tampil di halaman publik dengan logo Orcha', function (string $
         ->assertOk()
         ->assertSee('orcha-loader', false)
         // Logonya logo Orcha, bukan logo Phoenix.
-        ->assertSee('orcha-logo-only.png', false)
+        ->assertSee('orcha-logo-only-v2.png', false)
         ->assertDontSee('phoenix-mark', false);
 })->with(['/', '/paket-wisata', '/destinasi', '/kontak']);
 
@@ -678,7 +682,7 @@ test('termasuk dan tidak termasuk satu panel, tetapi dua daftar yang tidak berca
      | keluhan di lokasi. Karena itu yang diperiksa bukan cuma keduanya
      | tampil, melainkan masing-masing punya kepalanya sendiri.
      */
-    $paket = \App\Models\PaketWisata\TravelPackage::create([
+    $paket = TravelPackage::create([
         'name' => 'Open Trip Uji Fasilitas',
         'category' => 'open-trip',
         // 'terbit', bukan 'published': sedang_tayang memeriksa kata itu
@@ -710,7 +714,7 @@ test('kepala harga tampil utuh dengan maupun tanpa diskon', function (bool $paka
      | saat mengerjakan rupa — semua paket di komputer ini kebetulan berdiskon
      | — jadi justru itu yang paling mudah rusak tanpa ketahuan.
      */
-    $paket = \App\Models\PaketWisata\TravelPackage::create(array_merge([
+    $paket = TravelPackage::create(array_merge([
         'name' => 'Open Trip Uji Harga',
         'category' => 'open-trip',
         'status' => 'terbit',
@@ -773,7 +777,7 @@ test('tombol Daftar Sekarang memakai tombol ajakan utama yang sama dengan berand
      | badan padat di bawahnya, kilau di tepi atas, dan gerak turun saat
      | ditekan — itulah tombol yang dipakai beranda untuk ajakan utamanya.
      */
-    $paket = \App\Models\PaketWisata\TravelPackage::create([
+    $paket = TravelPackage::create([
         'name' => 'Open Trip Uji Tombol',
         // Garis bawah, bukan tanda hubung: nilai inilah yang tersimpan di
         // basis data, dan halamannya memeriksa kata ini persis. Dengan
@@ -821,7 +825,7 @@ test('tampilan publik tidak memakai gradasi peninggalan palet biru', function ()
      */
     $pelanggar = [];
 
-    foreach (\Symfony\Component\Finder\Finder::create()->files()
+    foreach (Finder::create()->files()
         ->in([
             resource_path('views/livewire/public'),
             resource_path('views/components'),
@@ -929,7 +933,7 @@ test('sesudah mendaftar, pembayaran jadi tindakan utama dan riwayat kesehatan me
      | diminta sesudah pembayarannya berhasil — halaman pembayaran-selesai
      | memang sudah menawarkannya di sana.
      */
-    $html = \Livewire\Volt\Volt::test('public.open-trip.pendaftaran')
+    $html = Volt::test('public.open-trip.pendaftaran')
         ->set('kodeTerdaftar', 'OT-2711-UJICOBA')
         ->html();
 
@@ -1003,7 +1007,7 @@ test('ringkasan biaya menonjolkan angka yang harus dibayar hari ini dan menyebut
      | hilang: angka DP berdiri sendiri (bukan di tengah kalimat), dan sisa
      | pelunasan ikut tertulis.
      */
-    $paket = \App\Models\PaketWisata\TravelPackage::create([
+    $paket = TravelPackage::create([
         'name' => 'Open Trip Uji Ringkasan Biaya',
         'category' => 'open_trip',
         'status' => 'terbit',
@@ -1126,7 +1130,7 @@ test('kartu "sudah ditetapkan" memberi tiap keterangan ikonnya sendiri, tanpa wa
         ->and($potongan)->not->toContain('text-slate-');
 
     // Dan kartunya benar-benar tergambar, bukan cuma ada di berkasnya.
-    $paket = \App\Models\PaketWisata\TravelPackage::create([
+    $paket = TravelPackage::create([
         'name' => 'Open Trip Uji Kartu Ditetapkan',
         'category' => 'open_trip',
         'status' => 'terbit',
@@ -1565,7 +1569,7 @@ test('halaman testimoni memakai rak panel dan kartu abstrak, bukan kotak seragam
      | BERSELANG-SELING, bayangan padat yang menggeser, dan miring sedikit
      | saat disentuh.
      */
-    \App\Models\Etalase\Testimoni::create([
+    Testimoni::create([
         'customer_name' => 'Pelanggan Uji Satu',
         'rating' => 5,
         'testimonial' => 'Perjalanannya menyenangkan.',
@@ -1609,7 +1613,7 @@ test('avatar testimoni yang berkasnya hilang tidak meninggalkan gambar rusak', f
      | tugasnya meyakinkan calon pembeli. Tidak ada galat; halamannya tetap
      | 200, dan yang rusak cuma rupanya.
      */
-    \App\Models\Etalase\Testimoni::create([
+    Testimoni::create([
         'customer_name' => 'Pelanggan Beravatar',
         'rating' => 5,
         'testimonial' => 'Armadanya terawat.',
@@ -1857,3 +1861,77 @@ test('rak-panel hanya dipakai halaman yang PUNYA kepala foto', function () {
 
     expect($salah)->toBe([], 'memakai rak-panel tanpa kepala foto: '.implode(', ', $salah));
 });
+
+/*
+ | ---------------------------------------------------------------------------
+ | Berkas merek: namanya WAJIB berubah saat isinya berubah
+ | ---------------------------------------------------------------------------
+ |
+ | public/.htaccess menyuruh peramban menyimpan gambar selama 30 hari
+ | (max-age=2592000). Itu pilihan yang benar untuk foto, tapi jadi jebakan
+ | untuk logo: commit f11d2d5 mengganti ISI orcha-logo-only.png tanpa
+ | mengganti NAMANYA, jadi setiap pengunjung lama — dan setiap simpul CDN
+ | Hostinger — tetap menyajikan logo biru yang lama selama 30 hari penuh,
+ | berapa kali pun kita deploy dan berapa kali pun cache server dibersihkan.
+ | Gejalanya paling menyesatkan: di komputer yang belum pernah membuka situs
+ | logonya benar, jadi gampang disimpulkan "deploy-nya gagal".
+ |
+ | Menambahkan ?v=2 TIDAK menolong: pengoptimal gambar hosting membuang
+ | query string sebelum permintaannya sampai. Satu-satunya jalan adalah
+ | mengganti nama berkasnya.
+ */
+test('berkas merek yang diunduh peramban memakai nama bernomor versi', function () {
+    $polos = ['orcha-logo-only.png', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png'];
+
+    $pelanggar = [];
+    foreach (tplBerkasPhpMerek() as $berkas) {
+        $isi = file_get_contents($berkas);
+        foreach ($polos as $nama) {
+            if (str_contains($isi, "asset('{$nama}')")) {
+                $pelanggar[] = basename($berkas).' → '.$nama;
+            }
+        }
+    }
+
+    expect($pelanggar)->toBe([], "Berkas merek dirujuk tanpa nomor versi:\n  ".implode("\n  ", $pelanggar).
+        "\nGanti namanya (mis. -v3) setiap kali gambarnya diganti, jangan timpa nama lama.");
+
+    // favicon.ico TETAP ada tanpa versi: peramban memintanya tanpa diberi tahu.
+    expect(file_exists(public_path('favicon.ico')))->toBeTrue();
+});
+
+test('setiap asset() berkas tunggal menunjuk berkas yang benar-benar ada', function () {
+    $hilang = [];
+    foreach (tplBerkasPhpMerek() as $berkas) {
+        preg_match_all("/asset\('([A-Za-z0-9._-]+\.[a-z0-9]{2,5})'\)/", file_get_contents($berkas), $cocok);
+        foreach ($cocok[1] as $nama) {
+            if (! file_exists(public_path($nama))) {
+                $hilang[] = basename($berkas).' → '.$nama;
+            }
+        }
+    }
+
+    expect($hilang)->toBe([], "asset() menunjuk berkas yang tidak ada:\n  ".implode("\n  ", $hilang));
+});
+
+/**
+ * Berkas PHP tampilan, tanpa kembaran OneDrive ("sampul.blade 2.php") yang
+ * tidak pernah dirender tapi ikut tersaring kalau dibiarkan.
+ */
+function tplBerkasPhpMerek(): array
+{
+    $hasil = [];
+    foreach ([resource_path('views'), app_path()] as $akar) {
+        foreach (File::allFiles($akar) as $berkas) {
+            if ($berkas->getExtension() !== 'php') {
+                continue;
+            }
+            if (preg_match('/ \d+\.php$/', $berkas->getFilename())) {
+                continue;
+            }
+            $hasil[] = $berkas->getPathname();
+        }
+    }
+
+    return $hasil;
+}
