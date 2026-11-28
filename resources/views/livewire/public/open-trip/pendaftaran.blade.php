@@ -471,7 +471,19 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
         // Lampirannya bukan kwitansi — belum ada uang yang masuk pada tahap
         // ini. Yang dibutuhkan pelanggan justru tagihannya: berapa DP yang
         // harus ditransfer sekarang, dan berapa sisa pelunasannya.
-        $biaya = RincianBiaya::untuk($paket, (int) $pendaftaran->jumlah_peserta);
+        /*
+         | Harga satuannya diambil dari pendaftaran yang BARU SAJA disimpan,
+         | bukan dihitung ulang dari paket. Harga itu sudah dibekukan di
+         | PendaftaranOpenTrip::creating — dari keberangkatan yang dipilih bila
+         | ia berharga sendiri — dan surat ini harus menyebut angka yang sama
+         | dengan yang tersimpan, bukan angka yang kebetulan berlaku hari ini.
+         */
+        $biaya = RincianBiaya::untuk(
+            $paket,
+            (int) $pendaftaran->jumlah_peserta,
+            null,
+            $pendaftaran->harga_jual ? (int) $pendaftaran->harga_jual : null,
+        );
 
         $berkas = BerkasKwitansi::buat(
             'Rincian Biaya Pendaftaran',
@@ -600,10 +612,20 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
              | Di situlah letak gunanya: yang sedang mengisi empat peserta
              | perlu tahu bahwa satu orang lagi mengubah harganya.
              */
+            /*
+             | Harga satuannya mengikuti TANGGAL yang dipilih.
+             |
+             | Keberangkatan boleh berharga sendiri, dan angka itu sudah
+             | dipajang di halaman paket maupun di pemilih tanggal. Ringkasan
+             | yang tetap memakai harga paket membuat layar ini membantah dua
+             | layar sebelumnya — dan yang dipercaya pembeli biasanya yang
+             | terakhir dilihatnya.
+             */
             'biaya' => RincianBiaya::untuk(
                 $this->paketDipilih(),
                 (int) $this->jumlahPeserta,
                 $this->kodeRujukan,
+                $this->keberangkatanTerpilih()?->harga_dipakai,
             ),
         ];
     }
