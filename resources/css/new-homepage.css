@@ -1770,6 +1770,39 @@ body.orc-terkunci {
 
 .menu-kaki-jam svg { color: var(--color-orcha-sky); flex: 0 0 auto; }
 
+/*
+ | Pemilih bahasa di kaki menu ponsel.
+ |
+ | Dibuat setara tombol, bukan tautan teks kecil: di ponsel ini SATU-SATUNYA
+ | jalan ke halaman berbahasa Inggris — pemilih di bilah menu disembunyikan di
+ | bawah sm. Tingginya 44px, batas sasaran sentuh yang masih nyaman dijangkau
+ | ibu jari.
+ */
+.menu-kaki-bahasa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 44px;
+    margin-top: .7rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-orcha-foam);
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--color-orcha-navy);
+    background: #fff;
+    transition: border-color .18s ease, color .18s ease;
+}
+
+.menu-kaki-bahasa svg { color: var(--color-orcha-sun); flex: 0 0 auto; }
+
+.menu-kaki-bahasa:hover,
+.menu-kaki-bahasa:focus-visible {
+    border-color: var(--color-orcha-sun);
+    color: var(--color-orcha-amber);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .menu-garis { transition: none; }
 }

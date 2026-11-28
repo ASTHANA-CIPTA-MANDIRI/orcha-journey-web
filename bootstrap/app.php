@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\AturBahasa;
+use App\Http\Middleware\HeaderKeamanan;
+use App\Http\Middleware\PeriksaKunciApi;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,12 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
-            'kunci.orcha' => \App\Http\Middleware\PeriksaKunciApi::class,
+            'kunci.orcha' => PeriksaKunciApi::class,
+            'bahasa' => AturBahasa::class,
         ]);
 
         // Header keamanan untuk SELURUH jawaban, termasuk berkas dan API —
         // bukan hanya halaman web. Lihat alasannya di kelasnya.
-        $middleware->append(\App\Http\Middleware\HeaderKeamanan::class);
+        $middleware->append(HeaderKeamanan::class);
 
         /*
          | Notifikasi DOKU dikecualikan dari CSRF.

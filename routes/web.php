@@ -144,6 +144,33 @@ Volt::route('/kebijakan-privasi', 'public.informasi.kebijakan-privasi')->name('k
 
 /*
 |--------------------------------------------------------------------------
+| Halaman Berbahasa Inggris
+|--------------------------------------------------------------------------
+|
+| Alamatnya berawalan /en, meniru situs PT Asthana Cipta Mandiri. Bahasanya
+| ditentukan ALAMAT, bukan sesi — alasannya lengkap di App\Http\Middleware\
+| AturBahasa, intinya: mesin pencari tidak punya sesi, jadi halaman Inggris
+| yang hanya hidup di sesi tidak pernah masuk hasil pencarian sama sekali.
+|
+| Namanya sengaja sama persis dengan rute Indonesianya, hanya berawalan
+| "en.". App\Support\Bahasa memakai aturan itu untuk menemukan kembaran
+| sebuah halaman tanpa daftar padanan terpisah yang harus dirawat.
+|
+| DAFTAR INI SENGAJA PENDEK. Halaman ditambahkan ke sini HANYA setelah
+| seluruh teksnya benar-benar punya terjemahan di lang/en.json. Mendaftarkan
+| halaman yang belum diterjemahkan membuat /en menyajikan halaman berbahasa
+| Indonesia dengan alamat Inggris — itu lebih buruk daripada tidak ada
+| halaman Inggrisnya, karena pengunjung dan mesin pencari sama-sama ditipu.
+|
+| Pemilih bahasa di bilah menu ikut aturan yang sama: ia tidak muncul di
+| halaman yang belum punya kembaran.
+*/
+Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
+    Volt::route('/', 'public.beranda.index')->name('home');
+});
+
+/*
+|--------------------------------------------------------------------------
 | Panel Admin Bawaan (DIMATIKAN)
 |--------------------------------------------------------------------------
 |

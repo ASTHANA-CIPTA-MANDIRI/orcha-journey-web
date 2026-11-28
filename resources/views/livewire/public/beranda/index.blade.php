@@ -21,26 +21,26 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         return [
             [
                 'gambar' => 'open-trip',
-                'title' => 'Open Trip',
-                'desc' => 'Gabung rombongan, biaya patungan.',
+                'title' => __('Open Trip'),
+                'desc' => __('Gabung rombongan, biaya patungan.'),
                 'tautan' => route('paket-wisata', 'open-trip'),
             ],
             [
                 'gambar' => 'private-trip',
-                'title' => 'Private Trip',
-                'desc' => 'Rombongan sendiri, rute ikut Anda.',
+                'title' => __('Private Trip'),
+                'desc' => __('Rombongan sendiri, rute ikut Anda.'),
                 'tautan' => route('paket-wisata', 'private-trip'),
             ],
             [
                 'gambar' => 'study-tour',
-                'title' => 'Study Tour',
-                'desc' => 'Edukatif untuk sekolah & kampus.',
+                'title' => __('Study Tour'),
+                'desc' => __('Edukatif untuk sekolah & kampus.'),
                 'tautan' => route('paket-wisata', 'study-tour'),
             ],
             [
                 'gambar' => 'sewa-kendaraan',
-                'title' => 'Sewa Kendaraan',
-                'desc' => 'Mobil, HiAce, sampai bus.',
+                'title' => __('Sewa Kendaraan'),
+                'desc' => __('Mobil, HiAce, sampai bus.'),
                 'tautan' => route('sewa-kendaraan'),
             ],
         ];
@@ -56,26 +56,26 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 // gambarnya tersedia juga.
                 'gambar' => 'konsultasi',
                 'icon' => 'chat-bubble-left-right',
-                'title' => 'Konsultasi',
-                'desc' => 'Chat kami di WhatsApp. Sebutkan tujuan, tanggal, dan jumlah peserta.',
+                'title' => __('Konsultasi'),
+                'desc' => __('Chat kami di WhatsApp. Sebutkan tujuan, tanggal, dan jumlah peserta.'),
             ],
             [
                 'gambar' => 'susun-rencana',
                 'icon' => 'clipboard-document-check',
-                'title' => 'Susun Rencana',
-                'desc' => 'Kami kirim itinerary dan rincian biaya, lalu disesuaikan sampai cocok.',
+                'title' => __('Susun Rencana'),
+                'desc' => __('Kami kirim itinerary dan rincian biaya, lalu disesuaikan sampai cocok.'),
             ],
             [
                 'gambar' => 'bayar-dp',
                 'icon' => 'credit-card',
-                'title' => 'Bayar DP',
-                'desc' => 'Kursi dan armada dikunci setelah uang muka masuk. Sisa dilunasi saat berangkat.',
+                'title' => __('Bayar DP'),
+                'desc' => __('Kursi dan armada dikunci setelah uang muka masuk. Sisa dilunasi saat berangkat.'),
             ],
             [
                 'gambar' => 'berangkat',
                 'icon' => 'paper-airplane',
-                'title' => 'Berangkat',
-                'desc' => 'Tim kami menjemput tepat waktu. Anda tinggal menikmati perjalanan.',
+                'title' => __('Berangkat'),
+                'desc' => __('Tim kami menjemput tepat waktu. Anda tinggal menikmati perjalanan.'),
             ],
         ];
     }
@@ -92,10 +92,10 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
              * menggambar ikon di markah masih ada sebagai jaring pengaman —
              * ia terpakai kalau suatu saat ada poin baru tanpa 'gambar'.
              */
-            ['icon' => 'star', 'gambar' => 'images/ikon-itinerary.webp', 'title' => 'Itinerary disusun sendiri', 'desc' => 'Bukan jadwal salinan; disesuaikan rombongan Anda.'],
-            ['icon' => 'shield-check', 'gambar' => 'images/ikon-mitra.webp', 'title' => 'Mitra tepercaya', 'desc' => 'Armada, hotel, dan pemandu yang sudah kami pakai sendiri.'],
-            ['icon' => 'chat-bubble-left-right', 'gambar' => 'images/ikon-didampingi.webp', 'title' => 'Didampingi orang, bukan robot', 'desc' => 'Satu nomor yang sama dari tanya-tanya sampai pulang.'],
-            ['icon' => 'calendar-days', 'gambar' => 'images/ikon-tanggal.webp', 'title' => 'Tanggal bisa menyesuaikan', 'desc' => 'Geser jadwal atau tambah peserta tanpa mengulang dari awal.'],
+            ['icon' => 'star', 'gambar' => 'images/ikon-itinerary.webp', 'title' => __('Itinerary disusun sendiri'), 'desc' => __('Bukan jadwal salinan; disesuaikan rombongan Anda.')],
+            ['icon' => 'shield-check', 'gambar' => 'images/ikon-mitra.webp', 'title' => __('Mitra tepercaya'), 'desc' => __('Armada, hotel, dan pemandu yang sudah kami pakai sendiri.')],
+            ['icon' => 'chat-bubble-left-right', 'gambar' => 'images/ikon-didampingi.webp', 'title' => __('Didampingi orang, bukan robot'), 'desc' => __('Satu nomor yang sama dari tanya-tanya sampai pulang.')],
+            ['icon' => 'calendar-days', 'gambar' => 'images/ikon-tanggal.webp', 'title' => __('Tanggal bisa menyesuaikan'), 'desc' => __('Geser jadwal atau tambah peserta tanpa mengulang dari awal.')],
         ];
     }
 
@@ -310,9 +310,9 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 <span class="gelembung-ikon">
                     <x-bi-airplane-fill class="w-5 h-5 rotate-45" />
                 </span>
-                <span class="block mt-4 text-sm text-[#9a9289]">Tujuan berikutnya</span>
+                <span class="block mt-4 text-sm text-[#9a9289]">{{ __('Tujuan berikutnya') }}</span>
                 <span class="block mt-0.5 text-[1.15rem] font-extrabold leading-[1.15] font-heading text-orcha-navy">
-                    Pengalaman yang Lebih Baik
+                    {{ __('Pengalaman yang Lebih Baik') }}
                 </span>
                 <span class="flex justify-end mt-3 text-orcha-navy">
                     <x-heroicon-o-arrow-right class="w-5 h-5" />
@@ -325,30 +325,29 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         <div class="relative container-orcha hero-kabin-isi">
             <div class="max-w-xl reveal">
                 <p class="text-[0.7rem] font-bold tracking-[0.22em] uppercase text-slate-400">
-                    {{ config('orcha.slogan') }}
+                    {{ __(config('orcha.slogan')) }}
                 </p>
 
                 {{-- Jarak huruf dan barisnya dirapatkan: huruf tebal sebesar ini
                      terbaca renggang dan lemas dengan jarak bawaannya. --}}
                 <h1 class="mt-4 font-heading font-extrabold text-orcha-navy leading-[1.02] tracking-[-0.018em]"
                     style="font-size: clamp(1.85rem, 5vw, 3.45rem); font-variation-settings: 'SOFT' 40, 'WONK' 1;">
-                    Pergi ke tempat yang
-                    <span class="sorot-kata">layak dikenang.</span>
+                    {{ __('Pergi ke tempat yang') }}
+                    <span class="sorot-kata">{{ __('layak dikenang.') }}</span>
                 </h1>
 
                 <p class="max-w-lg mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
-                    Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus.
-                    Sebutkan tujuan dan tanggalnya &mdash; rute, armada, sampai sopirnya kami yang siapkan.
+                    {{ __('Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus. Sebutkan tujuan dan tanggalnya — rute, armada, sampai sopirnya kami yang siapkan.') }}
                 </p>
 
                 <div class="flex flex-col gap-3 mt-8 sm:flex-row sm:items-center">
                     <a href="{{ route('paket-wisata') }}" class="btn-orcha btn-orcha-sun">
-                        Jelajahi Perjalanan
+                        {{ __('Jelajahi Perjalanan') }}
                         <x-heroicon-o-arrow-right class="w-5 h-5" />
                     </a>
-                    <a href="{{ $wa('Halo Orcha Journey, saya ingin merencanakan perjalanan.') }}"
+                    <a href="{{ $wa(__('Halo Orcha Journey, saya ingin merencanakan perjalanan.')) }}"
                         target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-gelembung">
-                        Rencanakan Perjalanan
+                        {{ __('Rencanakan Perjalanan') }}
                     </a>
                 </div>
 
@@ -363,7 +362,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                  Ikonnya duduk di kotak kecil dan tulisannya DI LUAR kotak —
                  bukan pil yang membungkus keduanya. --}}
             <div class="flex flex-wrap items-center gap-x-8 gap-y-3 mt-9 max-w-3xl reveal">
-                @foreach ([['paper-airplane', 'Destinasi pilihan'], ['user-group', 'Itinerary per rombongan'], ['shield-check', 'Berangkat tanpa repot']] as [$ikon, $teks])
+                @foreach ([['paper-airplane', __('Destinasi pilihan')], ['user-group', __('Itinerary per rombongan')], ['shield-check', __('Berangkat tanpa repot')]] as [$ikon, $teks])
                     <span class="flex items-center gap-2.5 text-sm text-slate-500">
                         <span class="gelembung-ikon !w-9 !h-9 !rounded-xl">
                             <x-dynamic-component :component="'heroicon-s-' . $ikon" class="w-4 h-4" />
@@ -384,11 +383,11 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
             <section id="destinasi" class="panel-orcha scroll-mt-28">
                 <div class="flex flex-wrap items-end justify-between gap-4 mb-6 sm:mb-8 reveal">
                     <div class="max-w-2xl">
-                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Destinasi Populer</p>
-                        <h2 class="mt-3 judul-panel">Ke mana Anda berikutnya?</h2>
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Destinasi Populer') }}</p>
+                        <h2 class="mt-3 judul-panel">{{ __('Ke mana Anda berikutnya?') }}</h2>
                     </div>
                     <a href="{{ route('destinasi') }}" class="btn-orcha btn-orcha-outline !py-1.5 !pl-5 !pr-1.5 !text-sm">
-                        Lihat Semua Destinasi
+                        {{ __('Lihat Semua Destinasi') }}
                         <span class="btn-panah !w-7 !h-7"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                     </a>
                 </div>
@@ -452,12 +451,11 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         <section id="layanan" class="panel-orcha panel-orcha-gelap scroll-mt-28">
             <div class="grid gap-4 mb-6 lg:grid-cols-2 lg:items-end sm:mb-8 reveal">
                 <div>
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Cara Berangkat</p>
-                    <h2 class="mt-3 judul-panel">Jalan-jalan dengan cara Anda.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Cara Berangkat') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Jalan-jalan dengan cara Anda.') }}</h2>
                 </div>
                 <p class="text-sm leading-relaxed text-slate-300 sm:text-base lg:text-right">
-                    Mau berangkat bareng orang baru, satu rombongan keluarga sendiri, satu sekolah,
-                    atau cuma butuh kendaraannya saja &mdash; semuanya kami layani.
+                    {{ __('Mau berangkat bareng orang baru, satu rombongan keluarga sendiri, satu sekolah, atau cuma butuh kendaraannya saja — semuanya kami layani.') }}
                 </p>
             </div>
 
@@ -655,7 +653,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                         </div>
 
                         <div class="flex flex-col p-5 sm:p-6">
-                            <p class="label-bagian">Paket Sorotan</p>
+                            <p class="label-bagian">{{ __('Paket Sorotan') }}</p>
                             <h2 class="mt-2 text-xl font-bold leading-snug font-heading text-orcha-navy sm:text-2xl">
                                 {{ $paketSorot->name }}
                             </h2>
@@ -684,7 +682,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                  dengan ruang kosong di bawahnya. --}}
                             <div class="flex flex-wrap items-end justify-between gap-3 pt-5 mt-auto border-t border-orcha-foam">
                                 <span>
-                                    <span class="block text-xs text-slate-500">Mulai dari</span>
+                                    <span class="block text-xs text-slate-500">{{ __('Mulai dari') }}</span>
                                     <span class="text-lg font-black font-heading text-orcha-amber sm:text-xl">
                                         {{ $rupiah($paketSorot->price) }}
                                     </span>
@@ -692,7 +690,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                 </span>
                                 <a href="{{ route('paket-detail', $paketSorot->uuid) }}"
                                     class="btn-orcha btn-orcha-sun !py-1.5 !pl-5 !pr-1.5 !text-sm">
-                                    Lihat Paket
+                                    {{ __('Lihat Paket') }}
                                     <span class="btn-panah !w-7 !h-7"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                                 </a>
                             </div>
@@ -735,8 +733,8 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
             @endif
 
             <section class="panel-orcha !flex !flex-col reveal">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Kenapa Orcha</p>
-                <h2 class="mt-3 judul-panel !text-[clamp(1.35rem,2.2vw,1.9rem)]">Jalan-jalan tanpa repot.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Kenapa Orcha') }}</p>
+                <h2 class="mt-3 judul-panel !text-[clamp(1.35rem,2.2vw,1.9rem)]">{{ __('Jalan-jalan tanpa repot.') }}</h2>
 
                 <div class="grid flex-1 gap-3 mt-5 sm:grid-cols-2">
                     @foreach ($alasan as $poin)
@@ -819,8 +817,8 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         <section id="paket" class="panel-orcha scroll-mt-28">
             <div class="flex flex-wrap items-end justify-between gap-4 mb-6 reveal">
                 <div class="max-w-2xl">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Paket Wisata</p>
-                    <h2 class="mt-3 judul-panel">Pilih paketnya, sisanya kami urus.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Paket Wisata') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Pilih paketnya, sisanya kami urus.') }}</h2>
                 </div>
 
                 {{-- "Semua Paket", bukan "Lihat Semua Paket".
@@ -834,15 +832,15 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                     @foreach ($kategoriPaket as $key => $label)
                         <a href="{{ route('paket-wisata', str_replace('_', '-', $key)) }}" class="tab-orcha">{{ $label }}</a>
                     @endforeach
-                    <a href="{{ route('paket-wisata') }}" class="tab-orcha tab-orcha-active">Semua Paket</a>
+                    <a href="{{ route('paket-wisata') }}" class="tab-orcha tab-orcha-active">{{ __('Semua Paket') }}</a>
                 </div>
             </div>
 
             @if ($paketLain->isEmpty() && ! $paketSorot)
                 <div class="p-10 text-center ubin-orcha">
                     <x-heroicon-o-map class="w-12 h-12 mx-auto text-orcha-toska-samar" />
-                    <p class="mt-3 font-semibold text-orcha-navy">Paket wisata sedang disiapkan.</p>
-                    <p class="mt-1 text-sm text-slate-500">Hubungi kami untuk penawaran khusus.</p>
+                    <p class="mt-3 font-semibold text-orcha-navy">{{ __('Paket wisata sedang disiapkan.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Hubungi kami untuk penawaran khusus.') }}</p>
                 </div>
             @else
                 {{-- KISI, bukan deret yang digeser.
@@ -870,23 +868,23 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         <section id="armada" class="panel-orcha panel-orcha-krem scroll-mt-28">
             <div class="flex flex-wrap items-end justify-between gap-4 mb-6 reveal">
                 <div class="max-w-2xl">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Sewa Kendaraan</p>
-                    <h2 class="mt-3 judul-panel">Armada untuk rombongan berapa pun.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Sewa Kendaraan') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Armada untuk rombongan berapa pun.') }}</h2>
                 </div>
 
                 <div class="tab-scroller">
                     @foreach ($jenisKendaraan as $key => $label)
                         <a href="{{ route('sewa-kendaraan', $key) }}" class="tab-orcha">{{ $label }}</a>
                     @endforeach
-                    <a href="{{ route('sewa-kendaraan') }}" class="tab-orcha tab-orcha-active">Lihat Semua Armada</a>
+                    <a href="{{ route('sewa-kendaraan') }}" class="tab-orcha tab-orcha-active">{{ __('Lihat Semua Armada') }}</a>
                 </div>
             </div>
 
             @if ($cars->isEmpty())
                 <div class="p-10 text-center ubin-orcha ubin-orcha-putih">
                     <x-heroicon-o-truck class="w-12 h-12 mx-auto text-orcha-toska-samar" />
-                    <p class="mt-3 font-semibold text-orcha-navy">Data armada belum tersedia.</p>
-                    <p class="mt-1 text-sm text-slate-500">Silakan tanyakan ketersediaan lewat WhatsApp.</p>
+                    <p class="mt-3 font-semibold text-orcha-navy">{{ __('Data armada belum tersedia.') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('Silakan tanyakan ketersediaan lewat WhatsApp.') }}</p>
                 </div>
             @else
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -914,8 +912,8 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 loading="lazy" width="512" height="512" class="cap-orca">
 
             <div class="relative max-w-2xl mb-6 reveal">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Cara Pesan</p>
-                <h2 class="mt-3 judul-panel">Empat langkah, selesai.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Cara Pesan') }}</p>
+                <h2 class="mt-3 judul-panel">{{ __('Empat langkah, selesai.') }}</h2>
             </div>
 
             <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 sm:gap-4">
@@ -978,8 +976,8 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                  berlanjut keluar layar, bukan berhenti di pinggir. --}}
             <div class="grid items-center gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] px-[clamp(1.35rem,3.4vw,3rem)] lg:pr-0">
                 <div class="reveal">
-                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Galeri</p>
-                    <h2 class="mt-3 judul-panel">Momen perjalanan pelanggan kami.</h2>
+                    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Galeri') }}</p>
+                    <h2 class="mt-3 judul-panel">{{ __('Momen perjalanan pelanggan kami.') }}</h2>
 
                     {{-- Keterangan foto yang sedang di tengah, DIBERI PENANDA.
 
@@ -1043,8 +1041,8 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 <section id="testimoni" class="panel-orcha panel-orcha-krem scroll-mt-28">
                     <div class="flex flex-wrap items-end justify-between gap-4 mb-7 reveal">
                         <div class="flex-1 min-w-0">
-                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Testimoni</p>
-                            <h2 class="mt-3 judul-panel">Cerita asli, pelanggan yang senang.</h2>
+                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Testimoni') }}</p>
+                            <h2 class="mt-3 judul-panel">{{ __('Cerita asli, pelanggan yang senang.') }}</h2>
                         </div>
                         {{-- Toska, warna logo: tautan sekunder di seluruh beranda memakai warna
                              ini supaya warna perusahaan muncul berulang, bukan sekali di
@@ -1054,7 +1052,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                              begitu ia bisa maju sedikit saat disentuh — gerak itulah yang
                              menggantikan garis bawah sebagai penanda bisa ditekan. --}}
                         <a href="{{ route('testimoni') }}" class="tautan-lanjut">
-                            <span>Lihat Semua</span>
+                            <span>{{ __('Lihat Semua') }}</span>
                             <x-heroicon-s-arrow-right class="w-4 h-4" />
                         </a>
                     </div>
@@ -1286,21 +1284,20 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                      flex (block), labelnya akan balik rata kiri sendiri dan
                      butuh justify-center. --}}
                 <div class="relative z-30 pt-[38%] text-center">
-                    <p class="label-bagian !text-orcha-sun">Siap Berangkat?</p>
+                    <p class="label-bagian !text-orcha-sun">{{ __('Siap Berangkat?') }}</p>
                     <h2 class="mt-3 text-xl font-bold leading-snug text-white font-heading sm:text-2xl">
-                        Perjalanan Anda berikutnya cuma sejauh satu pesan.
+                        {{ __('Perjalanan Anda berikutnya cuma sejauh satu pesan.') }}
                     </h2>
                     <p class="mt-3 text-sm leading-relaxed text-slate-200">
-                        Ceritakan tujuan, tanggal, dan jumlah pesertanya. Kami balas dengan rencana
-                        perjalanan beserta rincian biaya di hari yang sama.
+                        {{ __('Ceritakan tujuan, tanggal, dan jumlah pesertanya. Kami balas dengan rencana perjalanan beserta rincian biaya di hari yang sama.') }}
                     </p>
-                    <a href="{{ $wa('Halo Orcha Journey, saya mau tanya jadwal dan harga.') }}" target="_blank"
+                    <a href="{{ $wa(__('Halo Orcha Journey, saya mau tanya jadwal dan harga.')) }}" target="_blank"
                         rel="noopener noreferrer" class="w-full mt-6 btn-orcha btn-orcha-sun">
                         <x-bi-whatsapp class="w-5 h-5" />
-                        Chat via WhatsApp
+                        {{ __('Chat via WhatsApp') }}
                     </a>
                     <p class="mt-3 text-xs text-center text-slate-300">
-                        Dibalas orang, bukan mesin. Setiap hari 08.00&ndash;21.00 WIB.
+                        {{ __('Dibalas orang, bukan mesin. Setiap hari 08.00–21.00 WIB.') }}
                     </p>
                 </div>
                 </section>
@@ -1350,7 +1347,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                 <div class="mb-5 text-center">
                     <p class="label-bagian">
                         <span class="w-6 h-px bg-orcha-sun"></span>
-                        Didukung mitra tepercaya
+                        {{ __('Didukung mitra tepercaya') }}
                         <span class="w-6 h-px bg-orcha-sun"></span>
                     </p>
                 </div>
@@ -1421,22 +1418,22 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
             <div class="relative grid items-center gap-6 p-7 sm:p-10 lg:grid-cols-[1.4fr_1fr] lg:p-14">
                 <div class="reveal">
                     <p class="label-bagian !text-orcha-sun">
-                        <span class="w-6 h-px bg-orcha-sun"></span> Siap kapan saja
+                        <span class="w-6 h-px bg-orcha-sun"></span> {{ __('Siap kapan saja') }}
                     </p>
                     <h2 class="mt-3 text-2xl font-extrabold leading-tight text-white font-heading sm:text-3xl lg:text-4xl">
-                        Sudah punya tanggalnya? Kami siap berangkat.
+                        {{ __('Sudah punya tanggalnya? Kami siap berangkat.') }}
                     </h2>
                     <p class="max-w-xl mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">
-                        Dari satu keluarga sampai satu sekolah, kami yang menyiapkan rute, armada, dan pendampingnya.
+                        {{ __('Dari satu keluarga sampai satu sekolah, kami yang menyiapkan rute, armada, dan pendampingnya.') }}
                     </p>
                     <div class="flex flex-col gap-3 mt-7 sm:flex-row">
-                        <a href="{{ $wa('Halo Orcha Journey, saya mau tanya jadwal dan harga.') }}" target="_blank"
+                        <a href="{{ $wa(__('Halo Orcha Journey, saya mau tanya jadwal dan harga.')) }}" target="_blank"
                             rel="noopener noreferrer" class="btn-orcha btn-orcha-sun">
                             <x-bi-whatsapp class="w-5 h-5" />
-                            Rencanakan Perjalanan
+                            {{ __('Rencanakan Perjalanan') }}
                         </a>
                         <a href="{{ route('paket-wisata') }}" class="btn-orcha btn-orcha-ghost">
-                            Lihat Paket Wisata
+                            {{ __('Lihat Paket Wisata') }}
                             <span class="btn-panah"><x-heroicon-o-arrow-right class="w-4 h-4" /></span>
                         </a>
                     </div>
@@ -1447,7 +1444,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                          Sengaja tidak menambah klaim semacam "armada milik
                          sendiri" — kendaraannya datang dari vendor. --}}
                     <ul class="flex flex-wrap gap-x-5 gap-y-2 mt-6 text-xs text-slate-300">
-                        @foreach (['Dibalas orang, bukan mesin', 'Rencana & biaya di hari yang sama', 'Open trip, private, study tour'] as $janji)
+                        @foreach ([__('Dibalas orang, bukan mesin'), __('Rencana & biaya di hari yang sama'), __('Open trip, private, study tour')] as $janji)
                             <li class="flex items-center gap-1.5">
                                 <x-heroicon-s-check-circle class="w-4 h-4 text-orcha-toska-muda shrink-0" />
                                 {{ $janji }}
@@ -1479,10 +1476,10 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                         <x-bi-airplane-fill class="w-5 h-5 rotate-45" />
                     </span>
                     <span class="min-w-0 leading-tight">
-                        <span class="block text-[0.6rem] font-bold tracking-widest uppercase text-slate-400">Yang baru</span>
-                        <span class="block mt-1 text-[0.95rem] font-bold text-orcha-navy">Destinasi baru</span>
+                        <span class="block text-[0.6rem] font-bold tracking-widest uppercase text-slate-400">{{ __('Yang baru') }}</span>
+                        <span class="block mt-1 text-[0.95rem] font-bold text-orcha-navy">{{ __('Destinasi baru') }}</span>
                         <span class="flex items-center gap-1.5 text-[0.95rem] font-bold text-orcha-sunset">
-                            Cerita perjalanan
+                            {{ __('Cerita perjalanan') }}
                             <x-heroicon-o-arrow-right class="w-4 h-4 panah-blog shrink-0" />
                         </span>
                     </span>

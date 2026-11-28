@@ -1,3 +1,20 @@
+@php
+    /*
+     | Pemilih bahasa — dihitung PALING AWAL, sebelum <head>.
+     |
+     | hreflang dan og:locale di dalam <head> memakainya, jadi menghitungnya
+     | di blok @php yang duduk sesudah </head> membuat seluruh layout mati
+     | dengan "Undefined variable". Blade tidak memindahkan apa pun ke atas;
+     | ia menjalankan berkasnya lurus dari baris pertama.
+     |
+     | $padananBahasa null berarti halaman ini BELUM punya versi
+     | terjemahannya, dan pemilihnya memang tidak ditampilkan. Lihat
+     | App\Support\Bahasa.
+     */
+    $padananBahasa = \App\Support\Bahasa::padanan();
+    $bahasaLawan = \App\Support\Bahasa::lawan();
+    $labelBahasa = $bahasaLawan === 'en' ? 'English version' : 'Versi Bahasa Indonesia';
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="no-js scroll-smooth">
 
@@ -15,8 +32,28 @@
          | lebih berguna sebagai cuplikan hasil pencarian daripada kalimat
          | umum tentang Orcha.
          */
-        $judulHalaman = $title ?? 'Orcha Journey — Open Trip, Private Trip, Study Tour & Sewa Kendaraan';
-        $keterangan = \App\Support\Seo::keterangan(null, $seoKeterangan ?? null);
+        /*
+         | Judul dan keterangan ikut bahasanya.
+         |
+         | Keduanya yang dibaca mesin pencari dan yang tampil saat tautannya
+         | dibagikan — halaman Inggris dengan judul Indonesia muncul sebagai
+         | hasil berbahasa Indonesia, dan pengunjung yang mencarinya dalam
+         | bahasa Inggris tidak pernah mengkliknya.
+         |
+         | Dibungkus __() di LUAR Seo::keterangan: teks Indonesianya tetap
+         | jadi kuncinya, jadi Seo tidak perlu tahu apa-apa soal bahasa.
+         */
+        /*
+         | __() membungkus SELURUHNYA, termasuk $title.
+         |
+         | Judul halaman dipasang lewat atribut #[Title('...')] di komponen
+         | Volt, dan atribut PHP hanya menerima nilai tetap — __() tidak bisa
+         | dipanggil di sana. Jadi penerjemahannya dilakukan di sini, dengan
+         | teks Indonesianya sebagai kunci. Halaman yang judulnya belum
+         | diterjemahkan tetap memulangkan judulnya sendiri, tanpa galat.
+         */
+        $judulHalaman = __($title ?? 'Orcha Journey — Open Trip, Private Trip, Study Tour & Sewa Kendaraan');
+        $keterangan = __(\App\Support\Seo::keterangan(null, $seoKeterangan ?? null));
         $kanonis = \App\Support\Seo::kanonis();
         $gambarSeo = $seoGambar ?? asset('og-orcha.jpg');
         $bolehIndeks = \App\Support\Seo::bolehDiindeks();
@@ -31,6 +68,24 @@
          memperlakukannya sebagai halaman berbeda dan nilai satu halaman
          terpecah ke beberapa alamat. --}}
     <link rel="canonical" href="{{ $kanonis }}">
+
+    {{-- Halaman ini dan kembarannya saling menunjuk.
+
+         Tanpa ini, mesin pencari membaca /en sebagai halaman lain yang
+         kebetulan mirip — bukan sebagai terjemahan — dan bisa menganggap
+         salah satunya isi kembar yang perlu disingkirkan. Dengan hreflang,
+         keduanya diakui satu halaman dalam dua bahasa, lalu yang disodorkan
+         ke pencari adalah yang cocok dengan bahasanya.
+
+         x-default menunjuk versi Indonesia: itu bahasa utama situs ini, dan
+         yang dipakai untuk pencari yang bahasanya tidak cocok dengan
+         keduanya. Hanya ditulis kalau kembarannya memang ada. --}}
+    @if ($padananBahasa)
+        <link rel="alternate" hreflang="{{ \App\Support\Bahasa::kini() }}" href="{{ url()->current() }}">
+        <link rel="alternate" hreflang="{{ $bahasaLawan }}" href="{{ $padananBahasa }}">
+        <link rel="alternate" hreflang="x-default"
+            href="{{ \App\Support\Bahasa::inggris() ? $padananBahasa : url()->current() }}">
+    @endif
 
     {{-- Bukti kepemilikan situs untuk Google Search Console.
 
@@ -59,7 +114,7 @@
          sebagai alamat mentah yang jarang diketuk. --}}
     <meta property="og:type" content="{{ $seoJenis ?? 'website' }}">
     <meta property="og:site_name" content="Orcha Journey">
-    <meta property="og:locale" content="id_ID">
+    <meta property="og:locale" content="{{ \App\Support\Bahasa::inggris() ? 'en_GB' : 'id_ID' }}">
     <meta property="og:title" content="{{ $judulHalaman }}">
     <meta property="og:description" content="{{ $keterangan }}">
     <meta property="og:url" content="{{ $kanonis }}">
@@ -286,13 +341,13 @@
     // harus membaca satu per satu. Menu desktop tetap teks saja: berjajar
     // mendatar, ikon di situ justru menambah keramaian tanpa menambah petunjuk.
     $navLinks = [
-        ['label' => 'Beranda', 'url' => route('home'), 'aktif' => request()->routeIs('home'), 'ikon' => 'heroicon-o-home'],
-        ['label' => 'Tentang Kami', 'url' => route('tentang-kami'), 'aktif' => request()->routeIs('tentang-kami'), 'ikon' => 'heroicon-o-users'],
-        ['label' => 'Paket Wisata', 'url' => route('paket-wisata'), 'aktif' => request()->routeIs('paket-wisata'), 'ikon' => 'heroicon-o-map'],
-        ['label' => 'Sewa Kendaraan', 'url' => route('sewa-kendaraan'), 'aktif' => request()->routeIs('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
-        ['label' => 'Destinasi', 'url' => route('destinasi'), 'aktif' => request()->routeIs('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
+        ['label' => __('Beranda'), 'url' => route('home'), 'aktif' => request()->routeIs('home'), 'ikon' => 'heroicon-o-home'],
+        ['label' => __('Tentang Kami'), 'url' => route('tentang-kami'), 'aktif' => request()->routeIs('tentang-kami'), 'ikon' => 'heroicon-o-users'],
+        ['label' => __('Paket Wisata'), 'url' => route('paket-wisata'), 'aktif' => request()->routeIs('paket-wisata'), 'ikon' => 'heroicon-o-map'],
+        ['label' => __('Sewa Kendaraan'), 'url' => route('sewa-kendaraan'), 'aktif' => request()->routeIs('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
+        ['label' => __('Destinasi'), 'url' => route('destinasi'), 'aktif' => request()->routeIs('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
         ['label' => 'Blog', 'url' => route('blog'), 'aktif' => request()->routeIs('blog*'), 'ikon' => 'heroicon-o-newspaper'],
-        ['label' => 'Kontak', 'url' => route('kontak'), 'aktif' => request()->routeIs('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
+        ['label' => __('Kontak'), 'url' => route('kontak'), 'aktif' => request()->routeIs('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
     ];
 @endphp
 
@@ -368,13 +423,29 @@
 
                 {{-- 3. TINDAKAN --}}
                 <div class="flex items-center gap-2 shrink-0">
-                    {{-- Kaca pembesar pada rancangan acuan: di sini ia menuju
-                         pencarian yang memang ada — daftar destinasi. Ikon yang
-                         tidak membuka apa pun lebih buruk daripada tidak ada. --}}
-                    <a href="{{ route('destinasi') }}" aria-label="Cari destinasi"
-                        class="items-center justify-center hidden transition rounded-full w-11 h-11 sm:flex gelembung text-orcha-navy hover:text-orcha-amber">
-                        <x-heroicon-o-magnifying-glass class="w-5 h-5" />
-                    </a>
+                    {{-- Pemilih bahasa, menempati tempat yang dulu dipakai kaca
+                         pembesar.
+
+                         Kaca pembesarnya dicabut, bukan digeser: ia hanya
+                         menuju daftar destinasi — bukan pencarian sungguhan —
+                         sementara sebelas dari sepuluh pengunjung mencari lewat
+                         menu yang sudah terpampang di sebelahnya.
+
+                         Labelnya menyebut bahasa YANG DITUJU ("EN" pada halaman
+                         Indonesia), bukan bahasa yang sedang dibaca. Menyebut
+                         bahasa yang sedang dibaca membuat orang mengira tombol
+                         itu penanda, bukan tombol.
+
+                         Muncul HANYA kalau halaman ini punya kembaran — lihat
+                         App\Support\Bahasa. --}}
+                    @if ($padananBahasa)
+                        <a href="{{ $padananBahasa }}" hreflang="{{ $bahasaLawan }}" lang="{{ $bahasaLawan }}"
+                            aria-label="{{ $labelBahasa }}" title="{{ $labelBahasa }}"
+                            class="items-center justify-center hidden gap-1.5 h-11 px-4 text-sm font-bold transition rounded-full sm:flex gelembung text-orcha-navy hover:text-orcha-amber">
+                            <x-heroicon-o-language class="w-5 h-5" />
+                            {{ strtoupper($bahasaLawan) }}
+                        </a>
+                    @endif
 
                     {{-- Disembunyikan lewat PEMBUNGKUS, bukan kelas hidden di
                          tombolnya sendiri.
@@ -388,7 +459,7 @@
                     <span class="hidden xl:block">
                         <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
                             class="btn-orcha btn-orcha-sun !py-2.5 !px-6 !text-sm whitespace-nowrap">
-                            Rencanakan Trip
+                            {{ __('Rencanakan Trip') }}
                             <x-heroicon-o-arrow-right class="w-4 h-4" />
                         </a>
                     </span>
@@ -454,7 +525,7 @@
                                 </span>
                                 <span class="menu-ubin-teks">{{ $item['label'] }}</span>
                                 @if ($item['aktif'])
-                                    <span class="menu-ubin-tanda">Sedang dibuka</span>
+                                    <span class="menu-ubin-tanda">{{ __('Sedang dibuka') }}</span>
                                 @else
                                     <x-heroicon-o-chevron-right class="w-4 h-4 menu-ubin-panah" />
                                 @endif
@@ -469,13 +540,25 @@
                         <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
                             class="btn-orcha btn-orcha-sun w-full">
                             <x-bi-whatsapp class="w-5 h-5" />
-                            Hubungi via WhatsApp
+                            {{ __('Hubungi via WhatsApp') }}
                         </a>
 
                         <p class="menu-kaki-jam">
                             <x-heroicon-s-clock class="w-4 h-4" />
-                            Setiap hari, 08.00 &ndash; 21.00 WIB
+                            {{ __('Setiap hari, 08.00 – 21.00 WIB') }}
                         </p>
+
+                        {{-- Pemilih bahasa versi ponsel. Yang di bilah menu
+                             disembunyikan di bawah sm, jadi tanpa baris ini
+                             pengunjung ponsel tidak punya jalan sama sekali ke
+                             halaman berbahasa Inggris. --}}
+                        @if ($padananBahasa)
+                            <a href="{{ $padananBahasa }}" hreflang="{{ $bahasaLawan }}" lang="{{ $bahasaLawan }}"
+                                class="menu-kaki-bahasa">
+                                <x-heroicon-o-language class="w-5 h-5" />
+                                {{ $labelBahasa }}
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -513,8 +596,7 @@
                                 class="text-orcha-amber">Journey</span></span>
                     </div>
                     <p class="max-w-sm mx-auto text-sm leading-relaxed text-slate-500 sm:mx-0">
-                        Travel agent Yogyakarta untuk open trip, private trip, study tour, dan sewa kendaraan
-                        pariwisata. Harga transparan, armada terawat, dan pemandu yang paham medan.
+                        {{ __('Travel agent Yogyakarta untuk open trip, private trip, study tour, dan sewa kendaraan pariwisata. Harga transparan, armada terawat, dan pemandu yang paham medan.') }}
                     </p>
                     <div class="flex justify-center gap-3 mt-6 sm:justify-start">
                         <a href="https://www.instagram.com/{{ config('orcha.instagram') }}/" target="_blank"
@@ -545,7 +627,7 @@
                 </div>
 
                 <div class="lg:col-span-2">
-                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">Layanan</h4>
+                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Layanan') }}</h4>
                     <ul class="space-y-3 text-sm">
                         <li><a href="{{ route('paket-wisata', 'open-trip') }}"
                                 class="transition hover:text-orcha-amber">Open Trip</a></li>
@@ -554,59 +636,53 @@
                         <li><a href="{{ route('paket-wisata', 'study-tour') }}"
                                 class="transition hover:text-orcha-amber">Study Tour</a></li>
                         <li><a href="{{ route('sewa-kendaraan', 'mobil') }}"
-                                class="transition hover:text-orcha-amber">Sewa Mobil</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Sewa Mobil') }}</a></li>
                         <li><a href="{{ route('sewa-kendaraan', 'hiace') }}"
-                                class="transition hover:text-orcha-amber">Sewa HiAce</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Sewa HiAce') }}</a></li>
                         <li><a href="{{ route('sewa-kendaraan', 'bus') }}"
-                                class="transition hover:text-orcha-amber">Sewa Bus</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Sewa Bus') }}</a></li>
                     </ul>
                 </div>
 
                 <div class="lg:col-span-2">
-                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">Jelajahi</h4>
+                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Jelajahi') }}</h4>
                     <ul class="space-y-3 text-sm">
-                        <li><a href="{{ route('home') }}" class="transition hover:text-orcha-amber">Beranda</a></li>
-                        <li><a href="{{ route('tentang-kami') }}" class="transition hover:text-orcha-amber">Tentang
-                                Kami</a></li>
-                        <li><a href="{{ route('destinasi') }}" class="transition hover:text-orcha-amber">Destinasi</a>
+                        <li><a href="{{ route('home') }}" class="transition hover:text-orcha-amber">{{ __('Beranda') }}</a></li>
+                        <li><a href="{{ route('tentang-kami') }}" class="transition hover:text-orcha-amber">{{ __('Tentang Kami') }}</a></li>
+                        <li><a href="{{ route('destinasi') }}" class="transition hover:text-orcha-amber">{{ __('Destinasi') }}</a>
                         </li>
-                        <li><a href="{{ route('testimoni') }}" class="transition hover:text-orcha-amber">Testimoni</a>
+                        <li><a href="{{ route('testimoni') }}" class="transition hover:text-orcha-amber">{{ __('Testimoni') }}</a>
                         </li>
                         <li><a href="{{ route('blog') }}" class="transition hover:text-orcha-amber">Blog</a></li>
                         <li><a href="{{ route('pendaftaran-open-trip') }}"
-                                class="transition hover:text-orcha-amber">Daftar Open Trip</a></li>
-                        <li><a href="{{ route('kontak') }}" class="transition hover:text-orcha-amber">Kontak</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Daftar Open Trip') }}</a></li>
+                        <li><a href="{{ route('kontak') }}" class="transition hover:text-orcha-amber">{{ __('Kontak') }}</a></li>
                     </ul>
                 </div>
 
                 <div class="lg:col-span-2">
-                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">Informasi</h4>
+                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Informasi') }}</h4>
                     <ul class="space-y-3 text-sm">
                         <li><a href="{{ route('faq') }}" class="transition hover:text-orcha-amber">FAQ</a></li>
-                        <li><a href="{{ route('syarat-ketentuan') }}" class="transition hover:text-orcha-amber">Syarat &
-                                Ketentuan</a></li>
+                        <li><a href="{{ route('syarat-ketentuan') }}" class="transition hover:text-orcha-amber">{{ __('Syarat & Ketentuan') }}</a></li>
                         <li><a href="{{ route('ketentuan-pembayaran') }}"
-                                class="transition hover:text-orcha-amber">Pembayaran & DP</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Pembayaran & DP') }}</a></li>
                         <li><a href="{{ route('kebijakan-pengembalian') }}"
-                                class="transition hover:text-orcha-amber">Pengembalian Dana</a></li>
-                        <li><a href="{{ route('kebijakan-privasi') }}" class="transition hover:text-orcha-amber">Kebijakan
-                                Privasi</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Pengembalian Dana') }}</a></li>
+                        <li><a href="{{ route('kebijakan-privasi') }}" class="transition hover:text-orcha-amber">{{ __('Kebijakan Privasi') }}</a></li>
                         {{-- Paling atas di kelompok ini: "pesanan saya bagaimana?"
                              ditanyakan jauh lebih sering daripada ketiga formulir di
                              bawahnya, dan halaman ini juga pintu menuju ketiganya. --}}
-                        <li><a href="{{ route('lacak-pesanan') }}" class="transition hover:text-orcha-amber">Lacak
-                                Pesanan Saya</a></li>
-                        <li><a href="{{ route('riwayat-kesehatan') }}" class="transition hover:text-orcha-amber">Riwayat
-                                Kesehatan Peserta</a></li>
+                        <li><a href="{{ route('lacak-pesanan') }}" class="transition hover:text-orcha-amber">{{ __('Lacak Pesanan Saya') }}</a></li>
+                        <li><a href="{{ route('riwayat-kesehatan') }}" class="transition hover:text-orcha-amber">{{ __('Riwayat Kesehatan Peserta') }}</a></li>
                         <li><a href="{{ route('konfirmasi-pembayaran') }}"
-                                class="transition hover:text-orcha-amber">Konfirmasi Pembayaran</a></li>
-                        <li><a href="{{ route('pembatalan') }}" class="transition hover:text-orcha-amber">Ajukan
-                                Pembatalan</a></li>
+                                class="transition hover:text-orcha-amber">{{ __('Konfirmasi Pembayaran') }}</a></li>
+                        <li><a href="{{ route('pembatalan') }}" class="transition hover:text-orcha-amber">{{ __('Ajukan Pembatalan') }}</a></li>
                     </ul>
                 </div>
 
                 <div class="lg:col-span-2">
-                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">Kontak</h4>
+                    <h4 class="mb-4 text-xs font-bold tracking-[0.2em] uppercase text-orcha-amber">{{ __('Kontak') }}</h4>
                     <ul class="space-y-4 text-sm">
                         <li class="flex items-start justify-center gap-3 sm:justify-start">
                             <x-heroicon-s-map-pin class="w-5 h-5 shrink-0 mt-0.5 text-orcha-amber" />
@@ -633,7 +709,7 @@
                         </li>
                         <li class="flex items-center justify-center gap-3 sm:justify-start">
                             <x-heroicon-s-clock class="w-5 h-5 shrink-0 text-orcha-amber" />
-                            <span>Setiap hari, 08.00 – 21.00 WIB</span>
+                            <span>{{ __('Setiap hari, 08.00 – 21.00 WIB') }}</span>
                         </li>
                     </ul>
                 </div>
@@ -642,7 +718,7 @@
             <div
                 class="flex flex-col items-center gap-2 pt-8 mt-12 text-xs text-center border-t border-black/5 text-slate-400 sm:flex-row sm:justify-between sm:text-left">
                 <p>&copy; {{ date('Y') }} Orcha Journey &mdash; {{ config('orcha.perusahaan') }}.
-                    Seluruh hak cipta dilindungi.</p>
+                    {{ __('Seluruh hak cipta dilindungi.') }}</p>
                 {{-- Slogannya, bukan nama kota: kotanya sudah tersebut di blok
                      alamat tepat di atas baris ini. --}}
                 <p>{{ config('orcha.slogan') }}</p>
@@ -654,7 +730,7 @@
     <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Orcha Journey"
         class="fixed z-[800] flex items-center gap-2 px-4 py-3 font-bold text-white transition-transform duration-300 bg-green-600 rounded-full shadow-2xl bottom-5 right-5 sm:bottom-8 sm:right-8 hover:scale-105">
         <x-bi-whatsapp class="w-6 h-6" />
-        <span class="hidden text-sm sm:inline">Chat Kami</span>
+        <span class="hidden text-sm sm:inline">{{ __('Chat Kami') }}</span>
     </a>
 </body>
 
