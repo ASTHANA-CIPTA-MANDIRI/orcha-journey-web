@@ -631,6 +631,47 @@ return [
         'lainnya' => 'Lainnya',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Terjemahan Isi Katalog
+    |--------------------------------------------------------------------------
+    |
+    | Untuk yang diketik admin lewat lemon — nama destinasi, keterangannya,
+    | nama paket, dan seterusnya. Teks program TIDAK diatur di sini; yang itu
+    | di lang/en.json.
+    |
+    | Bawaannya MATI. Tanpa kunci penyedia, isi katalog tetap tampil Bahasa
+    | Indonesia di halaman /en, dan itu keadaan yang jujur — jauh lebih baik
+    | daripada halaman Inggris berisi kolom kosong.
+    |
+    */
+    'terjemahan' => [
+        'aktif' => env('TERJEMAHAN_AKTIF', false),
+
+        'deepl_kunci' => env('DEEPL_KUNCI'),
+        'deepl_alamat' => env('DEEPL_ALAMAT', 'https://api-free.deepl.com/v2/translate'),
+
+        /*
+         | Nama yang HARUS tetap apa adanya.
+         |
+         | Nama tempat yang ikut diterjemahkan membuat halaman Inggris
+         | menyebut tempat yang tidak ada di peta mana pun, dan pengunjung
+         | yang mencarinya tidak menemukan apa-apa. "Malioboro" bukan kata
+         | benda yang bisa dialihbahasakan; ia nama jalan.
+         |
+         | Tambahkan nama baru ke sini begitu ada destinasi baru yang
+         | namanya bisa salah diartikan mesin.
+         */
+        'jangan_terjemahkan' => [
+            'Orcha Journey', 'Orcha', 'HiAce', 'Malioboro', 'Borobudur', 'Prambanan',
+            'Yogyakarta', 'Jogja', 'Bali', 'Bromo', 'Tengger', 'Semeru', 'Penanjakan',
+            'Nusa Penida', 'Kelingking', 'Raja Ampat', 'Labuan Bajo', 'Komodo', 'Padar',
+            'Banyuwangi', 'Dieng', 'Baluran', 'Menjangan', 'Tabuhan', 'De Djawatan',
+            'Danau Toba', 'Samosir', 'Bunaken', 'Derawan', 'Kakaban', 'Banda Neira',
+            'Gili Trawangan', 'Tanjung Puting', 'Karimunjawa', 'Pantai Kuta',
+        ],
+    ],
+
     'kondisi_kesehatan' => [
         'hipertensi' => 'Hipertensi / darah tinggi',
         'jantung' => 'Gangguan jantung',

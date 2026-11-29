@@ -16,9 +16,9 @@
         'https://api.whatsapp.com/send?phone=' .
         config('orcha.whatsapp') .
         '&text=' .
-        rawurlencode(__('Halo Orcha Journey, saya tertarik paket :nama (:kategori). Boleh minta detailnya?', ['nama' => $paket->name, 'kategori' => __($paket->category_label)]));
+        rawurlencode(__('Halo Orcha Journey, saya tertarik paket :nama (:kategori). Boleh minta detailnya?', ['nama' => $paket->teks('name'), 'kategori' => __($paket->category_label)]));
     $unggulan = $sorot || ($lencanaUnggulan && (bool) $paket->is_best_choice);
-    $destinasi = collect($paket->destination_list ?? [])->filter()->values();
+    $destinasi = collect($paket->teks('destination_list') ?? [])->filter()->values();
 @endphp
 
 @php
@@ -110,7 +110,7 @@
         {{-- relative: lapis buram di atas berposisi absolut, dan elemen
              berposisi selalu menimpa isi aliran biasa. Tanpa relative,
              posternya tertimbun latarnya sendiri. --}}
-        <img src="{{ $paket->sampul }}" alt="{{ $paket->name }}" loading="lazy"
+        <img src="{{ $paket->sampul }}" alt="{{ $paket->teks('name') }}" loading="lazy"
             class="relative block w-full aspect-[16/10] object-contain">
 
         {{-- KEDUA lencana duduk di sudut KANAN, dalam satu deret.
@@ -180,7 +180,7 @@
              satu pun garis tegak yang dipakai bersama. --}}
         <div class="pb-4">
             <h3 class="text-lg font-bold leading-snug sm:text-xl font-heading text-orcha-navy">
-                {{ $paket->name }}
+                {{ $paket->teks('name') }}
             </h3>
 
             @if ($paket->jadwal_label)
@@ -213,7 +213,7 @@
         <div class="flex flex-wrap items-center mt-3 text-[0.8rem] gap-x-3 gap-y-1.5 text-slate-600">
             <span class="inline-flex items-center gap-1.5">
                 <x-heroicon-o-clock class="w-4 h-4 shrink-0 text-orcha-sky" />
-                <span class="font-semibold text-orcha-navy">{{ $paket->duration ?: '—' }}</span>
+                <span class="font-semibold text-orcha-navy">{{ $paket->teks('duration') ?: '—' }}</span>
             </span>
 
             <span class="w-1 h-1 rounded-full bg-orcha-mist"></span>
@@ -223,11 +223,11 @@
                 <span class="font-semibold text-orcha-navy">{{ $paket->minimal_peserta > 1 ? __('Min. :jumlah orang', ['jumlah' => $paket->minimal_peserta]) : __('Bebas') }}</span>
             </span>
 
-            @if ($paket->titik_jemput)
+            @if ($paket->teks('titik_jemput'))
                 <span class="w-1 h-1 rounded-full bg-orcha-mist"></span>
                 <span class="inline-flex items-center gap-1.5">
                     <x-heroicon-s-map-pin class="w-4 h-4 shrink-0 text-orcha-sun" />
-                    <span class="font-semibold text-orcha-navy">{{ $paket->titik_jemput }}</span>
+                    <span class="font-semibold text-orcha-navy">{{ $paket->teks('titik_jemput') }}</span>
                 </span>
             @endif
         </div>
@@ -254,10 +254,10 @@
             </div>
         @endif
 
-        @if ($paket->catatan_promo)
+        @if ($paket->teks('catatan_promo'))
             <p class="inline-flex gap-1.5 items-center px-3 py-1 mt-3 text-xs font-bold rounded-full bg-orcha-sun/20 text-orcha-amber">
                 <x-heroicon-s-sparkles class="w-3.5 h-3.5" />
-                {{ $paket->catatan_promo }}
+                {{ $paket->teks('catatan_promo') }}
             </p>
         @endif
 

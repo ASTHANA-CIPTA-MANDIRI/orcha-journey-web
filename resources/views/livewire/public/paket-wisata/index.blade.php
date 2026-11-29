@@ -38,6 +38,7 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
             'kategoriPaket' => config('orcha.kategori_paket'),
             'packages' => TravelPackage::query()
                 ->tayang()
+                ->with('terjemahan')
                 // Dimuat di muka: kartunya membaca keberangkatan terdekat dan
                 // jumlah tanggal lainnya, dan tanpa ini tiap kartu menembak
                 // query sendiri.

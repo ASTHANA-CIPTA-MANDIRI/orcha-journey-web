@@ -2,6 +2,7 @@
 
 namespace App\Models\PaketWisata;
 
+use App\Models\Concerns\PunyaTerjemahan;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Support\RincianBiaya;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,24 @@ use Illuminate\Support\Str;
 class TravelPackage extends Model
 {
     use HasFactory;
+    use PunyaTerjemahan;
+
+    /*
+     | Kolom yang punya versi Inggris. Lihat App\Models\Concerns\PunyaTerjemahan.
+     |
+     | Nama tempat TIDAK ikut: provinsi dan daerah adalah nama di peta, dan
+     | menerjemahkannya membuat halaman Inggris menyebut tempat yang tidak
+     | bisa dicari siapa pun.
+     */
+    public array $kolomTerjemahan = [
+        'name',
+        'duration',
+        'titik_jemput',
+        'catatan_promo',
+        'destination_list',
+        'fasilitas',
+        'tidak_termasuk',
+    ];
 
     protected $table = 'tbl_travel_package';
 

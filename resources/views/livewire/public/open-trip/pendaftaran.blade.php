@@ -427,7 +427,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
             return PendaftaranOpenTrip::create([
                 'travel_package_id' => $paket->id,
                 'keberangkatan_id' => $this->keberangkatanId ?: null,
-                'nama_paket' => $paket->name,
+                'nama_paket' => $paket->teks('name'),
                 'nama' => $this->nama,
                 'whatsapp' => $this->whatsapp,
                 'email' => $this->email ?: null,
@@ -447,13 +447,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                 // Yang disimpan titik yang benar-benar dipakai rombongan ini,
                 // bukan seluruh titik yang ditawarkan paket.
                 'titik_jemput' => collect($this->peserta)->pluck('titik_jemput')
-                    ->filter()->unique()->implode(', ') ?: $paket->titik_jemput,
+                    ->filter()->unique()->implode(', ') ?: $paket->teks('titik_jemput'),
                 'catatan' => $this->catatan ?: null,
             ]);
         });
 
         $rincian = [
-            'Paket' => $paket->name,
+            'Paket' => $paket->teks('name'),
             // Tanggal yang DIPESAN orang ini. Surat konfirmasi yang menyebut
             // rombongan lain adalah kesalahan yang baru ketahuan di hari
             // keberangkatan, saat orangnya datang pada tanggal yang salah.
@@ -900,7 +900,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                     ? ($paket->jumlah_tanggal_lain + 1).' pilihan tanggal'
                                                     : $paket->jadwal_label;
                                             @endphp
-                                            {{ $paket->name }}{{ $tanggalPaket ? ' · ' . $tanggalPaket : '' }}
+                                            {{ $paket->teks('name') }}{{ $tanggalPaket ? ' · ' . $tanggalPaket : '' }}
                                             — {{ $rupiah($paket->price) }}/orang
                                         </option>
                                     @endforeach

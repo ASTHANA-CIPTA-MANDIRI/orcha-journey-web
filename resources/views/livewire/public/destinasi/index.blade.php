@@ -52,6 +52,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
     {
         return [
             'destinations' => DestinationPopuler::query()
+                ->with('terjemahan')
                 // Dikelompokkan supaya filter wilayah tidak ikut ter-OR
                 ->when($this->search, fn ($q) => $q->where(fn ($sub) => $sub->where('destination_name', 'like', "%{$this->search}%")
                     ->orWhere('provinsi', 'like', "%{$this->search}%")))
@@ -238,7 +239,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                      cadangan, dan penangannya dilepas supaya tidak
                                      berputar kalau cadangannya pun gagal. --}}
                                 <img src="{{ $dest->main_photo ?: asset('images/pantai-senja.webp') }}"
-                                    alt="{{ $dest->destination_name }}" loading="lazy"
+                                    alt="{{ $dest->teks('destination_name') }}" loading="lazy"
                                     onerror="this.onerror=null; this.src='{{ asset('images/pantai-senja.webp') }}';"
                                     {{-- absolute + inset-0 + w-full + h-full, bukan sekadar
                                          h-full: di kartu sorot wadahnya tidak punya tinggi
@@ -301,7 +302,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                         class="font-bold leading-tight text-white font-heading {{ $loop->first ? 'text-2xl sm:text-3xl xl:text-4xl' : 'text-xl sm:text-2xl' }}">
                                         <a href="{{ tautan('destinasi.detail', $dest) }}" wire:navigate
                                             class="transition hover:text-orcha-sun">
-                                            {{ $dest->destination_name }}
+                                            {{ $dest->teks('destination_name') }}
                                         </a>
                                     </h2>
                                     @if ($dest->alamat_singkat)
@@ -344,7 +345,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                      rapi. --}}
                                 <p
                                     class="relative min-h-[4.1rem] mb-4 text-sm leading-relaxed line-clamp-3 text-slate-600 {{ $loop->first ? 'sm:max-w-2xl' : '' }}">
-                                    {{ $dest->deskripsi }}
+                                    {{ $dest->teks('deskripsi') }}
                                 </p>
 
                                 {{-- Galeri kecil dan tombolnya satu kelompok yang menempel ke
@@ -401,10 +402,10 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                                             {{ __('Lihat Detail') }}
                                         </button>
 
-                                        <a href="{{ $wa("Halo Orcha Journey, saya ingin ke {$dest->destination_name}. Ada paket atau armadanya?") }}"
+                                        <a href="{{ $wa("Halo Orcha Journey, saya ingin ke {$dest->teks('destination_name')}. Ada paket atau armadanya?") }}"
                                             target="_blank" rel="noopener noreferrer"
                                             class="btn-orcha btn-orcha-outline !py-2.5 !text-sm !px-4"
-                                            aria-label="Tanya paket ke {{ $dest->destination_name }} lewat WhatsApp">
+                                            aria-label="Tanya paket ke {{ $dest->teks('destination_name') }} lewat WhatsApp">
                                             <x-bi-whatsapp class="w-4 h-4" />
                                         </a>
                                     </div>
@@ -496,7 +497,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                              yang salah — ia menyesatkan. Yang tampil latar
                              krem kosong, sama seperti saat destinasinya
                              memang belum berfoto. --}}
-                        <img src="{{ $foto }}" alt="{{ $detail->destination_name }}"
+                        <img src="{{ $foto }}" alt="{{ $detail->teks('destination_name') }}"
                             x-show="aktif === {{ $urutan }}" x-cloak loading="lazy" decoding="async"
                             onerror="this.style.visibility='hidden';"
                             class="absolute inset-0 object-cover w-full h-full">
@@ -559,7 +560,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                          hilang. --}}
                     <div class="absolute inset-x-0 px-5 bottom-16 sm:px-7">
                         <h2 id="judul-destinasi" class="text-2xl font-bold text-white font-heading sm:text-3xl">
-                            {{ $detail->destination_name }}
+                            {{ $detail->teks('destination_name') }}
                         </h2>
                         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-sm text-slate-200">
                             @if ($detail->alamat_singkat)
@@ -620,8 +621,8 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                     @endif
 
                     <div class="relative">
-                        @if ($detail->deskripsi)
-                            <p class="text-[0.95rem] leading-relaxed text-slate-600">{{ $detail->deskripsi }}</p>
+                        @if ($detail->teks('deskripsi'))
+                            <p class="text-[0.95rem] leading-relaxed text-slate-600">{{ $detail->teks('deskripsi') }}</p>
                         @else
                             <p class="text-sm text-slate-400">{{ __('Keterangan destinasi ini belum ditulis.') }}</p>
                         @endif
@@ -632,7 +633,7 @@ new #[Layout('components.layouts.guest')] #[Title('Destinasi Populer — Orcha J
                          hanya WhatsApp, sehingga yang sudah tahu ingin menyewa
                          unit tetap harus bertanya dulu. --}}
                     <div class="relative grid gap-2 mt-6 sm:grid-cols-2">
-                        <a href="{{ $wa("Halo Orcha Journey, saya ingin ke {$detail->destination_name}. Ada paket atau armadanya?") }}"
+                        <a href="{{ $wa("Halo Orcha Journey, saya ingin ke {$detail->teks('destination_name')}. Ada paket atau armadanya?") }}"
                             target="_blank" rel="noopener noreferrer"
                             class="btn-orcha btn-orcha-primary !py-2.5 !text-sm">
                             <x-bi-whatsapp class="w-4 h-4" />

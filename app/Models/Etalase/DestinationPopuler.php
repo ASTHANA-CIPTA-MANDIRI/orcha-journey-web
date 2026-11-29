@@ -2,6 +2,7 @@
 
 namespace App\Models\Etalase;
 
+use App\Models\Concerns\PunyaTerjemahan;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -9,6 +10,19 @@ use Illuminate\Support\Str;
 class DestinationPopuler extends Model
 {
     use HasFactory;
+    use PunyaTerjemahan;
+
+    /*
+     | Kolom yang punya versi Inggris. Lihat App\Models\Concerns\PunyaTerjemahan.
+     |
+     | Nama tempat TIDAK ikut: provinsi dan daerah adalah nama di peta, dan
+     | menerjemahkannya membuat halaman Inggris menyebut tempat yang tidak
+     | bisa dicari siapa pun.
+     */
+    public array $kolomTerjemahan = [
+        'destination_name',
+        'deskripsi',
+    ];
 
     protected $table = 'tbl_destinasi_populer';
 

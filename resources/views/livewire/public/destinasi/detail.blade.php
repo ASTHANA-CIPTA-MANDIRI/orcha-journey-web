@@ -32,7 +32,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
 
         // Daerahnya ikut di judul: "Pantai Indrayanti" ada di lebih dari satu
         // tempat, dan yang mencari biasanya menyebut daerahnya sekalian.
-        $view->title(trim($d->destination_name.' — '.($d->alamat_singkat ?: $d->wilayah_label)).' | Orcha Journey');
+        $view->title(trim($d->teks('destination_name').' — '.($d->alamat_singkat ?: $d->wilayah_label)).' | Orcha Journey');
 
         $view->layoutData([
             'seoKeterangan' => Seo::keterangan(khusus: $this->kalimatSeo()),
@@ -52,13 +52,13 @@ new #[Layout('components.layouts.guest')] class extends Component {
     {
         $d = $this->destinasi;
 
-        if (filled($d->deskripsi)) {
-            return $d->deskripsi;
+        if (filled($d->teks('deskripsi'))) {
+            return $d->teks('deskripsi');
         }
 
         $tempat = $d->alamat_singkat ?: $d->wilayah_label;
 
-        return "Perjalanan ke {$d->destination_name}"
+        return "Perjalanan ke {$d->teks('destination_name')}"
             .($tempat ? ", {$tempat}" : '')
             .'. Orcha Journey menyusun rute, armada, dan biayanya — open trip, private trip, maupun study tour.';
     }
@@ -70,6 +70,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
             // tempat biasanya belum memutuskan, dan tetangganya yang sewilayah
             // adalah pembanding yang paling masuk akal.
             'sekitar' => DestinationPopuler::query()
+                ->with('terjemahan')
                 ->where('wilayah', $this->destinasi->wilayah)
                 ->whereKeyNot($this->destinasi->id)
                 ->latest('total_visitor')
@@ -83,7 +84,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
     $d = $destinasi;
 
     $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' .
-        rawurlencode("Halo Orcha Journey, saya ingin ke {$d->destination_name}. Ada paket atau armadanya?");
+        rawurlencode("Halo Orcha Journey, saya ingin ke {$d->teks('destination_name')}. Ada paket atau armadanya?");
 
     $galeri = array_values(array_filter(array_merge([$d->main_photo], $d->others_photo ?? [])));
 
@@ -101,8 +102,8 @@ new #[Layout('components.layouts.guest')] class extends Component {
     $skemaDestinasi = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'TouristAttraction',
-        'name' => $d->destination_name,
-        'description' => $d->deskripsi ?: null,
+        'name' => $d->teks('destination_name'),
+        'description' => $d->teks('deskripsi') ?: null,
         'image' => $galeri ?: null,
         'url' => tautan('destinasi.detail', $d),
         'address' => array_filter([
@@ -117,7 +118,7 @@ new #[Layout('components.layouts.guest')] class extends Component {
 <div>
     <script type="application/ld+json">{!! \App\Support\SkemaJson::tag($skemaDestinasi) !!}</script>
 
-    <x-page-hero :title="$d->destination_name" :eyebrow="$d->wilayah_label"
+    <x-page-hero :title="$d->teks('destination_name')" :eyebrow="$d->wilayah_label"
         :subtitle="$d->alamat_singkat" image="images/HERO/destinasi.webp" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -132,16 +133,16 @@ new #[Layout('components.layouts.guest')] class extends Component {
                     {{ __('Destinasi Populer') }}
                 </a>
                 <span class="mx-2" aria-hidden="true">/</span>
-                <span>{{ $d->destination_name }}</span>
+                <span>{{ $d->teks('destination_name') }}</span>
             </nav>
 
             @if ($galeri)
                 <div class="grid gap-3 mb-10 sm:grid-cols-2">
-                    <img src="{{ $galeri[0] }}" alt="{{ $d->destination_name }}" loading="lazy" decoding="async"
+                    <img src="{{ $galeri[0] }}" alt="{{ $d->teks('destination_name') }}" loading="lazy" decoding="async"
                         class="object-cover w-full h-full rounded-2xl sm:row-span-2 aspect-[4/3] sm:aspect-auto">
 
                     @foreach (array_slice($galeri, 1, 2) as $foto)
-                        <img src="{{ $foto }}" alt="{{ $d->destination_name }}" loading="lazy" decoding="async"
+                        <img src="{{ $foto }}" alt="{{ $d->teks('destination_name') }}" loading="lazy" decoding="async"
                             class="object-cover w-full rounded-2xl aspect-[4/3]">
                     @endforeach
                 </div>
@@ -166,8 +167,8 @@ new #[Layout('components.layouts.guest')] class extends Component {
                     @endif
                 </div>
 
-                @if ($d->deskripsi)
-                    <p class="leading-relaxed text-slate-700">{{ $d->deskripsi }}</p>
+                @if ($d->teks('deskripsi'))
+                    <p class="leading-relaxed text-slate-700">{{ $d->teks('deskripsi') }}</p>
                 @endif
 
                 <div class="flex flex-wrap gap-3 mt-7">
@@ -194,11 +195,11 @@ new #[Layout('components.layouts.guest')] class extends Component {
                             class="flex flex-col overflow-hidden card-orcha group">
                             <div class="overflow-hidden aspect-[4/3]">
                                 <img src="{{ $lain->main_photo ?: asset('images/pantai-senja.webp') }}"
-                                    alt="{{ $lain->destination_name }}" loading="lazy" decoding="async"
+                                    alt="{{ $lain->teks('destination_name') }}" loading="lazy" decoding="async"
                                     class="object-cover w-full h-full transition-transform duration-700 group-hover:scale-105">
                             </div>
                             <div class="p-4">
-                                <p class="font-bold leading-snug text-orcha-navy">{{ $lain->destination_name }}</p>
+                                <p class="font-bold leading-snug text-orcha-navy">{{ $lain->teks('destination_name') }}</p>
                                 @if ($lain->alamat_singkat)
                                     <p class="mt-1 text-xs text-slate-500">{{ $lain->alamat_singkat }}</p>
                                 @endif

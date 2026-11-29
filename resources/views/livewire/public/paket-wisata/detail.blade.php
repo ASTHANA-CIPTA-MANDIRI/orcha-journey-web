@@ -58,7 +58,7 @@ new #[Layout('components.layouts.guest')] class extends Component
 
         // Kategorinya ikut di judul karena itu yang diketik orang: yang
         // mencari "study tour bromo" tidak mengetik nama paketnya.
-        $view->title($paket->name.' — '.$paket->category_label.' | Orcha Journey');
+        $view->title($paket->teks('name').' — '.$paket->category_label.' | Orcha Journey');
 
         $view->layoutData([
             'seoKeterangan' => Seo::keterangan(khusus: $this->kalimatSeo()),
@@ -80,9 +80,9 @@ new #[Layout('components.layouts.guest')] class extends Component
         $paket = $this->paket;
 
         $bagian = array_filter([
-            $paket->category_label.' '.$paket->name,
+            $paket->category_label.' '.$paket->teks('name'),
             $paket->jadwal_label ? __('Berangkat :tanggal', ['tanggal' => $paket->jadwal_label]) : null,
-            filled($paket->duration) ? $paket->duration : null,
+            filled($paket->teks('duration')) ? $paket->teks('duration') : null,
             $paket->price > 0 ? __('Rp :harga per orang', ['harga' => number_format((float) $paket->price, 0, ',', '.')]) : null,
         ]);
 
@@ -91,7 +91,7 @@ new #[Layout('components.layouts.guest')] class extends Component
         // Daftar tempatnya ditaruh terakhir: bagian inilah yang paling mungkin
         // terpotong oleh batas panjang, dan kehilangan ekor daftar tempat jauh
         // lebih ringan daripada kehilangan harga atau tanggalnya.
-        $tempat = collect($paket->destination_list ?? [])
+        $tempat = collect($paket->teks('destination_list') ?? [])
             ->map(fn ($satu) => is_array($satu) ? ($satu['nama'] ?? $satu['name'] ?? null) : $satu)
             ->filter()
             ->take(4);
@@ -191,9 +191,9 @@ new #[Layout('components.layouts.guest')] class extends Component
     $skemaPaket = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'TouristTrip',
-        'name' => $paket->name,
-        'description' => $paket->category_label . ' ' . $paket->name
-            . ($paket->duration ? ' — ' . $paket->duration : ''),
+        'name' => $paket->teks('name'),
+        'description' => $paket->category_label . ' ' . $paket->teks('name')
+            . ($paket->teks('duration') ? ' — ' . $paket->teks('duration') : ''),
         'image' => $paket->sampul,
         'url' => tautan('paket-detail', $paket->uuid),
         'provider' => [
@@ -206,7 +206,7 @@ new #[Layout('components.layouts.guest')] class extends Component
         // menyebutnya: yang tertulis di hasil pencarian akan dipegang orang.
         'startDate' => $paket->tanggal_berangkat?->toDateString(),
         'endDate' => $paket->tanggal_pulang?->toDateString(),
-        'itinerary' => collect($paket->destination_list ?? [])
+        'itinerary' => collect($paket->teks('destination_list') ?? [])
             ->map(fn ($satu) => is_array($satu) ? ($satu['nama'] ?? $satu['name'] ?? null) : $satu)
             ->filter()
             ->values()
@@ -225,7 +225,7 @@ new #[Layout('components.layouts.guest')] class extends Component
     ], fn ($nilai) => $nilai !== null && $nilai !== [] && $nilai !== '');
 
     $rupiah = fn ($angka) => 'Rp ' . number_format((float) $angka, 0, ',', '.');
-    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode("Halo Orcha Journey, saya ingin bertanya soal {$paket->name}.");
+    $wa = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode("Halo Orcha Journey, saya ingin bertanya soal {$paket->teks('name')}.");
 
     /*
      | Pesan terpisah untuk trip yang kuotanya sudah habis.
@@ -236,7 +236,7 @@ new #[Layout('components.layouts.guest')] class extends Component
      | bergegas lain kali. Yang ditawarkan keberangkatan berikutnya — di situ
      | ia masih bisa memutuskan cepat.
      */
-    $waPenuh = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode("Halo Orcha Journey, saya terlambat mendaftar {$paket->name}. Kapan keberangkatan berikutnya?");
+    $waPenuh = 'https://api.whatsapp.com/send?phone=' . config('orcha.whatsapp') . '&text=' . rawurlencode("Halo Orcha Journey, saya terlambat mendaftar {$paket->teks('name')}. Kapan keberangkatan berikutnya?");
     $dp = config('orcha.pembayaran.dp_persen');
     $pelunasan = config('orcha.pembayaran.pelunasan_hari_sebelum');
 @endphp
@@ -264,8 +264,8 @@ new #[Layout('components.layouts.guest')] class extends Component
          JUSTRU lebih buruk daripada kolase "paket-trip" yang memang dirancang
          untuk kepala halaman ini. Jadi cadangannya tetap kolase, dan foto
          paket dipakai hanya kalau adminnya benar-benar mengunggah satu. --}}
-    <x-page-hero :title="$paket->name" :eyebrow="$paket->category_label"
-        :subtitle="$paket->jadwal_label ? __('Keberangkatan :tanggal', ['tanggal' => $paket->jadwal_label]) : $paket->duration"
+    <x-page-hero :title="$paket->teks('name')" :eyebrow="$paket->category_label"
+        :subtitle="$paket->jadwal_label ? __('Keberangkatan :tanggal', ['tanggal' => $paket->jadwal_label]) : $paket->teks('duration')"
         :gambarPenuh="filled($paket->foto) ? $paket->foto : null"
         image="images/HERO/paket-trip.webp" />
 
@@ -296,8 +296,8 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     // berhenti membaca, padahal daftarnya ada di bawah.
                                     ['o-calendar-days', 'Keberangkatan', $paket->jadwal_label
                                         . (0 < $paket->jumlah_tanggal_lain ? ' (+'.$paket->jumlah_tanggal_lain.' tanggal lain)' : '')],
-                                    ['o-clock', 'Durasi', $paket->duration],
-                                    ['o-map-pin', 'Titik jemput', $paket->titik_jemput],
+                                    ['o-clock', 'Durasi', $paket->teks('duration')],
+                                    ['o-map-pin', 'Titik jemput', $paket->teks('titik_jemput')],
                                     ['o-user-group', 'Minimal peserta', $paket->minimal_peserta > 1 ? $paket->minimal_peserta . ' orang' : null],
                                 ], fn ($baris) => filled($baris[2]));
                             @endphp
@@ -403,12 +403,12 @@ new #[Layout('components.layouts.guest')] class extends Component
                     </div>
 
                     {{-- Destinasi --}}
-                    @if (!empty($paket->destination_list))
+                    @if (!empty($paket->teks('destination_list')))
                         <div class="panel-orcha reveal">
                             <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Rute') }}</p>
                             <h2 class="mt-3 judul-panel-kecil">{{ __('Tempat yang dikunjungi.') }}</h2>
                             <ul class="grid gap-3 mt-5 sm:grid-cols-2">
-                                @foreach ($paket->destination_list as $destinasi)
+                                @foreach ($paket->teks('destination_list') as $destinasi)
                                     <li class="flex items-start gap-2 text-sm text-slate-600">
                                         <x-heroicon-s-map-pin class="w-5 h-5 shrink-0 text-orcha-sky" />
                                         <span>{{ $destinasi }}</span>
@@ -438,8 +438,8 @@ new #[Layout('components.layouts.guest')] class extends Component
                          dua lajur dengan satu sisi kosong terbaca sebagai
                          daftar yang gagal dimuat. --}}
                     @php
-                        $adaFasilitas = ! empty($paket->fasilitas);
-                        $adaTidakTermasuk = ! empty($paket->tidak_termasuk);
+                        $adaFasilitas = ! empty($paket->teks('fasilitas'));
+                        $adaTidakTermasuk = ! empty($paket->teks('tidak_termasuk'));
                     @endphp
 
                     @if ($adaFasilitas || $adaTidakTermasuk)
@@ -461,7 +461,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                              keadaan yang dihindari saat kisinya tidak dipakai
                                              untuk dua daftar. --}}
                                         <ul class="mt-4 space-y-2.5 {{ $adaTidakTermasuk ? '' : 'sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0 sm:gap-y-2.5' }}">
-                                            @foreach ($paket->fasilitas as $fasilitas)
+                                            @foreach ($paket->teks('fasilitas') as $fasilitas)
                                                 <li class="flex items-start gap-2.5 text-sm text-slate-600">
                                                     <x-heroicon-s-check-circle class="w-5 h-5 mt-px shrink-0 ikon-ya-paket" />
                                                     <span>{{ $fasilitas }}</span>
@@ -479,7 +479,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                             {{ __('Disiapkan sendiri') }}
                                         </p>
                                         <ul class="mt-4 space-y-2.5 {{ $adaFasilitas ? '' : 'sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0 sm:gap-y-2.5' }}">
-                                            @foreach ($paket->tidak_termasuk as $luar)
+                                            @foreach ($paket->teks('tidak_termasuk') as $luar)
                                                 <li class="flex items-start gap-2.5 text-sm text-slate-600">
                                                     <x-heroicon-s-x-circle class="w-5 h-5 mt-px shrink-0 text-slate-400" />
                                                     <span>{{ $luar }}</span>
@@ -503,7 +503,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         class="block overflow-hidden rounded-2xl bg-orcha-foam">
                                         {{-- Perbandingan dipatok supaya barisnya tidak bergerigi
                                              saat fotonya campur tegak dan mendatar. --}}
-                                        <img src="{{ $foto }}" alt="Foto {{ $paket->name }} {{ $urutan + 1 }}"
+                                        <img src="{{ $foto }}" alt="Foto {{ $paket->teks('name') }} {{ $urutan + 1 }}"
                                             loading="lazy" class="object-cover w-full aspect-[4/3]">
                                     </a>
                                 @endforeach
@@ -617,10 +617,10 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                                 <div class="relative flex items-start justify-between gap-4">
                                     <div class="min-w-0">
-                                        @if ($paket->catatan_promo)
+                                        @if ($paket->teks('catatan_promo'))
                                             <span
                                                 class="inline-block px-3 py-1 mb-3 text-xs font-bold rounded-full bg-orcha-sun text-orcha-navy">
-                                                {{ $paket->catatan_promo }}
+                                                {{ $paket->teks('catatan_promo') }}
                                             </span>
                                         @endif
 

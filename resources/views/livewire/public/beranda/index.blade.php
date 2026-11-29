@@ -112,6 +112,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         // tiap halaman dibuka.
         $packages = TravelPackage::query()
             ->tayang()
+            ->with('terjemahan')
             ->withCount('pendaftaran')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -155,6 +156,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
         }
 
         $destinations = DestinationPopuler::query()
+            ->with('terjemahan')
             ->orderByDesc('total_visitor')
             ->limit(8)
             ->get();
@@ -400,13 +402,13 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                             // bisa sepanjang satu paragraf, dan kartu yang tingginya
                             // ikut isi membuat barisnya bergerigi.
                             $ketDestinasi = \Illuminate\Support\Str::limit(
-                                strip_tags((string) $dest->deskripsi) ?: trim(($dest->daerah ? $dest->daerah.', ' : '').$dest->provinsi, ', '),
+                                strip_tags((string) $dest->teks('deskripsi')) ?: trim(($dest->daerah ? $dest->daerah.', ' : '').$dest->provinsi, ', '),
                                 52,
                             );
                         @endphp
                         <a href="{{ tautan('destinasi') }}" class="kartu-destinasi reveal">
                             <img src="{{ $dest->main_photo ?: asset('images/pantai-senja.webp') }}"
-                                alt="{{ $dest->destination_name }}" loading="lazy">
+                                alt="{{ $dest->teks('destination_name') }}" loading="lazy">
 
                             {{-- Panel tulisan MENUMPANG di atas foto, menempel ke tepi
                                  bawah kartu. Ditumpuk ke bawah dalam satu kolom,
@@ -414,7 +416,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                             <span class="kartu-destinasi-isi">
                                 <span class="flex-1 min-w-0">
                                     <span class="block text-sm font-bold sm:text-base text-orcha-navy">
-                                        {{ $dest->destination_name }}
+                                        {{ $dest->teks('destination_name') }}
                                     </span>
                                     {{-- Dipangkas dua baris: tanpa itu tinggi panelnya ikut
                                          panjang keterangan dan deretan kartunya bergerigi. --}}
@@ -648,20 +650,20 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                             {{-- Mengisi kotaknya, bukan menentukan tingginya: kotak
                                  ini meregang ikut lajur tulisan, dan posternya
                                  duduk utuh di tengahnya. --}}
-                            <img src="{{ $paketSorot->sampul }}" alt="{{ $paketSorot->name }}" loading="lazy"
+                            <img src="{{ $paketSorot->sampul }}" alt="{{ $paketSorot->teks('name') }}" loading="lazy"
                                 class="absolute inset-0 object-contain w-full h-full">
                         </div>
 
                         <div class="flex flex-col p-5 sm:p-6">
                             <p class="label-bagian">{{ __('Paket Sorotan') }}</p>
                             <h2 class="mt-2 text-xl font-bold leading-snug font-heading text-orcha-navy sm:text-2xl">
-                                {{ $paketSorot->name }}
+                                {{ $paketSorot->teks('name') }}
                             </h2>
 
                             <div class="flex flex-wrap gap-3 mt-3 text-xs text-slate-500">
                                 <span class="inline-flex items-center gap-1.5">
                                     <x-heroicon-s-clock class="w-4 h-4 text-orcha-wave" />
-                                    {{ $paketSorot->duration }}
+                                    {{ $paketSorot->teks('duration') }}
                                 </span>
                                 <span class="inline-flex items-center gap-1.5">
                                     <x-heroicon-s-user-group class="w-4 h-4 text-orcha-wave" />
@@ -670,7 +672,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                             </div>
 
                             <p class="mt-4 text-sm leading-relaxed text-slate-600">
-                                @php $tujuan = collect($paketSorot->destination_list ?? [])->filter()->take(3); @endphp
+                                @php $tujuan = collect($paketSorot->teks('destination_list') ?? [])->filter()->take(3); @endphp
                                 @if ($tujuan->isNotEmpty())
                                     Mampir ke {{ $tujuan->join(', ', ' dan ') }}.
                                 @endif
