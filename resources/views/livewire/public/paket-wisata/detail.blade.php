@@ -512,13 +512,13 @@ new #[Layout('components.layouts.guest')] class extends Component
                     @endif
 
                     {{-- Itinerary --}}
-                    @if (!empty($paket->itinerary))
+                    @if (!empty($paket->teks('itinerary')))
                         <div class="panel-orcha reveal">
                             <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Hari per hari') }}</p>
                             <h2 class="mt-3 judul-panel-kecil">{{ __('Susunan acaranya.') }}</h2>
 
                             <div class="mt-6 space-y-6">
-                                @foreach ($paket->itinerary as $hari)
+                                @foreach ($paket->teks('itinerary') as $hari)
                                     @php
                                         $agendaHari = collect($hari['agenda'] ?? [])->filter(fn ($a) => filled($a['kegiatan'] ?? null));
                                         $jamHari = $agendaHari->pluck('jam')->filter()->values();
@@ -530,12 +530,12 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         <div class="flex flex-wrap items-center justify-between gap-3">
                                             <span
                                                 class="inline-block px-4 py-1.5 text-sm font-bold text-white rounded-full pita-hari">
-                                                {{ $hari['hari'] ?? 'Hari' }}
+                                                {{ $hari['hari'] ?? __('Hari') }}
                                             </span>
 
                                             @if ($agendaHari->isNotEmpty())
                                                 <span class="text-xs font-semibold text-slate-400">
-                                                    {{ $agendaHari->count() }} kegiatan
+                                                    {{ __(':jumlah kegiatan', ['jumlah' => $agendaHari->count()]) }}
                                                     @if ($jamHari->count() > 1)
                                                         · {{ $jamHari->first() }} – {{ $jamHari->last() }}
                                                     @endif
@@ -909,7 +909,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         @if ($batasTampil)
                                             ({{ $batasTampil->translatedFormat('j F Y') }})
                                         @endif
-                                        sebelum tanggal keberangkatan yang Anda pilih.
+                                        {{ __('sebelum tanggal keberangkatan yang Anda pilih.') }}
                                     </p>
                                     <a href="{{ tautan('ketentuan-pembayaran') }}"
                                         class="inline-block mt-2 font-semibold text-orcha-ocean hover:underline">
@@ -924,12 +924,12 @@ new #[Layout('components.layouts.guest')] class extends Component
                         @if ($paketLain->isNotEmpty())
                             <div class="panel-orcha reveal">
                                 <h2 class="text-lg font-bold font-heading text-orcha-navy">
-                                    {{ $paket->category_label }} lainnya</h2>
+                                    {{ __(':kategori lainnya', ['kategori' => __($paket->category_label)]) }}</h2>
                                 <div class="mt-4 space-y-3">
                                     @foreach ($paketLain as $lain)
                                         <a href="{{ tautan('paket-detail', $lain->uuid) }}"
                                             class="block p-4 transition border rounded-2xl border-orcha-foam hover:border-orcha-sky hover:bg-orcha-foam/40">
-                                            <p class="text-sm font-bold text-orcha-navy">{{ $lain->name }}</p>
+                                            <p class="text-sm font-bold text-orcha-navy">{{ $lain->teks('name') }}</p>
                                             <p class="mt-1 text-sm text-orcha-ocean">{{ $rupiah($lain->price) }}
                                                 <span class="text-slate-500">{{ __('/ orang') }}</span>
                                             </p>

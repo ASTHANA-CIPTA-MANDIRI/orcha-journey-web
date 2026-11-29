@@ -52,46 +52,42 @@
                  orang mengabaikan peringatan berikutnya. --}}
             <p class="font-bold text-orcha-navy">
                 @if ($gerbang)
-                    Pembayaran hanya sah atas nama
-                    <span class="text-orcha-toska">{{ $atasNamaGerbang }}</span> di halaman pembayaran kami,
-                    atau <span class="text-orcha-toska">{{ $atasNama }}</span> bila Anda transfer ke rekening kami
+                    {!! __('Pembayaran hanya sah atas nama <span class="text-orcha-toska">:gerbang</span> di halaman pembayaran kami, atau <span class="text-orcha-toska">:bank</span> bila Anda transfer ke rekening kami', [
+                        'gerbang' => e($atasNamaGerbang),
+                        'bank' => e($atasNama),
+                    ]) !!}
                 @else
-                    Pembayaran hanya sah atas nama <span class="text-orcha-toska">{{ $atasNama }}</span>
+                    {!! __('Pembayaran hanya sah atas nama <span class="text-orcha-toska">:bank</span>', ['bank' => e($atasNama)]) !!}
                 @endif
             </p>
 
             @unless ($ringkas)
                 @if ($gerbang)
                     <p class="mt-1.5">
-                        Pembayaran diselesaikan di <strong>halaman pembayaran resmi kami</strong>, lewat
-                        bank, QRIS, atau dompet digital. Di aplikasi bank Anda, penerimanya tertulis
-                        <strong>{{ $atasNamaGerbang }}</strong> — itu kami. Kami <strong>tidak pernah</strong>
-                        meminta transfer ke rekening pribadi atas nama perorangan, dan tidak pernah meminta
-                        PIN, OTP, atau nomor kartu Anda lewat pesan apa pun.
+                        {!! __('Pembayaran diselesaikan di <strong>halaman pembayaran resmi kami</strong>, lewat bank, QRIS, atau dompet digital. Di aplikasi bank Anda, penerimanya tertulis <strong>:gerbang</strong> — itu kami. Kami <strong>tidak pernah</strong> meminta transfer ke rekening pribadi atas nama perorangan, dan tidak pernah meminta PIN, OTP, atau nomor kartu Anda lewat pesan apa pun.', ['gerbang' => e($atasNamaGerbang)]) !!}
                     </p>
                     <p class="mt-1.5">
-                        Ragu dengan pesan yang mengaku dari kami? Tanyakan dulu lewat
+                        {{ __('Ragu dengan pesan yang mengaku dari kami? Tanyakan dulu lewat') }}
                         <a href="{{ $waLink }}" target="_blank" rel="noopener"
-                            class="font-semibold text-orcha-ocean hover:underline">WhatsApp resmi</a>.
+                            class="font-semibold text-orcha-ocean hover:underline">{{ __('WhatsApp resmi') }}</a>.
                     </p>
-                    <a href="{{ route('konfirmasi-pembayaran') }}"
+                    <a href="{{ tautan('konfirmasi-pembayaran') }}"
                         class="inline-block mt-2 text-sm font-bold text-orcha-ocean hover:underline">
-                        Bayar pesanan Anda di sini →
+                        {{ __('Bayar pesanan Anda di sini →') }}
                     </a>
                 @else
                     <p class="mt-1.5">
-                        Selain nama itu, <strong>bukan kami</strong> — jangan ditransfer. Kami tidak pernah
-                        meminta transfer ke rekening pribadi atas nama perorangan.
+                        {!! __('Selain nama itu, <strong>bukan kami</strong> — jangan ditransfer. Kami tidak pernah meminta transfer ke rekening pribadi atas nama perorangan.') !!}
                     </p>
                     <p class="mt-1.5">
-                        Nomor rekening tidak kami pajang di website. Nomornya dikirim admin lewat
+                        {{ __('Nomor rekening tidak kami pajang di website. Nomornya dikirim admin lewat') }}
                         <a href="{{ $waLink }}" target="_blank" rel="noopener"
-                            class="font-semibold text-orcha-ocean hover:underline">WhatsApp resmi</a>
-                        setelah pesanan Anda dipastikan. Bila ragu, tanyakan dulu lewat nomor itu.
+                            class="font-semibold text-orcha-ocean hover:underline">{{ __('WhatsApp resmi') }}</a>
+                        {{ __('setelah pesanan Anda dipastikan. Bila ragu, tanyakan dulu lewat nomor itu.') }}
                     </p>
-                    <a href="{{ route('konfirmasi-pembayaran') }}"
+                    <a href="{{ tautan('konfirmasi-pembayaran') }}"
                         class="inline-block mt-2 text-sm font-bold text-orcha-ocean hover:underline">
-                        Sudah transfer? Kirim buktinya di sini →
+                        {{ __('Sudah transfer? Kirim buktinya di sini →') }}
                     </a>
                 @endif
             @endunless

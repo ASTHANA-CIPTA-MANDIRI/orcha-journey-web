@@ -130,7 +130,8 @@ test('daftar diterjemahkan utuh, atau tidak sama sekali', function () {
     $paket->terjemahan()->create([
         'kolom' => 'fasilitas',
         'bahasa' => 'en',
-        'teks' => json_encode(['Air-conditioned transport', '3 meals']),
+        // Sengaja KURANG satu daun: butir ketiga tidak punya terjemahan.
+        'teks' => json_encode(['0' => 'Air-conditioned transport', '1' => '3 meals']),
         'sidik_jari' => Terjemahan::sidikJari($paket::rataTeks($paket->fasilitas)),
         'sumber' => 'manual',
     ]);
@@ -140,7 +141,7 @@ test('daftar diterjemahkan utuh, atau tidak sama sekali', function () {
         ->toBe(['Transportasi AC', 'Makan 3x', 'Tiket masuk']);
 
     $paket->terjemahan()->where('kolom', 'fasilitas')->update([
-        'teks' => json_encode(['Air-conditioned transport', '3 meals', 'Entry tickets']),
+        'teks' => json_encode(['0' => 'Air-conditioned transport', '1' => '3 meals', '2' => 'Entry tickets']),
     ]);
 
     expect($paket->refresh()->load('terjemahan')->teks('fasilitas'))
@@ -288,4 +289,91 @@ test('nama penulis testimoni tidak pernah diterjemahkan', function () {
 
     expect($t->kolomTerjemahan)->toBe(['testimonial']);
     expect($t->kolomTerjemahan)->not->toContain('customer_name');
+});
+
+/*
+ | Itinerary: JSON bersarang, dan yang paling rawan dari semuanya.
+ |
+ | Bentuknya [{hari, agenda:[{jam, kegiatan}]}]. Yang disimpan hanya DAUN
+ | teksnya, jadi bentuk aslinya selalu yang dipakai saat menampilkan —
+ | jumlah hari, urutan agenda, dan JAM-nya tidak mungkin bergeser gara-gara
+ | terjemahan. Jadwal yang jamnya bergeser di satu bahasa membuat rombongan
+ | datang di waktu yang salah.
+ */
+test('itinerary bersarang diterjemahkan tanpa menggeser jam atau urutannya', function () {
+    $asli = [
+        ['hari' => 'Hari 1', 'agenda' => [
+            ['jam' => '20.00', 'kegiatan' => 'Kumpul & berangkat'],
+            ['jam' => '23.30', 'kegiatan' => 'Tiba di homestay'],
+        ]],
+    ];
+
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Itinerary',
+        'category' => 'open_trip',
+        'price' => 500000,
+        'status' => 'terbit',
+        'itinerary' => $asli,
+    ]);
+
+    // Jam TIDAK ikut jadi daun — ia waktu, bukan kata.
+    expect(array_values(TravelPackage::daunTeks($asli)))
+        ->toBe(['Hari 1', 'Kumpul & berangkat', 'Tiba di homestay']);
+
+    $paket->terjemahan()->create([
+        'kolom' => 'itinerary',
+        'bahasa' => 'en',
+        'teks' => json_encode([
+            '0.hari' => 'Day 1',
+            '0.agenda.0.kegiatan' => 'Meet up & depart',
+            '0.agenda.1.kegiatan' => 'Arrive at the homestay',
+        ]),
+        'sidik_jari' => Terjemahan::sidikJari(TravelPackage::rataTeks($asli)),
+        'sumber' => 'manual',
+    ]);
+
+    app()->setLocale('en');
+    $hasil = $paket->load('terjemahan')->teks('itinerary');
+
+    expect($hasil[0]['hari'])->toBe('Day 1');
+    expect($hasil[0]['agenda'][0]['kegiatan'])->toBe('Meet up & depart');
+    expect($hasil[0]['agenda'][1]['kegiatan'])->toBe('Arrive at the homestay');
+
+    // Yang TIDAK boleh berubah.
+    expect($hasil[0]['agenda'][0]['jam'])->toBe('20.00');
+    expect($hasil[0]['agenda'][1]['jam'])->toBe('23.30');
+    expect($hasil[0]['agenda'])->toHaveCount(2);
+});
+
+test('itinerary dengan satu daun tanpa terjemahan tetap Bahasa Indonesia seluruhnya', function () {
+    $asli = [
+        ['hari' => 'Hari 1', 'agenda' => [
+            ['jam' => '20.00', 'kegiatan' => 'Kumpul & berangkat'],
+            ['jam' => '23.30', 'kegiatan' => 'Tiba di homestay'],
+        ]],
+    ];
+
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Itinerary Sebagian',
+        'category' => 'open_trip',
+        'price' => 500000,
+        'status' => 'terbit',
+        'itinerary' => $asli,
+    ]);
+
+    // Agenda kedua sengaja dilewatkan.
+    $paket->terjemahan()->create([
+        'kolom' => 'itinerary',
+        'bahasa' => 'en',
+        'teks' => json_encode([
+            '0.hari' => 'Day 1',
+            '0.agenda.0.kegiatan' => 'Meet up & depart',
+        ]),
+        'sidik_jari' => Terjemahan::sidikJari(TravelPackage::rataTeks($asli)),
+        'sumber' => 'manual',
+    ]);
+
+    app()->setLocale('en');
+
+    expect($paket->load('terjemahan')->teks('itinerary'))->toBe($asli);
 });

@@ -71,9 +71,33 @@ trait PunyaTerjemahan
          | merontokkan markah di halaman.
          */
         if (is_array($asli)) {
-            $hasil = json_decode($baris->teks, true);
+            $daun = json_decode($baris->teks, true);
 
-            return is_array($hasil) && count($hasil) === count($asli) ? $hasil : $asli;
+            if (! is_array($daun)) {
+                return $asli;
+            }
+
+            /*
+             | UTUH atau tidak sama sekali.
+             |
+             | Satu daun yang tidak punya terjemahan membuat daftarnya
+             | separuh Inggris separuh Indonesia — dan daftar seperti itu
+             | terbaca seperti halaman yang rusak, lebih buruk daripada
+             | daftar yang seluruhnya Bahasa Indonesia.
+             */
+            foreach (array_keys(self::daunTeks($asli)) as $jalur) {
+                if (! isset($daun[$jalur])) {
+                    return $asli;
+                }
+            }
+
+            /*
+             | Yang disimpan DAUNNYA saja, bukan seluruh bentuknya. Dengan
+             | begitu bentuk aslinya selalu yang dipakai: jumlah hari, urutan
+             | agenda, dan jamnya tidak mungkin bergeser gara-gara
+             | terjemahan, seburuk apa pun isinya.
+             */
+            return self::pasangDaun($asli, $daun);
         }
 
         return $baris->teks;
@@ -92,6 +116,60 @@ trait PunyaTerjemahan
         return is_array($nilai) ? json_encode(array_values($nilai), JSON_UNESCAPED_UNICODE) : (string) $nilai;
     }
 
+    /**
+     * Daun teks di dalam sebuah nilai bersarang, sebagai jalur => teks.
+     *
+     * Dipakai itinerary, yang bentuknya daftar hari berisi daftar agenda:
+     * [{hari, agenda: [{jam, kegiatan}]}]. Yang diambil hanya daun yang
+     * memang kalimat.
+     *
+     * JAM DILEWATI dengan sengaja. "20.00" itu waktu, bukan kata, dan
+     * mengirimnya ke penerjemah bukan cuma mubazir — mesin bebas
+     * mengubahnya jadi "8:00 PM" atau membalik titiknya jadi koma, dan
+     * jadwal yang berubah bentuk di satu bahasa membuat dua halaman
+     * menyebut jam berangkat yang terlihat berbeda.
+     */
+    public static function daunTeks(mixed $nilai, string $awalan = ''): array
+    {
+        if (is_string($nilai)) {
+            return preg_match('/\p{L}{3}/u', $nilai) ? [$awalan => $nilai] : [];
+        }
+
+        if (! is_array($nilai)) {
+            return [];
+        }
+
+        $hasil = [];
+
+        foreach ($nilai as $kunci => $isi) {
+            $jalur = $awalan === '' ? (string) $kunci : $awalan.'.'.$kunci;
+            $hasil += self::daunTeks($isi, $jalur);
+        }
+
+        return $hasil;
+    }
+
+    /** Pasang kembali daun yang sudah diterjemahkan ke bentuk aslinya. */
+    public static function pasangDaun(mixed $nilai, array $baru, string $awalan = ''): mixed
+    {
+        if (is_string($nilai)) {
+            return $baru[$awalan] ?? $nilai;
+        }
+
+        if (! is_array($nilai)) {
+            return $nilai;
+        }
+
+        $hasil = [];
+
+        foreach ($nilai as $kunci => $isi) {
+            $jalur = $awalan === '' ? (string) $kunci : $awalan.'.'.$kunci;
+            $hasil[$kunci] = self::pasangDaun($isi, $baru, $jalur);
+        }
+
+        return $hasil;
+    }
+
     /** Kolom yang isinya layak diterjemahkan, sudah dibuang yang kosong. */
     public function kolomTerjemahanTerisi(): array
     {
@@ -104,8 +182,9 @@ trait PunyaTerjemahan
                 $hasil[$kolom] = $nilai;
             }
 
-            // Daftar: tiap butir ikut, selama isinya memang teks.
-            if (is_array($nilai) && $nilai !== [] && count($nilai) === count(array_filter($nilai, 'is_string'))) {
+            // Daftar — termasuk yang bersarang seperti itinerary. Yang
+            // diambil daun teksnya; jam dan angka dilewati di daunTeks().
+            if (is_array($nilai) && self::daunTeks($nilai) !== []) {
                 $hasil[$kolom] = $nilai;
             }
         }

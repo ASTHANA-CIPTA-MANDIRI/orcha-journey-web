@@ -94,8 +94,8 @@ class TerjemahkanBaris implements ShouldQueue
 
         foreach ($kolom as $nama => $nilai) {
             if (is_array($nilai)) {
-                foreach (array_values($nilai) as $urutan => $butir) {
-                    $datar["{$nama}.{$urutan}"] = $butir;
+                foreach ($model::daunTeks($nilai) as $jalur => $teks) {
+                    $datar["{$nama}|{$jalur}"] = $teks;
                 }
 
                 continue;
@@ -118,19 +118,19 @@ class TerjemahkanBaris implements ShouldQueue
                 continue;
             }
 
-            $butir = [];
+            $daun = [];
 
-            foreach (array_values($nilai) as $urutan => $_) {
-                if (! isset($mentah["{$nama}.{$urutan}"])) {
-                    $butir = null;
+            foreach ($model::daunTeks($nilai) as $jalur => $_) {
+                if (! isset($mentah["{$nama}|{$jalur}"])) {
+                    $daun = null;
                     break;
                 }
 
-                $butir[] = $mentah["{$nama}.{$urutan}"];
+                $daun[$jalur] = $mentah["{$nama}|{$jalur}"];
             }
 
-            if ($butir !== null) {
-                $hasil[$nama] = json_encode($butir, JSON_UNESCAPED_UNICODE);
+            if ($daun !== null) {
+                $hasil[$nama] = json_encode($daun, JSON_UNESCAPED_UNICODE);
             }
         }
 

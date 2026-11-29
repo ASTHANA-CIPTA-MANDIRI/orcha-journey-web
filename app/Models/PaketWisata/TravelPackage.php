@@ -31,6 +31,7 @@ class TravelPackage extends Model
         'destination_list',
         'fasilitas',
         'tidak_termasuk',
+        'itinerary',
     ];
 
     protected $table = 'tbl_travel_package';

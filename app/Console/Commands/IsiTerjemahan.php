@@ -109,19 +109,19 @@ class IsiTerjemahan extends Command
     private function terjemahkan(mixed $nilai, array $kamus, array &$terlewat): ?string
     {
         if (is_array($nilai)) {
-            $butir = [];
+            $daun = [];
 
-            foreach ($nilai as $satu) {
-                if (! isset($kamus[$satu])) {
-                    $terlewat[] = $satu;
+            foreach (DestinationPopuler::daunTeks($nilai) as $jalur => $teks) {
+                if (! isset($kamus[$teks])) {
+                    $terlewat[] = $teks;
 
                     return null;
                 }
 
-                $butir[] = $kamus[$satu];
+                $daun[$jalur] = $kamus[$teks];
             }
 
-            return json_encode($butir, JSON_UNESCAPED_UNICODE);
+            return json_encode($daun, JSON_UNESCAPED_UNICODE);
         }
 
         if (! isset($kamus[$nilai])) {
