@@ -206,6 +206,15 @@ Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
     Volt::route('/pay', 'public.open-trip.konfirmasi-pembayaran')->name('konfirmasi-pembayaran');
     Volt::route('/payment-status', 'public.open-trip.pembayaran-selesai')->name('pembayaran-selesai');
     Volt::route('/cancellation', 'public.open-trip.pembatalan')->name('pembatalan');
+
+    /*
+     | /pesan didaftarkan LEBIH DULU daripada {jenis?} di atasnya? Tidak perlu:
+     | jalur Inggrisnya berbeda (/book-vehicle vs /vehicle-rental/{jenis?}),
+     | jadi keduanya tidak mungkin saling menelan.
+     */
+    Volt::route('/book-vehicle', 'public.sewa-kendaraan.pemesanan')->name('sewa-kendaraan.pesan');
+    Volt::route('/register', 'public.open-trip.pendaftaran')->name('pendaftaran-open-trip');
+    Volt::route('/health-form', 'public.open-trip.riwayat-kesehatan')->name('riwayat-kesehatan');
 });
 
 /*

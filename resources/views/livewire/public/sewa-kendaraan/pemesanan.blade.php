@@ -208,7 +208,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
             'nama' => 'required|string|min:3|max:120',
             'whatsapp' => ['required', 'string', 'max:25', fn ($atribut, $nilai, $gagal) => NomorTelepon::sah($nilai)
                 ? null
-                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+                : $gagal(__('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.'))],
             // Wajib: kwitansi dan tanda terima unit dikirim ke alamat ini, dan
             // itu berkas yang dibutuhkan penyewa bila terjadi sengketa.
             'email' => 'required|email|max:150',
@@ -221,17 +221,17 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
     {
         return [
             'unit' => 'kendaraan',
-            'satuan' => 'satuan sewa',
-            'tanggalMulai' => 'tanggal mulai',
-            'jamMulai' => 'jam mulai',
-            'denganSopir' => 'kebutuhan sopir',
+            'satuan' => __('satuan sewa'),
+            'tanggalMulai' => __('tanggal mulai'),
+            'jamMulai' => __('jam mulai'),
+            'denganSopir' => __('kebutuhan sopir'),
             // Sebutan medannya ikut berganti sesuai moda: pesan galat yang
             // menyebut "lokasi pengantaran unit" pada sewa bus membingungkan,
             // karena tidak ada unit yang diantar ke siapa pun.
-            'lokasiAntar' => $this->bersopir() ? 'titik penjemputan' : 'lokasi pengantaran unit',
-            'lokasiKembali' => 'lokasi pengembalian unit',
-            'tujuan' => 'tujuan perjalanan',
-            'setuju' => 'persetujuan ketentuan sewa',
+            'lokasiAntar' => $this->bersopir() ? __('titik penjemputan') : __('lokasi pengantaran unit'),
+            'lokasiKembali' => __('lokasi pengembalian unit'),
+            'tujuan' => __('tujuan perjalanan'),
+            'setuju' => __('persetujuan ketentuan sewa'),
         ];
     }
 
@@ -361,20 +361,20 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
         // Satuan yang tidak dijual untuk unit ini ditolak di server, bukan
         // sekadar disembunyikan di tampilan.
         if ($mobil->tarif($this->satuan) === null) {
-            $this->addError('satuan', 'Unit ini tidak disewakan dengan satuan tersebut.');
+            $this->addError('satuan', __('Unit ini tidak disewakan dengan satuan tersebut.'));
 
             return;
         }
 
         if (! in_array($this->transmisi, $mobil->transmisi_tersedia_list, true)) {
-            $this->addError('transmisi', 'Transmisi itu tidak tersedia untuk unit ini.');
+            $this->addError('transmisi', __('Transmisi itu tidak tersedia untuk unit ini.'));
 
             return;
         }
 
         $kunci = 'sewa-kendaraan:' . request()->ip();
         if (RateLimiter::tooManyAttempts($kunci, 5)) {
-            $this->addError('nama', 'Terlalu banyak pemesanan dari perangkat ini. Silakan hubungi kami lewat WhatsApp.');
+            $this->addError('nama', __('Terlalu banyak pemesanan dari perangkat ini. Silakan hubungi kami lewat WhatsApp.'));
 
             return;
         }
@@ -561,7 +561,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
             pelanggan: new SalinanPelanggan(
                 email: $sewa->email,
                 judul: 'Pemesanan Sewa Kendaraan Sudah Kami Terima',
-                tautan: route('konfirmasi-pembayaran', ['kode' => $sewa->kode]),
+                tautan: tautan('konfirmasi-pembayaran', ['kode' => $sewa->kode]),
                 // Ajakannya mengikuti yang benar-benar ditemui penyewa saat
                 // tautannya dibuka: tombol bayar, atau formulir bukti.
                 labelTautan: app(DokuCheckout::class)->aktif() ? 'Bayar Sekarang' : 'Kirim Bukti Transfer',
@@ -652,8 +652,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 @endphp
 
 <div>
-    <x-page-hero title="Pemesanan Sewa Kendaraan" eyebrow="Formulir Sewa"
-        subtitle="Pilih unit, lama sewa, dan kebutuhan sopir. Perkiraan biayanya langsung terhitung sebelum Anda mengirim."
+    <x-page-hero :title="__('Pemesanan Sewa Kendaraan')" eyebrow="Formulir Sewa"
+        subtitle="{{ __('Pilih unit, lama sewa, dan kebutuhan sopir. Perkiraan biayanya langsung terhitung sebelum Anda mengirim.') }}"
         {{-- Foto yang sama dengan halaman daftar armada. Disengaja: penyewa
              sampai di sini dengan menekan "Pesan unit ini" dari sana, dan
              kepala halaman yang berganti gambar membuat perpindahan itu terasa
@@ -676,9 +676,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                     @if ($kodeTerkirim)
                         <div class="text-center panel-orcha reveal">
                             <x-heroicon-s-check-circle class="w-16 h-16 mx-auto text-orcha-sky" />
-                            <h2 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">Pemesanan tercatat</h2>
-                            <p class="mt-2 text-sm text-slate-600">Simpan kode ini untuk memudahkan komunikasi dengan tim
-                                kami.</p>
+                            <h2 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">{{ __('Pemesanan tercatat') }}</h2>
+                            <p class="mt-2 text-sm text-slate-600">{{ __('Simpan kode ini untuk memudahkan komunikasi dengan tim kami.') }}</p>
 
                             <p
                                 class="inline-block px-6 py-3 mt-5 text-2xl font-black tracking-widest rounded-2xl font-heading bg-orcha-foam text-orcha-navy">
@@ -686,7 +685,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             </p>
 
                             <p class="mt-4 text-sm text-slate-600">
-                                Tim kami mengecek ketersediaan unit lalu mengirim rincian biaya final lewat WhatsApp.
+                                {{ __('Tim kami mengecek ketersediaan unit lalu mengirim rincian biaya final lewat WhatsApp.') }}
                             </p>
 
                             <x-peringatan-pembayaran ringkas class="mt-3" />
@@ -695,23 +694,23 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                 <a href="{{ $wa("Halo Orcha Journey, saya baru memesan sewa kendaraan dengan kode $kodeTerkirim.") }}"
                                     target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-primary">
                                     <x-bi-whatsapp class="w-5 h-5" />
-                                    Konfirmasi via WhatsApp
+                                    {{ __('Konfirmasi via WhatsApp') }}
                                 </a>
 
-                                <a href="{{ route('konfirmasi-pembayaran', ['kode' => $kodeTerkirim]) }}"
+                                <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $kodeTerkirim]) }}"
                                     class="btn-orcha btn-orcha-outline">
                                     <x-heroicon-o-banknotes class="w-5 h-5" />
-                                    Konfirmasi Pembayaran
+                                    {{ __('Konfirmasi Pembayaran') }}
                                 </a>
                                 <button type="button" wire:click="pesanLagi" class="btn-orcha btn-orcha-outline">
-                                    Pesan Unit Lain
+                                    {{ __('Pesan Unit Lain') }}
                                 </button>
                             </div>
                         </div>
                     @else
                         <form wire:submit="pesan" class="space-y-6 panel-orcha reveal">
                             <div class="hidden" aria-hidden="true">
-                                <label for="sk-situs">Jangan diisi</label>
+                                <label for="sk-situs">{{ __('Jangan diisi') }}</label>
                                 <input id="sk-situs" type="text" wire:model="situs" tabindex="-1" autocomplete="off">
                             </div>
 
@@ -723,17 +722,16 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <div class="flex items-start gap-3">
                                 <span class="langkah-orcha">1</span>
                                 <div>
-                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">Pilih Kendaraan</h2>
-                                    <p class="mt-1 text-sm text-slate-500">Tarif per jam, per 12 jam, dan per hari
-                                        berbeda — pilih yang paling sesuai kebutuhan.</p>
+                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Pilih Kendaraan') }}</h2>
+                                    <p class="mt-1 text-sm text-slate-500">{{ __('Tarif per jam, per 12 jam, dan per hari berbeda — pilih yang paling sesuai kebutuhan.') }}</p>
                                 </div>
                             </div>
 
                             <div>
-                                <label for="sk-unit" class="label-orcha">Kendaraan <x-wajib /></label>
+                                <label for="sk-unit" class="label-orcha">{{ __('Kendaraan') }} <x-wajib /></label>
                                 <select id="sk-unit" wire:model.live="unit" required
                                     class="isian-orcha @error('unit') isian-galat @enderror">
-                                    <option value="">— Pilih unit —</option>
+                                    <option value="">{{ __('— Pilih unit —') }}</option>
                                     @foreach ($armada->groupBy('type') as $jenis => $daftar)
                                         <optgroup label="{{ config('orcha.jenis_kendaraan')[$jenis] ?? $jenis }}">
                                             @foreach ($daftar as $item)
@@ -760,8 +758,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                      sedang dipakai untuk pesanan ini — penyewa melihat tiga
                                      angka lalu menebak sendiri. --}}
                                 <div class="p-5 rounded-2xl bg-orcha-foam/70">
-                                    <p class="text-xs font-bold tracking-wider uppercase text-orcha-ocean">Tarif unit
-                                        ini</p>
+                                    <p class="text-xs font-bold tracking-wider uppercase text-orcha-ocean">{{ __('Tarif unit ini') }}</p>
 
                                     @php
                                         $barisTarif = [
@@ -789,7 +786,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                                     @if ($kunci === $tarifDipakai)
                                                         <span
                                                             class="px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase rounded text-white bg-orcha-ocean">
-                                                            Dipakai
+                                                            {{ __('Dipakai') }}
                                                         </span>
                                                     @endif
                                                 </dt>
@@ -846,14 +843,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                          masuk ke angka perkiraan di sebelah kanan, atau dibayar
                                          sendiri di jalan — jadi itu yang ditulis. --}}
                                     <p class="pt-4 mt-4 text-xs border-t text-slate-500 border-white">
-                                        Yang kami hitungkan, dan yang Anda siapkan sendiri:
+                                        {{ __('Yang kami hitungkan, dan yang Anda siapkan sendiri:') }}
                                     </p>
 
                                     <div class="grid gap-4 mt-3 sm:grid-cols-2">
                                         <div>
                                             <p class="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-orcha-ocean">
                                                 <x-heroicon-s-check-circle class="w-4 h-4 shrink-0" />
-                                                Masuk perkiraan biaya
+                                                {{ __('Masuk perkiraan biaya') }}
                                             </p>
                                             <ul class="mt-2 space-y-1 text-sm text-slate-600">
                                                 @forelse ($sudahDihitung as $butir)
@@ -862,7 +859,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                                         <span>{{ $butir }}</span>
                                                     </li>
                                                 @empty
-                                                    <li class="text-slate-400">Hanya tarif sewa unitnya.</li>
+                                                    <li class="text-slate-400">{{ __('Hanya tarif sewa unitnya.') }}</li>
                                                 @endforelse
                                             </ul>
                                         </div>
@@ -870,7 +867,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                         <div>
                                             <p class="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-slate-500">
                                                 <x-heroicon-o-wallet class="w-4 h-4 shrink-0" />
-                                                Dibayar sendiri di jalan
+                                                {{ __('Dibayar sendiri di jalan') }}
                                             </p>
                                             <ul class="mt-2 space-y-1 text-sm text-slate-600">
                                                 @forelse ($dibayarSendiri as $butir)
@@ -879,11 +876,11 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                                         <span>{{ $butir }}</span>
                                                     </li>
                                                 @empty
-                                                    <li class="text-slate-400">Tidak ada — semuanya kami hitungkan.</li>
+                                                    <li class="text-slate-400">{{ __('Tidak ada — semuanya kami hitungkan.') }}</li>
                                                 @endforelse
                                                 <li class="flex items-start gap-1.5">
                                                     <span class="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 bg-slate-300"></span>
-                                                    <span>Tiket masuk lokasi wisata</span>
+                                                    <span>{{ __('Tiket masuk lokasi wisata') }}</span>
                                                 </li>
                                             </ul>
                                         </div>
@@ -893,7 +890,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                             {{-- Transmisi: hanya yang tersedia pada unit terpilih --}}
                             <fieldset>
-                                <legend class="label-orcha">Transmisi <x-wajib /></legend>
+                                <legend class="label-orcha">{{ __('Transmisi') }} <x-wajib /></legend>
                                 @if ($mobil)
                                     @if ($mobil->punya_dua_transmisi)
                                         <div class="grid grid-cols-2 gap-2">
@@ -915,13 +912,11 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     @else
                                         <p class="px-4 py-3 text-sm font-semibold border rounded-2xl border-orcha-foam text-orcha-navy bg-orcha-foam/40">
                                             {{ $mobil->transmisi_label }}
-                                            <span class="font-normal text-slate-500">— unit ini hanya tersedia dalam
-                                                transmisi tersebut</span>
+                                            <span class="font-normal text-slate-500">{{ __('— unit ini hanya tersedia dalam transmisi tersebut') }}</span>
                                         </p>
                                     @endif
                                 @else
-                                    <p class="text-sm text-slate-500">Pilih kendaraan dulu untuk melihat transmisi yang
-                                        tersedia.</p>
+                                    <p class="text-sm text-slate-500">{{ __('Pilih kendaraan dulu untuk melihat transmisi yang tersedia.') }}</p>
                                 @endif
                                 @error('transmisi')
                                     <p class="galat-orcha">{{ $message }}</p>
@@ -933,15 +928,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <div class="flex items-start gap-3">
                                 <span class="langkah-orcha">2</span>
                                 <div>
-                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">Waktu Sewa</h2>
-                                    <p class="mt-1 text-sm text-slate-500">Tanggal, lama pakai, wilayah perjalanan, dan
-                                        kebutuhan sopir.</p>
+                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Waktu Sewa') }}</h2>
+                                    <p class="mt-1 text-sm text-slate-500">{{ __('Tanggal, lama pakai, wilayah perjalanan, dan kebutuhan sopir.') }}</p>
                                 </div>
                             </div>
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="sk-satuan" class="label-orcha">Satuan sewa <x-wajib /></label>
+                                    <label for="sk-satuan" class="label-orcha">{{ __('Satuan sewa') }} <x-wajib /></label>
                                     {{-- wire:key dan selected, keduanya perlu.
 
                                          Daftar ini MENYUSUT jadi satu pilihan saat wilayahnya
@@ -966,7 +960,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="sk-durasi" class="label-orcha">Lama sewa <x-wajib /></label>
+                                    <label for="sk-durasi" class="label-orcha">{{ __('Lama sewa') }} <x-wajib /></label>
 
                                     {{-- Satuannya ditulis DI DALAM isian, bukan sebagai
                                          keterangan di bawahnya.
@@ -1000,7 +994,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="sk-tanggal" class="label-orcha">Tanggal mulai <x-wajib /></label>
+                                    <label for="sk-tanggal" class="label-orcha">{{ __('Tanggal mulai') }} <x-wajib /></label>
                                     <input id="sk-tanggal" type="date" required min="{{ now()->toDateString() }}"
                                         wire:model.live="tanggalMulai"
                                         class="isian-orcha @error('tanggalMulai') isian-galat @enderror">
@@ -1009,7 +1003,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="sk-jam" class="label-orcha">Jam mulai <x-wajib /></label>
+                                    <label for="sk-jam" class="label-orcha">{{ __('Jam mulai') }} <x-wajib /></label>
                                     <input id="sk-jam" type="time" required wire:model.live="jamMulai"
                                         class="isian-orcha @error('jamMulai') isian-galat @enderror">
                                     @error('jamMulai')
@@ -1025,7 +1019,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                  menagih lebih berdasarkan tebakan, dan tebakan yang salah soal
                                  harga paling cepat merusak kepercayaan. --}}
                             <fieldset>
-                                <legend class="label-orcha">Wilayah perjalanan <x-wajib /></legend>
+                                <legend class="label-orcha">{{ __('Wilayah perjalanan') }} <x-wajib /></legend>
                                 <div class="grid grid-cols-2 gap-2">
                                     @foreach ([[false, 'Dalam kota'], [true, 'Luar kota']] as [$nilai, $label])
                                         <label class="pilihan-centang">
@@ -1083,7 +1077,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             </fieldset>
 
                             <fieldset>
-                                <legend class="label-orcha">Kebutuhan sopir <x-wajib /></legend>
+                                <legend class="label-orcha">{{ __('Kebutuhan sopir') }} <x-wajib /></legend>
                                 <div class="grid grid-cols-2 gap-2">
                                     @foreach ([['ya', 'Dengan sopir'], ['tidak', 'Lepas kunci']] as [$nilai, $label])
                                         @if ($nilai === 'tidak' && $mobil && ! $mobil->lepas_kunci)
@@ -1166,12 +1160,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                                 @if ($bersopir)
                                     <div>
-                                        <label for="sk-tujuan" class="label-orcha">Tujuan perjalanan <x-wajib /></label>
+                                        <label for="sk-tujuan" class="label-orcha">{{ __('Tujuan perjalanan') }} <x-wajib /></label>
                                         <div class="usul-bungkus">
                                         <input id="sk-tujuan" type="text" wire:model="tujuan" required minlength="3" maxlength="191"
                                             autocomplete="off"
                                             x-on:input.debounce.700ms="$wire.cariTitik('tujuan', $event.target.value)"
-                                            placeholder="Contoh: Borobudur — Dieng, atau Bromo"
+                                            placeholder="{{ __('Contoh: Borobudur — Dieng, atau Bromo') }}"
                                             class="isian-orcha @error('tujuan') isian-galat @enderror">
                                         @if ($usulan['tujuan'] ?? [])
                                             <ul class="usul-daftar">
@@ -1191,15 +1185,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                             <p class="galat-orcha">{{ $message }}</p>
                                         @enderror
                                         <p class="mt-1 text-xs text-slate-500">
-                                            Sebutkan kota atau lokasi yang dituju. Rute lengkapnya
-                                            bisa ditulis di catatan.
+                                            {{ __('Sebutkan kota atau lokasi yang dituju. Rute lengkapnya bisa ditulis di catatan.') }}
                                         </p>
                                     </div>
                                 @else
                                     <div>
-                                        <label for="sk-lokasi-kembali" class="label-orcha">Lokasi pengembalian unit <x-wajib /></label>
+                                        <label for="sk-lokasi-kembali" class="label-orcha">{{ __('Lokasi pengembalian unit') }} <x-wajib /></label>
                                         <input id="sk-lokasi-kembali" type="text" wire:model="lokasiKembali" required minlength="4" maxlength="191"
-                                            placeholder="Boleh sama dengan lokasi pengantaran"
+                                            placeholder="{{ __('Boleh sama dengan lokasi pengantaran') }}"
                                             class="isian-orcha @error('lokasiKembali') isian-galat @enderror">
                                         @error('lokasiKembali')
                                             <p class="galat-orcha">{{ $message }}</p>
@@ -1296,8 +1289,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                              justru satu-satunya ukuran yang jujur. --}}
                                         <p class="peta-rute-jarak peta-rute-seberang">
                                             <x-heroicon-s-paper-airplane class="w-4 h-4" />
-                                            <span>Tidak tersambung jalan darat &mdash; perjalanannya
-                                                lewat kapal penyeberangan atau pesawat.</span>
+                                            <span>{{ __('Tidak tersambung jalan darat — perjalanannya lewat kapal penyeberangan atau pesawat.') }}</span>
                                         </p>
                                         <p class="peta-rute-nota">
                                             Jarak garis lurus &plusmn;
@@ -1308,9 +1300,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     @endif
 
                                     <p class="peta-rute-nota">
-                                        Perkiraan menurut peta, bukan dasar perhitungan biaya —
-                                        tarif dihitung per hari sewa. Titik jemput yang sebenarnya
-                                        dipastikan tim kami saat menghubungi Anda.
+                                        {{ __('Perkiraan menurut peta, bukan dasar perhitungan biaya — tarif dihitung per hari sewa. Titik jemput yang sebenarnya dipastikan tim kami saat menghubungi Anda.') }}
                                     </p>
                                 </div>
                             </div>
@@ -1343,24 +1333,23 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <div class="flex items-start gap-3">
                                 <span class="langkah-orcha">3</span>
                                 <div>
-                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">Data Penyewa</h2>
-                                    <p class="mt-1 text-sm text-slate-500">Nomor WhatsApp dipakai untuk mengirim
-                                        rincian biaya final.</p>
+                                    <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Data Penyewa') }}</h2>
+                                    <p class="mt-1 text-sm text-slate-500">{{ __('Nomor WhatsApp dipakai untuk mengirim rincian biaya final.') }}</p>
                                 </div>
                             </div>
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="sk-nama" class="label-orcha">Nama lengkap <x-wajib /></label>
+                                    <label for="sk-nama" class="label-orcha">{{ __('Nama lengkap') }} <x-wajib /></label>
                                     <input id="sk-nama" type="text" wire:model="nama" required minlength="3"
-                                        maxlength="120" placeholder="Nama penyewa"
+                                        maxlength="120" placeholder="{{ __('Nama penyewa') }}"
                                         class="isian-orcha @error('nama') isian-galat @enderror">
                                     @error('nama')
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="sk-wa" class="label-orcha">Nomor WhatsApp <x-wajib /></label>
+                                    <label for="sk-wa" class="label-orcha">{{ __('Nomor WhatsApp') }} <x-wajib /></label>
                                     <input id="sk-wa" type="tel" inputmode="tel" wire:model.blur="whatsapp" required minlength="8"
                                         maxlength="30" placeholder="0812-3456-7890"
                                         class="isian-orcha orcha-telp @error('whatsapp') isian-galat @enderror">
@@ -1371,9 +1360,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             </div>
 
                             <div>
-                                <label for="sk-email" class="label-orcha">Email <x-wajib /></label>
+                                <label for="sk-email" class="label-orcha">{{ __('Email') }} <x-wajib /></label>
                                 <input id="sk-email" type="email" wire:model="email" required maxlength="150"
-                                    placeholder="nama@email.com"
+                                    placeholder="{{ __('nama@email.com') }}"
                                     class="isian-orcha @error('email') isian-galat @enderror">
                                 @error('email')
                                     <p class="galat-orcha">{{ $message }}</p>
@@ -1381,10 +1370,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             </div>
 
                             <div>
-                                <label for="sk-catatan" class="label-orcha">Catatan tambahan <span
+                                <label for="sk-catatan" class="label-orcha">{{ __('Catatan tambahan') }} <span
                                         class="font-normal text-slate-400">(opsional)</span></label>
                                 <textarea id="sk-catatan" rows="3" wire:model="catatan" maxlength="1000"
-                                    placeholder="Rencana rute, jumlah penumpang, atau permintaan khusus."
+                                    placeholder="{{ __('Rencana rute, jumlah penumpang, atau permintaan khusus.') }}"
                                     class="isian-orcha @error('catatan') isian-galat @enderror"></textarea>
                                 @error('catatan')
                                     <p class="galat-orcha">{{ $message }}</p>
@@ -1395,23 +1384,22 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                 <input type="checkbox" wire:model="setuju" required
                                     class="mt-0.5 w-5 h-5 rounded border-orcha-foam text-orcha-ocean focus:ring-orcha-sky">
                                 <span>
-                                    <x-wajib /> Saya menyetujui
-                                    <a href="{{ route('syarat-ketentuan') }}#sewa-kendaraan"
-                                        class="font-semibold text-orcha-ocean hover:underline">ketentuan sewa
-                                        kendaraan</a>
-                                    dan memahami bahwa BBM, tol, parkir, serta tiket masuk lokasi dihitung terpisah.
+                                    <x-wajib /> {{ __('Saya menyetujui') }}
+                                    <a href="{{ tautan('syarat-ketentuan') }}#sewa-kendaraan"
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('ketentuan sewa kendaraan') }}</a>
+                                    {{ __('dan memahami bahwa BBM, tol, parkir, serta tiket masuk lokasi dihitung terpisah.') }}
                                 </span>
                             </label>
                             @error('setuju')
                                 <p class="galat-orcha">{{ $message }}</p>
                             @enderror
 
-                            <p class="text-xs text-slate-500">Kolom bertanda <x-wajib /> wajib diisi.</p>
+                            <p class="text-xs text-slate-500">{{ __('Kolom bertanda') }} <x-wajib /> {{ __('wajib diisi.') }}</p>
 
                             <button type="submit" class="w-full btn-orcha btn-orcha-primary"
                                 wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="pesan">Kirim Pemesanan</span>
-                                <span wire:loading wire:target="pesan">Mengirim…</span>
+                                <span wire:loading.remove wire:target="pesan">{{ __('Kirim Pemesanan') }}</span>
+                                <span wire:loading wire:target="pesan">{{ __('Mengirim…') }}</span>
                             </button>
                         </form>
                     @endif
@@ -1422,7 +1410,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                         {{-- Perkiraan biaya ikut berubah saat pilihan diubah --}}
                         <div class="overflow-hidden panel-orcha reveal">
                             <div class="p-6 text-white bg-gradient-to-br from-orcha-navy to-orcha-abyss sm:p-7">
-                                <p class="text-xs font-bold tracking-wider uppercase text-orcha-sun">Perkiraan biaya</p>
+                                <p class="text-xs font-bold tracking-wider uppercase text-orcha-sun">{{ __('Perkiraan biaya') }}</p>
                                 <p class="mt-2 text-3xl font-black font-heading tabular">
                                     {{ $estimasi ? $rupiah($estimasi) : '—' }}
                                 </p>
@@ -1467,7 +1455,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                                         <div
                                             class="flex items-baseline justify-between gap-3 pt-2 border-t border-orcha-foam">
-                                            <dt class="font-bold text-orcha-navy">Perkiraan total</dt>
+                                            <dt class="font-bold text-orcha-navy">{{ __('Perkiraan total') }}</dt>
                                             <dd class="font-black text-orcha-navy tabular">{{ $rupiah($estimasi) }}</dd>
                                         </div>
                                     </dl>
@@ -1475,15 +1463,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             @endif
 
                             <div class="p-6 text-xs sm:p-7 text-slate-500">
-                                <p>Angka di atas baru perkiraan. Biaya final dikonfirmasi tim kami setelah ketersediaan
-                                    unit dicek, dan belum termasuk BBM, tol, parkir, serta tiket masuk lokasi.</p>
+                                <p>{{ __('Angka di atas baru perkiraan. Biaya final dikonfirmasi tim kami setelah ketersediaan unit dicek, dan belum termasuk BBM, tol, parkir, serta tiket masuk lokasi.') }}</p>
                             </div>
                         </div>
 
                         <div class="panel-orcha reveal">
                             <x-peringatan-pembayaran class="mb-5" />
 
-                            <h2 class="text-lg font-bold font-heading text-orcha-navy">Cara kerjanya</h2>
+                            <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Cara kerjanya') }}</h2>
                             <ol class="mt-4 space-y-3 text-sm text-slate-600">
                                 @foreach (['Anda kirim pemesanan lewat formulir ini.', 'Kami cek ketersediaan unit pada tanggal tersebut.', 'Rincian biaya final dikirim lewat WhatsApp.', 'Unit dikunci setelah uang muka masuk.'] as $i => $langkah)
                                     <li class="flex gap-3">
@@ -1496,12 +1483,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                         </div>
 
                         <div class="panel-orcha reveal bg-orcha-foam/50">
-                            <p class="text-sm text-slate-600">Butuh beberapa unit sekaligus atau rute khusus?</p>
+                            <p class="text-sm text-slate-600">{{ __('Butuh beberapa unit sekaligus atau rute khusus?') }}</p>
                             <a href="{{ $wa('Halo Orcha Journey, saya ingin menyewa beberapa unit kendaraan sekaligus.') }}"
                                 target="_blank" rel="noopener noreferrer"
                                 class="w-full mt-3 btn-orcha btn-orcha-primary !py-2.5 !text-sm">
                                 <x-bi-whatsapp class="w-4 h-4" />
-                                Tanya via WhatsApp
+                                {{ __('Tanya via WhatsApp') }}
                             </a>
                         </div>
                     </div>

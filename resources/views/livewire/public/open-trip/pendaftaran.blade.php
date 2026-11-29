@@ -148,7 +148,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
             'nama' => 'required|string|min:3|max:120',
             'whatsapp' => ['required', 'string', 'max:25', fn ($atribut, $nilai, $gagal) => NomorTelepon::sah($nilai)
                 ? null
-                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+                : $gagal(__('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.'))],
             'email' => 'nullable|email|max:150',
             'paketId' => 'required|exists:tbl_travel_package,uuid',
 
@@ -272,13 +272,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
     protected function validationAttributes(): array
     {
         return [
-            'paketId' => 'paket open trip',
-            'jumlahPeserta' => 'jumlah peserta',
-            'kodeRujukan' => 'kode rujukan',
-            'peserta.*.nama' => 'nama peserta',
-            'peserta.*.titik_jemput' => 'titik jemput peserta',
-            'peserta.*.jenis_kelamin' => 'jenis kelamin peserta',
-            'setuju' => 'persetujuan syarat & ketentuan',
+            'paketId' => __('paket open trip'),
+            'jumlahPeserta' => __('jumlah peserta'),
+            'kodeRujukan' => __('kode rujukan'),
+            'peserta.*.nama' => __('nama peserta'),
+            'peserta.*.titik_jemput' => __('titik jemput peserta'),
+            'peserta.*.jenis_kelamin' => __('jenis kelamin peserta'),
+            'setuju' => __('persetujuan syarat & ketentuan'),
         ];
     }
 
@@ -386,7 +386,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
         $kunci = 'daftar-open-trip:' . request()->ip();
         if (RateLimiter::tooManyAttempts($kunci, 5)) {
-            $this->addError('nama', 'Terlalu banyak pendaftaran dari perangkat ini. Silakan hubungi kami lewat WhatsApp.');
+            $this->addError('nama', __('Terlalu banyak pendaftaran dari perangkat ini. Silakan hubungi kami lewat WhatsApp.'));
 
             return;
         }
@@ -417,8 +417,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                 // Pesannya sama persis dengan yang di aturan validasi: tidak
                 // menyebut angka, dan mengantar ke WhatsApp.
                 throw ValidationException::withMessages([
-                    'jumlahPeserta' => 'Jumlah peserta ini belum bisa kami proses lewat formulir. '
-                        .'Hubungi kami lewat WhatsApp — tim kami cek ketersediaannya langsung.',
+                    'jumlahPeserta' => __('Jumlah peserta ini belum bisa kami proses lewat formulir. ')
+                        .__('Hubungi kami lewat WhatsApp — tim kami cek ketersediaannya langsung.'),
                 ]);
             }
 
@@ -529,7 +529,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                  | pada halaman yang menagih pembayaran akan membuat orang
                  | mencari-cari bukti yang belum ada.
                  */
-                tautan: route('konfirmasi-pembayaran', ['kode' => $pendaftaran->kode]),
+                tautan: tautan('konfirmasi-pembayaran', ['kode' => $pendaftaran->kode]),
                 labelTautan: $gerbang ? 'Bayar Sekarang' : 'Kirim Bukti Transfer',
                 langkah: "Simpan kode {$pendaftaran->kode}. Kode inilah yang dipakai untuk membayar, "
                 ."mengisi riwayat kesehatan tiap peserta, sampai mengajukan pembatalan.\n\n"
@@ -551,11 +551,11 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                 // pribadi per peserta yang tinggal dibagikan lewat WhatsApp.
                 .($pendaftaran->jumlah_peserta > 1
                     ? "\n\nRiwayat kesehatan diisi satu formulir untuk tiap peserta karena kondisi tiap orang "
-                        .'berbeda. Buka '.route('riwayat-kesehatan', ['kode' => $pendaftaran->kode])
+                        .'berbeda. Buka '.tautan('riwayat-kesehatan', ['kode' => $pendaftaran->kode])
                         .' — di sana terlihat siapa saja yang belum mengisi, lengkap dengan tautan pribadi '
                         .'yang tinggal Anda kirimkan ke masing-masing peserta.'
                     : "\n\nJangan lupa mengisi riwayat kesehatan di "
-                        .route('riwayat-kesehatan', ['kode' => $pendaftaran->kode])),
+                        .tautan('riwayat-kesehatan', ['kode' => $pendaftaran->kode])),
             ),
         );
 
@@ -640,8 +640,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 @endphp
 
 <div>
-    <x-page-hero title="Pendaftaran Open Trip" eyebrow="Formulir Pendaftaran"
-        subtitle="Pilih trip yang jadwalnya sudah kami tetapkan, isi data Anda, dan kami balas dengan ketersediaan kursi di hari yang sama."
+    <x-page-hero :title="__('Pendaftaran Open Trip')" eyebrow="Formulir Pendaftaran"
+        subtitle="{{ __('Pilih trip yang jadwalnya sudah kami tetapkan, isi data Anda, dan kami balas dengan ketersediaan kursi di hari yang sama.') }}"
         image="images/HERO/form-pendaftaran-trip.webp" posisi="center top" />
 
     {{-- rak-panel + panel-orcha, sama seperti beranda dan halaman lain.
@@ -678,11 +678,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                         <x-heroicon-o-check class="w-9 h-9" />
                                     </span>
                                     <h2 class="mt-4 text-2xl font-bold text-white font-heading sm:text-3xl">
-                                        Pendaftaran Anda tercatat
+                                        {{ __('Pendaftaran Anda tercatat') }}
                                     </h2>
                                     <p class="max-w-md mx-auto mt-2 text-sm text-white/80">
-                                        Simpan kodenya, lalu lanjutkan ke pembayaran uang muka untuk mengunci
-                                        kursi Anda.
+                                        {{ __('Simpan kodenya, lalu lanjutkan ke pembayaran uang muka untuk mengunci kursi Anda.') }}
                                     </p>
                                 </div>
 
@@ -739,23 +738,23 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
                                 <button type="button" x-on:click="salin()"
                                     class="inline-flex items-center gap-2 px-4 py-3 text-sm font-bold transition border rounded-2xl border-orcha-mist text-orcha-ocean hover:border-orcha-sky hover:bg-orcha-foam/60"
-                                    x-bind:aria-label="keadaan === 'tersalin' ? 'Kode tersalin' : 'Salin kode pesanan'">
+                                    x-bind:aria-label="keadaan === 'tersalin' ? @js(__('Kode tersalin')) : @js(__('Salin kode pesanan'))">
                                     <template x-if="keadaan === 'diam'">
                                         <span class="inline-flex items-center gap-2">
                                             <x-heroicon-o-clipboard-document class="w-5 h-5" />
-                                            Salin
+                                            {{ __('Salin') }}
                                         </span>
                                     </template>
                                     <template x-if="keadaan === 'tersalin'">
                                         <span class="inline-flex items-center gap-2 text-emerald-700">
                                             <x-heroicon-s-check-circle class="w-5 h-5" />
-                                            Tersalin
+                                            {{ __('Tersalin') }}
                                         </span>
                                     </template>
                                     <template x-if="keadaan === 'gagal'">
                                         <span class="inline-flex items-center gap-2 text-amber-700">
                                             <x-heroicon-s-exclamation-triangle class="w-5 h-5" />
-                                            Gagal — salin manual
+                                            {{ __('Gagal — salin manual') }}
                                         </span>
                                     </template>
                                 </button>
@@ -776,13 +775,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  peserta) baru diminta setelah kursinya benar-benar
                                  aman. --}}
                             <div class="p-5 mt-6 text-sm text-left rounded-2xl bg-orcha-foam/60 text-slate-600">
-                                <p class="font-bold text-orcha-navy">Langkah berikutnya</p>
+                                <p class="font-bold text-orcha-navy">{{ __('Langkah berikutnya') }}</p>
                                 <ol class="mt-2 space-y-1.5 list-decimal list-inside">
-                                    <li>Bayar <strong>uang muka {{ $dp }}%</strong> untuk mengunci kursi Anda.</li>
-                                    <li>Setelah pembayaran berhasil, isi
-                                        <strong>formulir riwayat kesehatan</strong> tiap peserta.</li>
-                                    <li>Tim kami menghubungi Anda lewat WhatsApp. Pelunasan paling lambat
-                                        <strong>H-{{ $pelunasan }}</strong> sebelum keberangkatan.</li>
+                                    <li>{{ __('Bayar') }} <strong>uang muka {{ $dp }}%</strong> {{ __('untuk mengunci kursi Anda.') }}</li>
+                                    <li>{{ __('Setelah pembayaran berhasil, isi') }}
+                                        <strong>{{ __('formulir riwayat kesehatan') }}</strong> {{ __('tiap peserta.') }}</li>
+                                    <li>{{ __('Tim kami menghubungi Anda lewat WhatsApp. Pelunasan paling lambat') }}
+                                        <strong>H-{{ $pelunasan }}</strong> {{ __('sebelum keberangkatan.') }}</li>
                                 </ol>
                             </div>
 
@@ -794,10 +793,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  baru saja selesai mengisi formulir memilih lagi —
                                  padahal cuma ada satu yang mengunci kursinya. --}}
                             <div class="mt-7">
-                                <a href="{{ route('konfirmasi-pembayaran', ['kode' => $kodeTerdaftar]) }}"
+                                <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $kodeTerdaftar]) }}"
                                     class="w-full btn-orcha btn-orcha-sun !py-4 !text-base">
                                     <x-heroicon-o-banknotes class="w-5 h-5" />
-                                    Bayar Uang Muka Sekarang
+                                    {{ __('Bayar Uang Muka Sekarang') }}
                                     <x-heroicon-o-arrow-right class="w-5 h-5" />
                                 </a>
 
@@ -805,7 +804,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                     target="_blank" rel="noopener noreferrer"
                                     class="w-full mt-3 btn-orcha btn-orcha-outline">
                                     <x-bi-whatsapp class="w-5 h-5" />
-                                    Tanya dulu lewat WhatsApp
+                                    {{ __('Tanya dulu lewat WhatsApp') }}
                                 </a>
                             </div>
 
@@ -817,10 +816,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  yang menawarkannya, jadi mencabut tautan ini sama saja
                                  menutup satu-satunya jalan mereka ke formulir itu. --}}
                             <p class="mt-5 text-sm text-slate-600">
-                                Sudah membayar lewat transfer?
-                                <a href="{{ route('riwayat-kesehatan', ['kode' => $kodeTerdaftar]) }}"
-                                    class="font-semibold text-orcha-ocean hover:underline">Isi riwayat kesehatan
-                                    peserta</a>.
+                                {{ __('Sudah membayar lewat transfer?') }}
+                                <a href="{{ tautan('riwayat-kesehatan', ['kode' => $kodeTerdaftar]) }}"
+                                    class="font-semibold text-orcha-ocean hover:underline">{{ __('Isi riwayat kesehatan peserta') }}</a>.
                             </p>
 
                             {{-- Disebut di sini, saat kodenya masih di layar.
@@ -830,27 +828,27 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  tahu halaman ini ada, satu-satunya jalan yang
                                  terpikir adalah bertanya lewat WhatsApp. --}}
                             <p class="mt-5 text-sm text-slate-600">
-                                Ingin melihat status, sisa tagihan, dan bukti yang sudah Anda kirim kapan saja?
-                                <a href="{{ route('lacak-pesanan', ['kode' => $kodeTerdaftar]) }}"
-                                    class="font-semibold text-orcha-ocean hover:underline">Lacak pesanan Anda</a>
-                                memakai kode di atas dan 4 digit terakhir nomor WhatsApp Anda.
+                                {{ __('Ingin melihat status, sisa tagihan, dan bukti yang sudah Anda kirim kapan saja?') }}
+                                <a href="{{ tautan('lacak-pesanan', ['kode' => $kodeTerdaftar]) }}"
+                                    class="font-semibold text-orcha-ocean hover:underline">{{ __('Lacak pesanan Anda') }}</a>
+                                {{ __('memakai kode di atas dan 4 digit terakhir nomor WhatsApp Anda.') }}
                             </p>
 
                             <button type="button" wire:click="daftarLagi"
                                 class="mt-5 text-sm font-semibold text-orcha-ocean hover:underline">
-                                Daftarkan rombongan lain
+                                {{ __('Daftarkan rombongan lain') }}
                             </button>
                             </div>
                         </div>
                     @elseif ($paketOpenTrip->isEmpty())
                         <div class="text-center panel-orcha reveal">
                             <x-heroicon-o-calendar-days class="w-12 h-12 mx-auto text-orcha-mist" />
-                            <p class="mt-3 font-semibold text-orcha-navy">Belum ada jadwal open trip yang dibuka.</p>
-                            <p class="mt-1 text-sm text-slate-500">Hubungi kami untuk menanyakan jadwal berikutnya.</p>
+                            <p class="mt-3 font-semibold text-orcha-navy">{{ __('Belum ada jadwal open trip yang dibuka.') }}</p>
+                            <p class="mt-1 text-sm text-slate-500">{{ __('Hubungi kami untuk menanyakan jadwal berikutnya.') }}</p>
                             <a href="{{ $wa('Halo Orcha Journey, kapan jadwal open trip berikutnya dibuka?') }}"
                                 target="_blank" rel="noopener noreferrer" class="mt-5 btn-orcha btn-orcha-primary">
                                 <x-bi-whatsapp class="w-5 h-5" />
-                                Tanya Jadwal
+                                {{ __('Tanya Jadwal') }}
                             </a>
                         </div>
                     @else
@@ -871,7 +869,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                              bisa hilang di tengah jalan. --}}
                         <form wire:submit="daftar" class="space-y-4 sm:space-y-5">
                             <div class="hidden" aria-hidden="true">
-                                <label for="daftar-situs">Jangan diisi</label>
+                                <label for="daftar-situs">{{ __('Jangan diisi') }}</label>
                                 <input id="daftar-situs" type="text" wire:model="situs" tabindex="-1"
                                     autocomplete="off">
                             </div>
@@ -880,19 +878,17 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 <div class="langkah-daftar">
                                     <span class="langkah-nomor">1</span>
                                     <div>
-                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Langkah 1
-                                            dari 3</p>
-                                        <h2 class="mt-2 judul-panel-kecil">Pilih trip.</h2>
-                                        <p class="mt-1.5 text-sm text-slate-500">Tanggal keberangkatan dan titik jemput
-                                            sudah kami tetapkan untuk tiap trip.</p>
+                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Langkah 1 dari 3') }}</p>
+                                        <h2 class="mt-2 judul-panel-kecil">{{ __('Pilih trip.') }}</h2>
+                                        <p class="mt-1.5 text-sm text-slate-500">{{ __('Tanggal keberangkatan dan titik jemput sudah kami tetapkan untuk tiap trip.') }}</p>
                                     </div>
                                 </div>
 
                             <div>
-                                <label for="d-paket" class="label-orcha">Paket open trip <x-wajib /></label>
+                                <label for="d-paket" class="label-orcha">{{ __('Paket open trip') }} <x-wajib /></label>
                                 <select id="d-paket" wire:model.live="paketId" required
                                     class="isian-orcha @error('paketId') isian-galat @enderror">
-                                    <option value="">— Pilih trip —</option>
+                                    <option value="">{{ __('— Pilih trip —') }}</option>
                                     @foreach ($paketOpenTrip as $paket)
                                         <option value="{{ $paket->uuid }}">
                                             {{-- Paket dengan beberapa rombongan TIDAK menyebut satu
@@ -925,11 +921,11 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                             @if ($pilihanTanggal->count() > 1)
                                 <div>
                                     <label for="d-keberangkatan" class="label-orcha">
-                                        Tanggal keberangkatan <x-wajib />
+                                        {{ __('Tanggal keberangkatan') }} <x-wajib />
                                     </label>
                                     <select id="d-keberangkatan" wire:model.live="keberangkatanId" required
                                         class="isian-orcha @error('keberangkatanId') isian-galat @enderror">
-                                        <option value="">— Pilih tanggal —</option>
+                                        <option value="">{{ __('— Pilih tanggal —') }}</option>
                                         @foreach ($pilihanTanggal as $kb)
                                             <option value="{{ $kb->id }}" @selected((string) $this->keberangkatanId === (string) $kb->id)>
                                                 {{ $kb->rentang_tanggal }}
@@ -941,7 +937,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                     <p class="mt-1 text-xs text-slate-500">
-                                        Isi tripnya sama; yang berbeda hanya tanggalnya.
+                                        {{ __('Isi tripnya sama; yang berbeda hanya tanggalnya.') }}
                                     </p>
                                 </div>
                             @endif
@@ -951,7 +947,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 <div class="kartu-ditetapkan">
                                     <p class="lencana-ditetapkan">
                                         <x-heroicon-s-lock-closed class="w-3.5 h-3.5" />
-                                        <span>Sudah ditetapkan oleh Orcha Journey</span>
+                                        <span>{{ __('Sudah ditetapkan oleh Orcha Journey') }}</span>
                                     </p>
 
                                     {{-- Tiap keterangan diberi ubin ikonnya sendiri.
@@ -967,7 +963,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                             </span>
                                             <div class="min-w-0">
                                             <dt class="label-fakta">
-                                                Tanggal berangkat</dt>
+                                                {{ __('Tanggal berangkat') }}</dt>
                                             {{-- Tanggal yang DIPILIH, bukan jadwal_label milik paket.
 
                                                  jadwal_label memulangkan rombongan terdekat; pada
@@ -984,7 +980,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                 <x-heroicon-o-map-pin class="w-5 h-5" />
                                             </span>
                                             <div class="min-w-0">
-                                                <dt class="label-fakta">Titik jemput</dt>
+                                                <dt class="label-fakta">{{ __('Titik jemput') }}</dt>
                                                 <dd class="nilai-fakta">
                                                     {{ $paketTerpilih->titik_jemput ?? 'Dikonfirmasi tim kami' }}</dd>
                                             </div>
@@ -995,7 +991,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                 <x-heroicon-o-clock class="w-5 h-5" />
                                             </span>
                                             <div class="min-w-0">
-                                                <dt class="label-fakta">Durasi</dt>
+                                                <dt class="label-fakta">{{ __('Durasi') }}</dt>
                                                 <dd class="nilai-fakta">{{ $paketTerpilih->duration ?? '—' }}</dd>
                                             </div>
                                         </div>
@@ -1005,7 +1001,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                 <x-heroicon-o-user-group class="w-5 h-5" />
                                             </span>
                                             <div class="min-w-0">
-                                                <dt class="label-fakta">Minimal berangkat</dt>
+                                                <dt class="label-fakta">{{ __('Minimal berangkat') }}</dt>
                                                 <dd class="nilai-fakta">{{ $paketTerpilih->minimal_peserta }} orang</dd>
                                             </div>
                                         </div>
@@ -1043,9 +1039,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                          #4a5a52, abu kehijauan yang tidak terbaca sebagai tautan
                                          sama sekali. Toska beserta panahnya membuatnya jelas bisa
                                          ditekan tanpa perlu digarisbawahi terus-menerus. --}}
-                                    <a href="{{ route('paket-detail', $paketTerpilih->uuid) }}"
+                                    <a href="{{ tautan('paket-detail', $paketTerpilih->uuid) }}"
                                         class="mt-3 tautan-lanjut">
-                                        <span>Lihat itinerary lengkap</span>
+                                        <span>{{ __('Lihat itinerary lengkap') }}</span>
                                         <x-heroicon-s-arrow-right class="w-4 h-4" />
                                     </a>
                                     </div>
@@ -1058,26 +1054,24 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 <div class="langkah-daftar">
                                     <span class="langkah-nomor">2</span>
                                     <div>
-                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Langkah 2
-                                            dari 3</p>
-                                        <h2 class="mt-2 judul-panel-kecil">Data pemesan.</h2>
-                                        <p class="mt-1.5 text-sm text-slate-500">Satu orang sebagai penanggung jawab
-                                            rombongan.</p>
+                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Langkah 2 dari 3') }}</p>
+                                        <h2 class="mt-2 judul-panel-kecil">{{ __('Data pemesan.') }}</h2>
+                                        <p class="mt-1.5 text-sm text-slate-500">{{ __('Satu orang sebagai penanggung jawab rombongan.') }}</p>
                                     </div>
                                 </div>
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="d-nama" class="label-orcha">Nama lengkap <x-wajib /></label>
+                                    <label for="d-nama" class="label-orcha">{{ __('Nama lengkap') }} <x-wajib /></label>
                                     <input id="d-nama" type="text" wire:model="nama" required minlength="3"
-                                        maxlength="120" placeholder="Nama pemesan"
+                                        maxlength="120" placeholder="{{ __('Nama pemesan') }}"
                                         class="isian-orcha @error('nama') isian-galat @enderror">
                                     @error('nama')
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="d-wa" class="label-orcha">Nomor WhatsApp <x-wajib /></label>
+                                    <label for="d-wa" class="label-orcha">{{ __('Nomor WhatsApp') }} <x-wajib /></label>
                                     <input id="d-wa" type="tel" inputmode="tel" wire:model.blur="whatsapp" required minlength="8"
                                         maxlength="30" placeholder="0812-3456-7890"
                                         class="isian-orcha orcha-telp @error('whatsapp') isian-galat @enderror">
@@ -1089,17 +1083,17 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="d-email" class="label-orcha">Email <span
+                                    <label for="d-email" class="label-orcha">{{ __('Email') }} <span
                                             class="font-normal text-slate-400">(opsional)</span></label>
                                     <input id="d-email" type="email" wire:model="email" maxlength="150"
-                                        placeholder="nama@email.com"
+                                        placeholder="{{ __('nama@email.com') }}"
                                         class="isian-orcha @error('email') isian-galat @enderror">
                                     @error('email')
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="d-jumlah" class="label-orcha">Jumlah peserta <x-wajib /></label>
+                                    <label for="d-jumlah" class="label-orcha">{{ __('Jumlah peserta') }} <x-wajib /></label>
                                     <input id="d-jumlah" type="number" min="1" max="60" required
                                         wire:model.live="jumlahPeserta"
                                         class="isian-orcha @error('jumlahPeserta') isian-galat @enderror">
@@ -1121,12 +1115,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  berhenti mengisi. --}}
                             <div>
                                 <label for="d-rujukan" class="label-orcha">
-                                    Kode rujukan
+                                    {{ __('Kode rujukan') }}
                                     <span class="font-normal text-slate-400">(opsional)</span>
                                 </label>
                                 <input id="d-rujukan" type="text" maxlength="32"
                                     wire:model.live.debounce.500ms="kodeRujukan"
-                                    placeholder="Contoh: BUDI-K7QM"
+                                    placeholder="{{ __('Contoh: BUDI-K7QM') }}"
                                     class="isian-orcha uppercase @error('kodeRujukan') isian-galat @enderror">
 
                                 @error('kodeRujukan')
@@ -1146,7 +1140,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                         </p>
                                     @else
                                         <p class="mt-2 text-sm text-slate-500">
-                                            Punya kode dari teman yang pernah ikut trip kami? Masukkan di sini.
+                                            {{ __('Punya kode dari teman yang pernah ikut trip kami? Masukkan di sini.') }}
                                         </p>
                                     @endif
                                 @enderror
@@ -1185,7 +1179,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                         {{ $biaya['orang'] }} orang, {{ $biaya['promo_gratis_orang'] }} gratis —
                                                         dibayar {{ $biaya['promo_orang_dibayar'] }} orang.
                                                     @endif
-                                                    Hemat <strong>{{ $biaya['promo_potongan_teks'] }}</strong> dari
+                                                    Hemat <strong>{{ $biaya['promo_potongan_teks'] }}</strong> {{ __('dari') }}
                                                     <span class="line-through">{{ $biaya['total_sebelum_promo_teks'] }}</span>.
                                                 </p>
                                             @endif
@@ -1214,7 +1208,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                          pendaftaran yang paling perlu terbaca benar. --}}
                                     <div class="ubin-dp">
                                         <div class="kepala-dp">
-                                            <p class="label-dp">Dibayar sekarang</p>
+                                            <p class="label-dp">{{ __('Dibayar sekarang') }}</p>
 
                                             <span class="segel-dp">
                                                 <span class="segel-dp-label">DP</span>
@@ -1234,7 +1228,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                              pecah dua baris rata kanan juga di layar ponsel, dan
                                              barisnya jadi terbaca seperti tiga angka bertumpuk. --}}
                                         <div class="baris-biaya">
-                                            <dt>Total biaya
+                                            <dt>{{ __('Total biaya') }}
                                                 <span class="ket-biaya">{{ $biaya['satuan_teks'] }} ×
                                                     {{ $biaya['orang'] }} orang</span>
                                             </dt>
@@ -1245,7 +1239,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                              Ia angka kedua yang paling ditanyakan lewat WhatsApp, dan
                                              satu-satunya yang punya tenggat selain DP. --}}
                                         <div class="baris-biaya">
-                                            <dt>Sisa pelunasan
+                                            <dt>{{ __('Sisa pelunasan') }}
                                                 <span class="ket-biaya">paling lambat H-{{ $biaya['pelunasan_hari'] }}
                                                     sebelum berangkat</span>
                                             </dt>
@@ -1267,11 +1261,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 <div class="langkah-daftar">
                                     <span class="langkah-nomor">3</span>
                                     <div>
-                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Langkah 3
-                                            dari 3</p>
-                                        <h2 class="mt-2 judul-panel-kecil">Nama peserta.</h2>
-                                        <p class="mt-1.5 text-sm text-slate-500">Nama tiap orang yang ikut, sesuai
-                                            kartu identitas.</p>
+                                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Langkah 3 dari 3') }}</p>
+                                        <h2 class="mt-2 judul-panel-kecil">{{ __('Nama peserta.') }}</h2>
+                                        <p class="mt-1.5 text-sm text-slate-500">{{ __('Nama tiap orang yang ikut, sesuai kartu identitas.') }}</p>
                                     </div>
                                 </div>
 
@@ -1289,11 +1281,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                      pasti muncul, dan kalau tidak dijawab di tempatnya akan
                                      ditanyakan lewat WhatsApp satu per satu. --}}
                                 <p class="mb-1 text-sm font-semibold text-orcha-navy">
-                                    Peserta pertama adalah Anda sebagai pemesan. <x-wajib />
+                                    {{ __('Peserta pertama adalah Anda sebagai pemesan.') }} <x-wajib />
                                 </p>
                                 <p class="mb-3 text-sm text-slate-500">
-                                    Jenis kelamin dipakai untuk membagi kamar — laki-laki dengan laki-laki,
-                                    perempuan dengan perempuan.
+                                    {{ __('Jenis kelamin dipakai untuk membagi kamar — laki-laki dengan laki-laki, perempuan dengan perempuan.') }}
                                 </p>
 
                                 <div class="space-y-3">
@@ -1328,8 +1319,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                     <select required wire:model="peserta.{{ $urutan }}.jenis_kelamin"
                                                         class="isian-orcha @error('peserta.' . $urutan . '.jenis_kelamin') isian-galat @enderror">
                                                         <option value="">— L / P —</option>
-                                                        <option value="Laki-laki">Laki-laki</option>
-                                                        <option value="Perempuan">Perempuan</option>
+                                                        <option value="Laki-laki">{{ __('Laki-laki') }}</option>
+                                                        <option value="Perempuan">{{ __('Perempuan') }}</option>
                                                     </select>
                                                     @error('peserta.' . $urutan . '.jenis_kelamin')
                                                         <p class="galat-orcha">{{ $message }}</p>
@@ -1343,7 +1334,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                     <div>
                                                         <select required wire:model="peserta.{{ $urutan }}.titik_jemput"
                                                             class="isian-orcha @error('peserta.' . $urutan . '.titik_jemput') isian-galat @enderror">
-                                                            <option value="">— Pilih titik jemput —</option>
+                                                            <option value="">{{ __('— Pilih titik jemput —') }}</option>
                                                             @foreach ($titikJemputPilihan as $titik)
                                                                 <option value="{{ $titik }}">{{ $titik }}</option>
                                                             @endforeach
@@ -1360,17 +1351,16 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
                                 @if (count($titikJemputPilihan) > 1)
                                     <p class="mt-3 text-sm text-slate-500">
-                                        Tiap peserta boleh dijemput di titik yang berbeda. Butuh titik di luar
-                                        daftar? Tulis di catatan tambahan — kami kabari apakah bisa dilayani.
+                                        {{ __('Tiap peserta boleh dijemput di titik yang berbeda. Butuh titik di luar daftar? Tulis di catatan tambahan — kami kabari apakah bisa dilayani.') }}
                                     </p>
                                 @endif
                             </div>
 
                             <div>
-                                <label for="d-catatan" class="label-orcha">Catatan tambahan <span
+                                <label for="d-catatan" class="label-orcha">{{ __('Catatan tambahan') }} <span
                                         class="font-normal text-slate-400">(opsional)</span></label>
                                 <textarea id="d-catatan" rows="4" wire:model="catatan" maxlength="1000"
-                                    placeholder="Misalnya ada peserta anak-anak, lansia, atau permintaan khusus."
+                                    placeholder="{{ __('Misalnya ada peserta anak-anak, lansia, atau permintaan khusus.') }}"
                                     class="isian-orcha @error('catatan') isian-galat @enderror"></textarea>
                                 @error('catatan')
                                     <p class="galat-orcha">{{ $message }}</p>
@@ -1391,16 +1381,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                 <input type="checkbox" wire:model="setuju" required
                                     class="mt-0.5 w-6 h-6 rounded border-orcha-foam text-orcha-ocean focus:ring-orcha-sky shrink-0">
                                 <span>
-                                    <x-wajib /> Saya menyetujui
-                                    <a href="{{ route('syarat-ketentuan') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">syarat &amp;
-                                        ketentuan</a>,
-                                    <a href="{{ route('ketentuan-pembayaran') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">ketentuan pembayaran</a>,
-                                    dan
-                                    <a href="{{ route('kebijakan-pengembalian') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">kebijakan
-                                        pengembalian dana</a>.
+                                    <x-wajib /> {{ __('Saya menyetujui') }}
+                                    <a href="{{ tautan('syarat-ketentuan') }}"
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('syarat &amp; ketentuan') }}</a>,
+                                    <a href="{{ tautan('ketentuan-pembayaran') }}"
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('ketentuan pembayaran') }}</a>{{ __(', dan') }}
+                                    <a href="{{ tautan('kebijakan-pengembalian') }}"
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('kebijakan pengembalian dana') }}</a>.
                                 </span>
                             </label>
                             @error('setuju')
@@ -1408,8 +1395,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                             @enderror
 
                             <p class="text-sm text-slate-500">
-                                Kolom bertanda <x-wajib /> wajib diisi. Yang bertulis
-                                <span class="font-semibold">(opsional)</span> boleh dikosongkan.
+                                {{ __('Kolom bertanda') }} <x-wajib /> {{ __('wajib diisi. Yang bertulis') }}
+                                <span class="font-semibold">(opsional)</span> {{ __('boleh dikosongkan.') }}
                             </p>
 
                             {{-- btn-orcha-sun, tombol ajakan utama yang dipakai beranda —
@@ -1417,12 +1404,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                  yang menyelesaikan pekerjaan di halaman ini. --}}
                             <button type="submit" class="w-full btn-orcha btn-orcha-sun !py-4 !text-base"
                                 wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="daftar">Kirim Pendaftaran</span>
-                                <span wire:loading wire:target="daftar">Mengirim…</span>
+                                <span wire:loading.remove wire:target="daftar">{{ __('Kirim Pendaftaran') }}</span>
+                                <span wire:loading wire:target="daftar">{{ __('Mengirim…') }}</span>
                             </button>
 
                             <p class="text-sm text-center text-slate-500">
-                                Belum ada pembayaran di langkah ini. Kami balas lewat WhatsApp lebih dulu.
+                                {{ __('Belum ada pembayaran di langkah ini. Kami balas lewat WhatsApp lebih dulu.') }}
                             </p>
                             </div>
                         </form>
@@ -1436,7 +1423,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                         <x-peringatan-pembayaran />
 
                         <div class="panel-orcha reveal">
-                            <h2 class="text-lg font-bold font-heading text-orcha-navy">Setelah mendaftar</h2>
+                            <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Setelah mendaftar') }}</h2>
                             <ol class="mt-4 space-y-4">
                                 @foreach ([['Konfirmasi kursi', 'Kami cek ketersediaan lalu menghubungi Anda lewat WhatsApp.'], ['Riwayat kesehatan', 'Tiap peserta mengisi formulir kesehatan memakai kode pendaftaran.'], ['Uang muka & pelunasan', "Kursi dikunci setelah DP $dp% masuk. Pelunasan paling lambat H-$pelunasan sebelum keberangkatan."], ['Berangkat', 'Jam kumpul di titik jemput dikirim H-1 sebelum keberangkatan.']] as $i => [$judul, $isi])
                                     <li class="flex gap-3">
@@ -1463,25 +1450,24 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                         </div>
 
                         <div class="panel-orcha reveal">
-                            <h2 class="text-lg font-bold font-heading text-orcha-navy">Sudah pernah daftar?</h2>
-                            <p class="mt-2 text-sm text-slate-600">Kalau Anda tinggal mengisi data kesehatan peserta,
-                                langsung saja ke formulirnya.</p>
-                            <a href="{{ route('riwayat-kesehatan') }}"
+                            <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Sudah pernah daftar?') }}</h2>
+                            <p class="mt-2 text-sm text-slate-600">{{ __('Kalau Anda tinggal mengisi data kesehatan peserta, langsung saja ke formulirnya.') }}</p>
+                            <a href="{{ tautan('riwayat-kesehatan') }}"
                                 class="w-full mt-4 btn-orcha btn-orcha-outline !py-2.5 !text-sm">
                                 <x-heroicon-o-heart class="w-4 h-4" />
-                                Formulir Riwayat Kesehatan
+                                {{ __('Formulir Riwayat Kesehatan') }}
                             </a>
                         </div>
 
                         <div class="panel-orcha reveal bg-orcha-foam/50">
                             <p class="text-sm text-slate-600">
-                                Ingin bertanya dulu sebelum mendaftar?
+                                {{ __('Ingin bertanya dulu sebelum mendaftar?') }}
                             </p>
                             <a href="{{ $wa('Halo Orcha Journey, saya ingin bertanya soal open trip sebelum mendaftar.') }}"
                                 target="_blank" rel="noopener noreferrer"
                                 class="w-full mt-3 btn-orcha btn-orcha-primary !py-2.5 !text-sm">
                                 <x-bi-whatsapp class="w-4 h-4" />
-                                Tanya via WhatsApp
+                                {{ __('Tanya via WhatsApp') }}
                             </a>
                         </div>
                     </div>

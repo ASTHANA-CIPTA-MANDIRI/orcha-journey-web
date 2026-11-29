@@ -1185,7 +1185,7 @@ test('tautan lanjutan tidak digarisbawahi, ditandai warna dan panah yang maju', 
         // Tulisannya kini dibungkus __() karena beranda sudah dua bahasa;
         // yang dicari tetap markahnya, bukan hasil rendernya.
         'views/livewire/public/beranda/index.blade.php' => "<span>{{ __('Lihat Semua') }}</span>",
-        'views/livewire/public/open-trip/pendaftaran.blade.php' => '<span>Lihat itinerary lengkap</span>',
+        'views/livewire/public/open-trip/pendaftaran.blade.php' => "<span>{{ __('Lihat itinerary lengkap') }}</span>",
     ] as $berkas => $tulisan) {
         $blade = preg_replace('/\{\{--.*?--\}\}/s', '', file_get_contents(resource_path($berkas)));
 

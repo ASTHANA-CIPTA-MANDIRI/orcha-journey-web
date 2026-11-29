@@ -1040,7 +1040,7 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                 <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Alurnya') }}</p>
                                 <h2 class="mt-3 judul-panel-kecil">{{ __('Bagaimana prosesnya.') }}</h2>
                                 <ol class="mt-5 space-y-3 text-sm text-slate-600">
-                                    @foreach (['Masukkan kode pesanan dan 4 digit terakhir WhatsApp Anda.', 'Pilih uang muka atau bayar lunas.', 'Bayar lewat bank, QRIS, atau dompet digital.', 'Pembayaran tercatat sendiri dalam hitungan detik — tanpa menunggu dicek.'] as $i => $langkah)
+                                    @foreach ([__('Masukkan kode pesanan dan 4 digit terakhir WhatsApp Anda.'), __('Pilih uang muka atau bayar lunas.'), __('Bayar lewat bank, QRIS, atau dompet digital.'), __('Pembayaran tercatat sendiri dalam hitungan detik — tanpa menunggu dicek.')] as $i => $langkah)
                                         <li class="flex gap-3">
                                             {{-- .ubin-toska, bukan bg-orcha-ocean: peubah itu ditimpa
                                                  palet hangat beranda jadi #4a5a52, abu kehijauan yang

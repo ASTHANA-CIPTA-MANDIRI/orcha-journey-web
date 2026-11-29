@@ -1,7 +1,9 @@
 <?php
 
 use App\Support\Bahasa;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 
 /*
  | Dua bahasa, dua alamat.
@@ -46,16 +48,34 @@ test('kedua beranda menyebut hreflang lengkap dengan x-default', function () {
  | mengira ia akan membaca paket itu dalam bahasa Inggris, bukan terlempar ke
  | muka situs. Lebih baik tombolnya tidak ada.
  */
-test('halaman tanpa kembaran tidak memajang pemilih bahasa', function (string $rute) {
-    $this->get(route($rute))
-        ->assertOk()
-        ->assertDontSee('hreflang="en"', false);
-})->with(['riwayat-kesehatan', 'sewa-kendaraan.pesan', 'pendaftaran-open-trip']);
+test('halaman tanpa kembaran tidak memajang pemilih bahasa', function () {
+    /*
+     | Seluruh halaman publik kini punya kembaran Inggris, jadi tidak ada lagi
+     | contoh nyata untuk diuji. Yang dijaga sekarang kaidahnya sendiri, lewat
+     | rute palsu: begitu ada halaman publik baru yang belum diterjemahkan, ia
+     | harus tetap tanpa pemilih bahasa.
+     */
+    expect(Bahasa::namaRuteLawan('halaman-yang-belum-ada'))->toBe('en.halaman-yang-belum-ada');
+    expect(Route::has('en.halaman-yang-belum-ada'))->toBeFalse();
 
-test('Bahasa::padanan memulangkan null untuk rute yang belum punya kembaran', function () {
-    $this->get(route('riwayat-kesehatan'))->assertOk();
+    $this->get(route('home'))->assertOk();
+    expect(Bahasa::padanan())->not->toBeNull();
+});
 
-    // Di luar permintaan apa pun, tidak ada rute aktif — jangan sampai galat.
+test('Bahasa::padanan memulangkan null di luar permintaan apa pun', function () {
+    /*
+     | Permintaan tanpa rute aktif — misalnya saat dipanggil dari perintah
+     | artisan atau dari antrean. padanan() harus memulangkan null, BUKAN
+     | melempar galat; ia dipanggil layout di tiap halaman, dan galat di sana
+     | menjatuhkan seluruh situs, bukan satu bagian.
+     |
+     | Sebelumnya ini diuji dengan membuka halaman yang kebetulan belum punya
+     | kembaran. Begitu halaman itu diterjemahkan, ujinya hijau karena alasan
+     | yang salah — maka sekarang ketiadaan rutenya dibuat sendiri.
+     */
+    app()->instance('request', Request::create('/'));
+
+    expect(request()->route())->toBeNull();
     expect(Bahasa::padanan())->toBeNull();
 });
 
@@ -80,7 +100,8 @@ test('daftar halaman Inggris persis seperti yang sudah diterjemahkan', function 
         'en.blog', 'en.blog.detail', 'en.destinasi', 'en.destinasi.detail', 'en.faq',
         'en.home', 'en.kebijakan-pengembalian', 'en.kebijakan-privasi', 'en.ketentuan-pembayaran',
         'en.konfirmasi-pembayaran', 'en.kontak', 'en.lacak-pesanan', 'en.paket-detail',
-        'en.paket-wisata', 'en.pembatalan', 'en.pembayaran-selesai', 'en.sewa-kendaraan',
+        'en.paket-wisata', 'en.pembatalan', 'en.pembayaran-selesai', 'en.pendaftaran-open-trip',
+        'en.riwayat-kesehatan', 'en.sewa-kendaraan', 'en.sewa-kendaraan.pesan',
         'en.syarat-ketentuan', 'en.tentang-kami', 'en.testimoni',
     ]);
 });
@@ -222,7 +243,8 @@ test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function (
 })->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq',
     '/en/destinations', '/en/blog', '/en/testimonials', '/en/vehicle-rental',
     '/en/terms', '/en/payment-terms', '/en/refund-policy', '/en/privacy-policy',
-    '/en/track-order', '/en/pay', '/en/payment-status', '/en/cancellation']);
+    '/en/track-order', '/en/pay', '/en/payment-status', '/en/cancellation',
+    '/en/register', '/en/health-form', '/en/book-vehicle']);
 
 /** Berkas yang sudah dinyatakan punya versi Inggris. Tambah seiring terjemahannya. */
 function berkasSudahDiterjemahkan(): array
@@ -230,6 +252,7 @@ function berkasSudahDiterjemahkan(): array
     return [
         resource_path('views/components/layouts/guest.blade.php'),
         resource_path('views/components/page-hero.blade.php'),
+        resource_path('views/components/wajib.blade.php'),
         resource_path('views/components/paket-wisata/kartu.blade.php'),
         resource_path('views/components/sewa-kendaraan/kartu.blade.php'),
         resource_path('views/partials/paginasi-orcha.blade.php'),
@@ -256,6 +279,9 @@ function berkasSudahDiterjemahkan(): array
         resource_path('views/livewire/public/open-trip/pembatalan.blade.php'),
         resource_path('views/livewire/public/open-trip/konfirmasi-pembayaran.blade.php'),
         resource_path('views/livewire/public/open-trip/partials/pencari-pesanan.blade.php'),
+        resource_path('views/livewire/public/open-trip/riwayat-kesehatan.blade.php'),
+        resource_path('views/livewire/public/open-trip/pendaftaran.blade.php'),
+        resource_path('views/livewire/public/sewa-kendaraan/pemesanan.blade.php'),
     ];
 }
 
@@ -413,4 +439,40 @@ test('halaman ketentuan Inggris berstruktur sama dengan versi Indonesianya', fun
     ['/ketentuan-pembayaran', '/en/payment-terms'],
     ['/kebijakan-pengembalian', '/en/refund-policy'],
     ['/kebijakan-privasi', '/en/privacy-policy'],
+]);
+
+/*
+ | Formulir versi Inggris harus punya KENDALI yang sama persis dengan versi
+ | Indonesianya.
+ |
+ | Satu <input> atau <option> yang hilang saat menerjemahkan bukan salah
+ | ketik — ia menghapus satu isian yang mungkin wajib, dan pengunjung
+ | berbahasa Inggris tidak akan pernah tahu bahwa ia kehilangan sesuatu.
+ | Yang menemukannya tim Orcha, saat pendaftaran masuk tanpa data yang
+ | seharusnya ada.
+ |
+ | Dihitung jumlah elemennya, bukan katanya: terjemahan boleh berbeda
+ | panjang, tetapi tidak boleh berbeda jumlah isian.
+ */
+test('formulir Inggris punya kendali yang sama dengan versi Indonesianya', function (string $idn, string $en) {
+    $hitung = function (string $alamat): array {
+        $isi = $this->get($alamat)->assertOk()->getContent();
+
+        $hasil = [];
+        foreach (['form', 'input', 'select', 'textarea', 'label', 'button', 'option'] as $tag) {
+            $hasil[$tag] = preg_match_all("/<{$tag}[ >]/", $isi);
+        }
+
+        return $hasil;
+    };
+
+    expect($hitung($en))->toBe($hitung($idn), "Kendali di {$en} berbeda dari {$idn} — ada isian yang hilang atau bertambah");
+})->with([
+    ['/pendaftaran-open-trip', '/en/register'],
+    ['/riwayat-kesehatan', '/en/health-form'],
+    ['/sewa-kendaraan/pesan', '/en/book-vehicle'],
+    ['/konfirmasi-pembayaran', '/en/pay'],
+    ['/pembatalan', '/en/cancellation'],
+    ['/lacak-pesanan', '/en/track-order'],
+    ['/kontak', '/en/contact'],
 ]);
