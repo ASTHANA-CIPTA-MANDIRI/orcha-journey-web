@@ -50,7 +50,7 @@ test('halaman tanpa kembaran tidak memajang pemilih bahasa', function (string $r
     $this->get(route($rute))
         ->assertOk()
         ->assertDontSee('hreflang="en"', false);
-})->with(['lacak-pesanan', 'riwayat-kesehatan', 'pembatalan', 'syarat-ketentuan']);
+})->with(['lacak-pesanan', 'riwayat-kesehatan', 'pembatalan', 'konfirmasi-pembayaran']);
 
 test('Bahasa::padanan memulangkan null untuk rute yang belum punya kembaran', function () {
     $this->get(route('lacak-pesanan'))->assertOk();
@@ -78,8 +78,9 @@ test('daftar halaman Inggris persis seperti yang sudah diterjemahkan', function 
 
     expect($terdaftar)->toBe([
         'en.blog', 'en.blog.detail', 'en.destinasi', 'en.destinasi.detail', 'en.faq',
-        'en.home', 'en.kontak', 'en.paket-wisata', 'en.sewa-kendaraan', 'en.tentang-kami',
-        'en.testimoni',
+        'en.home', 'en.kebijakan-pengembalian', 'en.kebijakan-privasi', 'en.ketentuan-pembayaran',
+        'en.kontak', 'en.paket-wisata', 'en.sewa-kendaraan', 'en.syarat-ketentuan',
+        'en.tentang-kami', 'en.testimoni',
     ]);
 });
 
@@ -107,12 +108,30 @@ test('tidak ada kunci terjemahan yang tidak terpakai', function () {
     $kunci = array_keys(json_decode(File::get(lang_path('en.json')), true));
 
     /*
-     | config/ ikut dipindai: sebagian teks yang dipajang halaman tidak
-     | ditulis di Blade melainkan diambil dari config — slogan perusahaan,
-     | misalnya, yang dibungkus __(config('orcha.slogan')). Tanpa config/
-     | di sini, kunci yang justru dipakai malah dilaporkan nganggur.
+     | NILAI config ikut dihitung sebagai "terpakai", bukan cuma teks sumbernya.
+     |
+     | Sebagian teks yang dipajang halaman tidak ditulis di Blade melainkan
+     | diambil dari config lalu dibungkus __() saat dirender — slogan
+     | perusahaan, tangga pengembalian, pos biaya operasional. Memindai berkas
+     | config/ sebagai teks saja tidak cukup: kalimat panjang di sana ditulis
+     | sebagai rangkaian antar-baris ('awal '.'tengah '.'akhir'), jadi kalimat
+     | utuhnya tidak pernah muncul literal di berkas mana pun dan kunci yang
+     | justru dipakai dilaporkan nganggur.
+     |
+     | Karena itu seluruh config('orcha') diratakan dan nilainya ikut jadi
+     | bahan pencarian — persis bentuk yang sampai ke __().
      */
-    $sumber = '';
+    $ratakan = function (array $data) use (&$ratakan): string {
+        $hasil = '';
+        foreach ($data as $nilai) {
+            $hasil .= is_array($nilai) ? $ratakan($nilai) : (is_string($nilai) ? $nilai."\n" : '');
+        }
+
+        return $hasil;
+    };
+
+    $sumber = $ratakan((array) config('orcha'));
+
     foreach ([resource_path('views'), app_path(), config_path()] as $akar) {
         foreach (File::allFiles($akar) as $berkas) {
             if ($berkas->getExtension() === 'php' && ! preg_match('/ \d+\.php$/', $berkas->getFilename())) {
@@ -200,7 +219,8 @@ test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function (
 
     expect($tertinggal)->toBe([], "Masih ada kata Indonesia di {$alamat}: ".implode(', ', $tertinggal));
 })->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq',
-    '/en/destinations', '/en/blog', '/en/testimonials', '/en/vehicle-rental']);
+    '/en/destinations', '/en/blog', '/en/testimonials', '/en/vehicle-rental',
+    '/en/terms', '/en/payment-terms', '/en/refund-policy', '/en/privacy-policy']);
 
 /** Berkas yang sudah dinyatakan punya versi Inggris. Tambah seiring terjemahannya. */
 function berkasSudahDiterjemahkan(): array
@@ -223,6 +243,11 @@ function berkasSudahDiterjemahkan(): array
         resource_path('views/livewire/public/blog/detail.blade.php'),
         resource_path('views/livewire/public/testimoni/index.blade.php'),
         resource_path('views/livewire/public/sewa-kendaraan/index.blade.php'),
+        resource_path('views/components/halaman-ketentuan.blade.php'),
+        resource_path('views/livewire/public/informasi/syarat-ketentuan.blade.php'),
+        resource_path('views/livewire/public/informasi/ketentuan-pembayaran.blade.php'),
+        resource_path('views/livewire/public/informasi/kebijakan-pengembalian.blade.php'),
+        resource_path('views/livewire/public/informasi/kebijakan-privasi.blade.php'),
     ];
 }
 
@@ -247,7 +272,7 @@ test('judul dan keterangan halaman ikut bahasanya', function () {
 });
 
 /*
- | Entitas HTML TIDAK boleh ada di dalam __().
+ | Entitas TANDA PISAH tidak boleh ada di dalam __().
  |
  | {{ }} meng-escape isinya, jadi "&mdash;" yang dulu ditulis mentah di markah
  | berubah jadi "&amp;mdash;" begitu dibungkus __() — dan yang terbaca
@@ -255,6 +280,11 @@ test('judul dan keterangan halaman ikut bahasanya', function () {
  | 200, ujinya tetap hijau, dan yang menemukan biasanya orang yang membacanya.
  |
  | Pakai hurufnya langsung: — dan –.
+ |
+ | Yang dilarang HANYA kedua tanda pisah itu, bukan semua entitas. Halaman
+ | ketentuan menyimpan HTML utuh di dalam __() dan dicetak dengan {!! !!},
+ | dan di sana "&amp;" justru markah yang benar — melarangnya berarti
+ | melarang menulis "&" di dalam HTML.
  */
 test('teks terjemahan memakai huruf, bukan entitas HTML', function () {
     $pelanggar = [];
@@ -262,14 +292,14 @@ test('teks terjemahan memakai huruf, bukan entitas HTML', function () {
     foreach (berkasSudahDiterjemahkan() as $berkas) {
         preg_match_all("/__\('([^']*)'\)/", File::get($berkas), $cocok);
         foreach ($cocok[1] as $kunci) {
-            if (preg_match('/&[a-z]+;/i', $kunci)) {
+            if (preg_match('/&(m|n)dash;/i', $kunci)) {
                 $pelanggar[] = basename($berkas).' → '.$kunci;
             }
         }
     }
 
     foreach (json_decode(File::get(lang_path('en.json')), true) as $kunci => $nilai) {
-        if (preg_match('/&[a-z]+;/i', $kunci.$nilai)) {
+        if (preg_match('/&(m|n)dash;/i', $kunci.$nilai)) {
             $pelanggar[] = 'en.json → '.$kunci;
         }
     }
@@ -336,3 +366,43 @@ test('tidak ada halaman publik yang memakai route() untuk rute publik lagi', fun
 
     expect($pelanggar)->toBe([], "Halaman dua bahasa masih memakai route(), bukan tautan():\n  ".implode("\n  ", $pelanggar));
 });
+
+/*
+ | Halaman ketentuan versi Inggris harus punya STRUKTUR yang sama persis
+ | dengan versi Indonesianya.
+ |
+ | Isinya teks hukum, dan di sana satu butir <li> yang hilang saat
+ | menerjemahkan bukan salah ketik — ia menghapus satu aturan. Kesalahan
+ | semacam itu tidak menimbulkan galat apa pun: halamannya tetap 200,
+ | kalimatnya tetap mengalir, dan yang menemukannya adalah pelanggan yang
+ | membaca versi Inggris lalu menuntut haknya atas aturan yang di sana
+ | memang tidak tertulis.
+ |
+ | Yang dihitung elemennya, bukan katanya: terjemahan memang boleh berbeda
+ | panjang, tetapi tidak boleh berbeda jumlah butir, judul, atau baris tabel.
+ */
+test('halaman ketentuan Inggris berstruktur sama dengan versi Indonesianya', function (string $idn, string $en) {
+    $ambil = function (string $alamat): array {
+        $isi = $this->get($alamat)->assertOk()->getContent();
+        $awal = strpos($isi, '<article');
+        $akhir = strpos($isi, '</article>');
+
+        expect($awal)->not->toBeFalse("<article> tidak ketemu di {$alamat}");
+
+        $tubuh = substr($isi, $awal, $akhir - $awal);
+
+        $hitung = [];
+        foreach (['h2', 'h3', 'p', 'li', 'table', 'tr', 'td', 'strong'] as $tag) {
+            $hitung[$tag] = preg_match_all("/<{$tag}[ >]/", $tubuh);
+        }
+
+        return $hitung;
+    };
+
+    expect($ambil($en))->toBe($ambil($idn), "Struktur {$en} berbeda dari {$idn} — ada bagian yang hilang atau bertambah saat diterjemahkan");
+})->with([
+    ['/syarat-ketentuan', '/en/terms'],
+    ['/ketentuan-pembayaran', '/en/payment-terms'],
+    ['/kebijakan-pengembalian', '/en/refund-policy'],
+    ['/kebijakan-privasi', '/en/privacy-policy'],
+]);

@@ -195,6 +195,11 @@ Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
     Volt::route('/blog', 'public.blog.index')->name('blog');
     Volt::route('/testimonials', 'public.testimoni.index')->name('testimoni');
     Volt::route('/vehicle-rental/{jenis?}', 'public.sewa-kendaraan.index')->name('sewa-kendaraan');
+
+    Volt::route('/terms', 'public.informasi.syarat-ketentuan')->name('syarat-ketentuan');
+    Volt::route('/payment-terms', 'public.informasi.ketentuan-pembayaran')->name('ketentuan-pembayaran');
+    Volt::route('/refund-policy', 'public.informasi.kebijakan-pengembalian')->name('kebijakan-pengembalian');
+    Volt::route('/privacy-policy', 'public.informasi.kebijakan-privasi')->name('kebijakan-privasi');
 });
 
 /*
