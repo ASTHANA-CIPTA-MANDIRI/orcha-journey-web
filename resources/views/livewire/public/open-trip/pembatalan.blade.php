@@ -76,12 +76,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
              */
             'kode' => ['required', 'string', 'max:20', fn ($atribut, $nilai, $gagal) => PemilikPesanan::cari($nilai, $this->empatDigit)
                 ? null
-                : $gagal('Kode pesanan dan empat digit terakhir WhatsApp tidak cocok. Periksa kembali keduanya.')],
+                : $gagal(__('Kode pesanan dan empat digit terakhir WhatsApp tidak cocok. Periksa kembali keduanya.'))],
             'empatDigit' => ['required', 'digits:4'],
             'nama' => 'required|string|min:3|max:120',
             'whatsapp' => ['required', 'string', 'max:25', fn ($atribut, $nilai, $gagal) => NomorTelepon::sah($nilai)
                 ? null
-                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+                : $gagal(__('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.'))],
             'email' => 'nullable|email|max:150',
             'alasan' => 'required|in:' . implode(',', array_keys(config('orcha.alasan_pembatalan'))),
             'penjelasan' => 'nullable|string|max:1000',
@@ -96,11 +96,11 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
     protected function validationAttributes(): array
     {
         return [
-            'kode' => 'kode pesanan',
-            'jumlahDibatalkan' => 'jumlah peserta yang dibatalkan',
-            'nomorRekening' => 'nomor rekening',
-            'atasNama' => 'nama pemilik rekening',
-            'setuju' => 'persetujuan kebijakan pembatalan',
+            'kode' => __('kode pesanan'),
+            'jumlahDibatalkan' => __('jumlah peserta yang dibatalkan'),
+            'nomorRekening' => __('nomor rekening'),
+            'atasNama' => __('nama pemilik rekening'),
+            'setuju' => __('persetujuan kebijakan pembatalan'),
         ];
     }
 
@@ -161,7 +161,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
         $kunci = 'pembatalan:' . request()->ip();
         if (RateLimiter::tooManyAttempts($kunci, 5)) {
-            $this->addError('nama', 'Terlalu banyak pengajuan dari perangkat ini. Silakan hubungi kami lewat WhatsApp.');
+            $this->addError('nama', __('Terlalu banyak pengajuan dari perangkat ini. Silakan hubungi kami lewat WhatsApp.'));
 
             return;
         }
@@ -292,8 +292,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 @endphp
 
 <div>
-    <x-page-hero title="Pengajuan Pembatalan" eyebrow="Formulir Pembatalan"
-        subtitle="Ajukan pembatalan open trip maupun sewa kendaraan di sini. Besaran pengembalian dana mengikuti jarak waktu pembatalan terhadap tanggal keberangkatan atau tanggal mulai sewa."
+    <x-page-hero :title="__('Pengajuan Pembatalan')" eyebrow="Formulir Pembatalan"
+        subtitle="{{ __('Ajukan pembatalan open trip maupun sewa kendaraan di sini. Besaran pengembalian dana mengikuti jarak waktu pembatalan terhadap tanggal keberangkatan atau tanggal mulai sewa.') }}"
         image="images/HERO/pengajuan-pembatalan.webp" posisi="center 100%" />
 
     {{-- rak-panel + panel-orcha: bahasa rupa yang SAMA dengan beranda, blog,
@@ -312,8 +312,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                     @if ($terkirim)
                         <div class="text-center panel-orcha reveal">
                             <x-heroicon-s-check-circle class="w-16 h-16 mx-auto text-orcha-sky" />
-                            <h2 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">Pengajuan pembatalan
-                                diterima</h2>
+                            <h2 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">{{ __('Pengajuan pembatalan diterima') }}</h2>
                             <p class="mt-2 text-sm text-slate-600">
                                 Tim kami menghitung besaran pengembalian sesuai kebijakan, lalu mengirimkan rinciannya
                                 lewat WhatsApp untuk Anda setujui. Dana dikirim paling lambat {{ $prosesHari }} hari
@@ -324,37 +323,36 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                 <a href="{{ $wa("Halo Orcha Journey, saya baru mengajukan pembatalan untuk kode $kode.") }}"
                                     target="_blank" rel="noopener noreferrer" class="btn-orcha btn-orcha-primary">
                                     <x-bi-whatsapp class="w-5 h-5" />
-                                    Konfirmasi via WhatsApp
+                                    {{ __('Konfirmasi via WhatsApp') }}
                                 </a>
-                                <a href="{{ route('kebijakan-pengembalian') }}" class="btn-orcha btn-orcha-outline">
-                                    Baca Kebijakan Pengembalian
+                                <a href="{{ tautan('kebijakan-pengembalian') }}" class="btn-orcha btn-orcha-outline">
+                                    {{ __('Baca Kebijakan Pengembalian') }}
                                 </a>
                             </div>
                         </div>
                     @else
                         <form wire:submit="ajukan" class="space-y-6 panel-orcha reveal">
                             <div class="hidden" aria-hidden="true">
-                                <label for="pb-situs">Jangan diisi</label>
+                                <label for="pb-situs">{{ __('Jangan diisi') }}</label>
                                 <input id="pb-situs" type="text" wire:model="situs" tabindex="-1" autocomplete="off">
                             </div>
 
                             <div>
-                                <h2 class="text-xl font-bold font-heading text-orcha-navy">Data Pemesanan</h2>
-                                <p class="mt-1 text-sm text-slate-500">Berlaku untuk open trip maupun sewa kendaraan.
-                                    Pembatalan hanya bisa diajukan oleh pemesan yang terdaftar.</p>
+                                <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Data Pemesanan') }}</h2>
+                                <p class="mt-1 text-sm text-slate-500">{{ __('Berlaku untuk open trip maupun sewa kendaraan. Pembatalan hanya bisa diajukan oleh pemesan yang terdaftar.') }}</p>
                             </div>
 
                             <div>
-                                <label for="pb-kode" class="label-orcha">Kode pesanan <x-wajib /></label>
+                                <label for="pb-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                                 <input id="pb-kode" type="text" wire:model.live.debounce.500ms="kode" required
-                                    maxlength="20" placeholder="OT-1408-A7K3 atau SK-1608-ZGAN"
+                                    maxlength="20" placeholder="{{ __('OT-1408-A7K3 atau SK-1608-ZGAN') }}"
                                     class="uppercase isian-orcha @error('kode') isian-galat @enderror">
                                 @error('kode')
                                     <p class="galat-orcha">{{ $message }}</p>
                                 @enderror
                                 <p class="mt-2 text-xs text-slate-500">
-                                    Kode ada di email dan tanda terima yang Anda terima saat memesan — diawali
-                                    <strong>OT-</strong> untuk open trip, <strong>SK-</strong> untuk sewa kendaraan.
+                                    {{ __('Kode ada di email dan tanda terima yang Anda terima saat memesan — diawali') }}
+                                    <strong>OT-</strong> {{ __('untuk open trip,') }} <strong>SK-</strong> {{ __('untuk sewa kendaraan.') }}
                                 </p>
 
                                 {{-- Kunci kedua.
@@ -367,7 +365,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                      penebak kode tidak. --}}
                                 <div class="mt-5">
                                     <label for="pb-digit" class="label-orcha">
-                                        4 digit terakhir WhatsApp Anda <x-wajib />
+                                        {{ __('4 digit terakhir WhatsApp Anda') }} <x-wajib />
                                     </label>
                                     <input id="pb-digit" type="text" inputmode="numeric" required
                                         wire:model.live.debounce.500ms="empatDigit" maxlength="4" placeholder="7890"
@@ -376,8 +374,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                     <p class="mt-2 text-xs text-slate-500">
-                                        Nomor yang Anda pakai saat memesan. Contoh: untuk 0812-3456-<strong>7890</strong>,
-                                        isi <strong>7890</strong>.
+                                        {{ __('Nomor yang Anda pakai saat memesan. Contoh: untuk 0812-3456-') }}<strong>7890</strong>{{ __(', isi') }} <strong>7890</strong>.
                                     </p>
                                 </div>
 
@@ -402,8 +399,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                              supaya pengguna tahu itu bukan tebakan sistem, dan tahu
                                              bahwa ia boleh mengubahnya. --}}
                                         <p class="mt-4 text-xs text-slate-500">
-                                            Data pemohon di bawah kami isikan dari pesanan ini. Silakan ubah bila
-                                            ada yang sudah berganti.
+                                            {{ __('Data pemohon di bawah kami isikan dari pesanan ini. Silakan ubah bila ada yang sudah berganti.') }}
                                         </p>
                                     </div>
 
@@ -417,7 +413,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                     @if ($perkiraan)
                                         <div class="p-5 mt-3 border rounded-2xl border-orcha-foam">
                                             <p class="text-xs font-bold tracking-wider uppercase text-slate-500">
-                                                Perkiraan bila dibatalkan hari ini
+                                                {{ __('Perkiraan bila dibatalkan hari ini') }}
                                             </p>
 
                                             <div class="grid gap-4 mt-3 sm:grid-cols-3">
@@ -434,7 +430,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                             </div>
 
                                             <p class="mt-3 text-xs text-slate-500">
-                                                Dasarnya: <strong>{{ $perkiraan['batas'] }}</strong> —
+                                                {{ __('Dasarnya:') }} <strong>{{ $perkiraan['batas'] }}</strong> —
                                                 potongan {{ $perkiraan['persen'] }}% dari total biaya
                                                 {{ $perkiraan['total_teks'] }}.
                                                 @if ($perkiraan['potongan'] >= $perkiraan['dibayar'] && $perkiraan['persen'] > 0)
@@ -443,30 +439,27 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                             </p>
 
                                             <p class="mt-2 text-xs text-slate-500">
-                                                Angka ini perkiraan. Tim kami memeriksa dulu biaya yang sudah
-                                                terlanjur dikeluarkan, lalu mengirim perhitungan resminya untuk
-                                                Anda setujui.
+                                                {{ __('Angka ini perkiraan. Tim kami memeriksa dulu biaya yang sudah terlanjur dikeluarkan, lalu mengirim perhitungan resminya untuk Anda setujui.') }}
                                             </p>
                                         </div>
                                     @endif
                                 @elseif (filled($kode))
-                                    <p class="mt-3 text-sm text-slate-500">Kode belum cocok. Periksa kembali huruf dan
-                                        angkanya.</p>
+                                    <p class="mt-3 text-sm text-slate-500">{{ __('Kode belum cocok. Periksa kembali huruf dan angkanya.') }}</p>
                                 @endif
                             </div>
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="pb-nama" class="label-orcha">Nama pemohon <x-wajib /></label>
+                                    <label for="pb-nama" class="label-orcha">{{ __('Nama pemohon') }} <x-wajib /></label>
                                     <input id="pb-nama" type="text" wire:model="nama" required minlength="3"
-                                        maxlength="120" placeholder="Nama sesuai pendaftaran"
+                                        maxlength="120" placeholder="{{ __('Nama sesuai pendaftaran') }}"
                                         class="isian-orcha @error('nama') isian-galat @enderror">
                                     @error('nama')
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="pb-wa" class="label-orcha">Nomor WhatsApp <x-wajib /></label>
+                                    <label for="pb-wa" class="label-orcha">{{ __('Nomor WhatsApp') }} <x-wajib /></label>
                                     <input id="pb-wa" type="tel" inputmode="tel" wire:model.blur="whatsapp" required minlength="8"
                                         maxlength="30" placeholder="0812-3456-7890"
                                         class="isian-orcha orcha-telp @error('whatsapp') isian-galat @enderror">
@@ -478,10 +471,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="pb-email" class="label-orcha">Email <span
+                                    <label for="pb-email" class="label-orcha">{{ __('Email') }} <span
                                             class="font-normal text-slate-400">(opsional)</span></label>
                                     <input id="pb-email" type="email" wire:model="email" maxlength="150"
-                                        placeholder="nama@email.com"
+                                        placeholder="{{ __('nama@email.com') }}"
                                         class="isian-orcha @error('email') isian-galat @enderror">
                                     @error('email')
                                         <p class="galat-orcha">{{ $message }}</p>
@@ -493,7 +486,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                      ditampilkan terkunci. --}}
                                 @unless ($sewa)
                                     <div>
-                                        <label for="pb-jumlah" class="label-orcha">Jumlah peserta yang dibatalkan
+                                        <label for="pb-jumlah" class="label-orcha">{{ __('Jumlah peserta yang dibatalkan') }}
                                             <x-wajib /></label>
                                         <input id="pb-jumlah" type="number" min="1" max="60" required
                                             wire:model="jumlahDibatalkan"
@@ -502,8 +495,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                             <p class="galat-orcha">{{ $message }}</p>
                                         @enderror
                                         <p class="mt-2 text-xs text-slate-500">
-                                            Terisi sesuai jumlah peserta pada pesanan Anda. Kurangi bila hanya
-                                            sebagian yang batal ikut.
+                                            {{ __('Terisi sesuai jumlah peserta pada pesanan Anda. Kurangi bila hanya sebagian yang batal ikut.') }}
                                         </p>
                                     </div>
                                 @endunless
@@ -512,14 +504,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                             <hr class="border-orcha-foam">
 
                             <div>
-                                <h2 class="text-xl font-bold font-heading text-orcha-navy">Alasan Pembatalan</h2>
+                                <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Alasan Pembatalan') }}</h2>
                             </div>
 
                             <div>
-                                <label for="pb-alasan" class="label-orcha">Alasan <x-wajib /></label>
+                                <label for="pb-alasan" class="label-orcha">{{ __('Alasan') }} <x-wajib /></label>
                                 <select id="pb-alasan" wire:model="alasan" required
                                     class="isian-orcha @error('alasan') isian-galat @enderror">
-                                    <option value="">— Pilih alasan —</option>
+                                    <option value="">{{ __('— Pilih alasan —') }}</option>
                                     @foreach ($daftarAlasan as $kunci => $label)
                                         <option value="{{ $kunci }}">{{ $label }}</option>
                                     @endforeach
@@ -530,10 +522,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                             </div>
 
                             <div>
-                                <label for="pb-penjelasan" class="label-orcha">Penjelasan singkat <span
+                                <label for="pb-penjelasan" class="label-orcha">{{ __('Penjelasan singkat') }} <span
                                         class="font-normal text-slate-400">(opsional)</span></label>
                                 <textarea id="pb-penjelasan" rows="4" wire:model="penjelasan" maxlength="1000"
-                                    placeholder="Ceritakan situasinya agar tim kami bisa mempertimbangkan dengan tepat."
+                                    placeholder="{{ __('Ceritakan situasinya agar tim kami bisa mempertimbangkan dengan tepat.') }}"
                                     class="isian-orcha @error('penjelasan') isian-galat @enderror"></textarea>
                                 @error('penjelasan')
                                     <p class="galat-orcha">{{ $message }}</p>
@@ -543,25 +535,24 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                             <hr class="border-orcha-foam">
 
                             <div>
-                                <h2 class="text-xl font-bold font-heading text-orcha-navy">Rekening Pengembalian</h2>
+                                <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Rekening Pengembalian') }}</h2>
 
                                 <x-peringatan-pembayaran ringkas class="mt-3" />
-                                <p class="mt-1 text-sm text-slate-500">Dana hanya dikirim ke rekening atas nama pemesan
-                                    yang melakukan pembayaran.</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ __('Dana hanya dikirim ke rekening atas nama pemesan yang melakukan pembayaran.') }}</p>
                             </div>
 
                             <div class="grid gap-5 sm:grid-cols-3">
                                 <div>
-                                    <label for="pb-bank" class="label-orcha">Bank <x-wajib /></label>
+                                    <label for="pb-bank" class="label-orcha">{{ __('Bank') }} <x-wajib /></label>
                                     <input id="pb-bank" type="text" wire:model="bank" required maxlength="60"
-                                        placeholder="Contoh: BCA"
+                                        placeholder="{{ __('Contoh: BCA') }}"
                                         class="isian-orcha @error('bank') isian-galat @enderror">
                                     @error('bank')
                                         <p class="galat-orcha">{{ $message }}</p>
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="pb-rek" class="label-orcha">Nomor rekening <x-wajib /></label>
+                                    <label for="pb-rek" class="label-orcha">{{ __('Nomor rekening') }} <x-wajib /></label>
                                     <input id="pb-rek" type="text" wire:model="nomorRekening" required minlength="6"
                                         maxlength="40" placeholder="0000000000"
                                         class="isian-orcha @error('nomorRekening') isian-galat @enderror">
@@ -570,9 +561,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                     @enderror
                                 </div>
                                 <div>
-                                    <label for="pb-an" class="label-orcha">Atas nama <x-wajib /></label>
+                                    <label for="pb-an" class="label-orcha">{{ __('Atas nama') }} <x-wajib /></label>
                                     <input id="pb-an" type="text" wire:model="atasNama" required minlength="3"
-                                        maxlength="120" placeholder="Nama pemilik rekening"
+                                        maxlength="120" placeholder="{{ __('Nama pemilik rekening') }}"
                                         class="isian-orcha @error('atasNama') isian-galat @enderror">
                                     @error('atasNama')
                                         <p class="galat-orcha">{{ $message }}</p>
@@ -584,23 +575,21 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                 <input type="checkbox" wire:model="setuju" required
                                     class="mt-0.5 w-5 h-5 rounded border-orcha-foam text-orcha-ocean focus:ring-orcha-sky">
                                 <span>
-                                    <x-wajib /> Saya memahami bahwa besaran pengembalian mengikuti
-                                    <a href="{{ route('kebijakan-pengembalian') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">Kebijakan Pembatalan
-                                        &amp; Pengembalian Dana</a>, dan perhitungannya dihitung dari tanggal
-                                    pengajuan ini diterima.
+                                    <x-wajib /> {{ __('Saya memahami bahwa besaran pengembalian mengikuti') }}
+                                    <a href="{{ tautan('kebijakan-pengembalian') }}"
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan &amp; Pengembalian Dana') }}</a>{{ __(', dan perhitungannya dihitung dari tanggal pengajuan ini diterima.') }}
                                 </span>
                             </label>
                             @error('setuju')
                                 <p class="galat-orcha">{{ $message }}</p>
                             @enderror
 
-                            <p class="text-xs text-slate-500">Kolom bertanda <x-wajib /> wajib diisi.</p>
+                            <p class="text-xs text-slate-500">{{ __('Kolom bertanda') }} <x-wajib /> {{ __('wajib diisi.') }}</p>
 
                             <button type="submit" class="w-full btn-orcha btn-orcha-primary"
                                 wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="ajukan">Ajukan Pembatalan</span>
-                                <span wire:loading wire:target="ajukan">Mengirim…</span>
+                                <span wire:loading.remove wire:target="ajukan">{{ __('Ajukan Pembatalan') }}</span>
+                                <span wire:loading wire:target="ajukan">{{ __('Mengirim…') }}</span>
                             </button>
                         </form>
                     @endif
@@ -610,7 +599,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                     {{-- Ikut menggulung bersama halaman, berhenti di atas layar --}}
                     <div class="space-y-6 lg:sticky lg:top-24">
                         <div class="panel-orcha reveal">
-                            <h2 class="text-lg font-bold font-heading text-orcha-navy">Besaran pengembalian</h2>
+                            <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Besaran pengembalian') }}</h2>
                             <div class="mt-4 space-y-3">
                                 {{-- Yang ditebalkan adalah POTONGANNYA, bukan kalimat
                                      "pembayaran dikurangi potongan". Angka itu yang dicari
@@ -657,7 +646,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                         </div>
 
                         <div class="panel-orcha reveal">
-                            <h2 class="text-lg font-bold font-heading text-orcha-navy">Yang terjadi setelah ini</h2>
+                            <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Yang terjadi setelah ini') }}</h2>
                             <ol class="mt-4 space-y-3 text-sm text-slate-600">
                                 @foreach (['Tim kami memeriksa data pemesanan Anda.', 'Kami kirim perhitungan pengembalian lewat WhatsApp.', 'Setelah Anda setujui, dana diproses ke rekening yang dicantumkan.', "Dana masuk paling lambat $prosesHari hari kerja."] as $i => $langkah)
                                     <li class="flex gap-3">
@@ -670,12 +659,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                         </div>
 
                         <div class="panel-orcha reveal bg-orcha-foam/50">
-                            <p class="text-sm text-slate-600">Ingin mengubah tanggal saja, bukan membatalkan?</p>
+                            <p class="text-sm text-slate-600">{{ __('Ingin mengubah tanggal saja, bukan membatalkan?') }}</p>
                             <a href="{{ $wa('Halo Orcha Journey, saya ingin menanyakan penjadwalan ulang trip saya.') }}"
                                 target="_blank" rel="noopener noreferrer"
                                 class="w-full mt-3 btn-orcha btn-orcha-primary !py-2.5 !text-sm">
                                 <x-bi-whatsapp class="w-4 h-4" />
-                                Tanya Penjadwalan Ulang
+                                {{ __('Tanya Penjadwalan Ulang') }}
                             </a>
                         </div>
                     </div>

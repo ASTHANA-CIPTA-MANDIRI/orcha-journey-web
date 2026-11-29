@@ -81,9 +81,9 @@ new #[Layout('components.layouts.guest')] class extends Component
 
         $bagian = array_filter([
             $paket->category_label.' '.$paket->name,
-            $paket->jadwal_label ? 'Berangkat '.$paket->jadwal_label : null,
+            $paket->jadwal_label ? __('Berangkat :tanggal', ['tanggal' => $paket->jadwal_label]) : null,
             filled($paket->duration) ? $paket->duration : null,
-            $paket->price > 0 ? 'Rp '.number_format((float) $paket->price, 0, ',', '.').' per orang' : null,
+            $paket->price > 0 ? __('Rp :harga per orang', ['harga' => number_format((float) $paket->price, 0, ',', '.')]) : null,
         ]);
 
         $kalimat = implode('. ', $bagian).'.';
@@ -127,12 +127,12 @@ new #[Layout('components.layouts.guest')] class extends Component
             'tungguNama' => 'required|string|min:3|max:120',
             'tungguWa' => ['required', 'string', 'max:25', fn ($a, $n, $gagal) => NomorTelepon::sah($n)
                 ? null
-                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+                : $gagal(__('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.'))],
             'tungguJumlah' => 'required|integer|min:1|max:60',
         ], [], [
             'tungguNama' => 'nama',
             'tungguWa' => 'nomor WhatsApp',
-            'tungguJumlah' => 'jumlah peserta',
+            'tungguJumlah' => __('jumlah peserta'),
         ]);
 
         /*
@@ -195,11 +195,11 @@ new #[Layout('components.layouts.guest')] class extends Component
         'description' => $paket->category_label . ' ' . $paket->name
             . ($paket->duration ? ' — ' . $paket->duration : ''),
         'image' => $paket->sampul,
-        'url' => route('paket-detail', $paket->uuid),
+        'url' => tautan('paket-detail', $paket->uuid),
         'provider' => [
             '@type' => 'TravelAgency',
             'name' => 'Orcha Journey',
-            'url' => route('home'),
+            'url' => tautan('home'),
         ],
         // Tanggal keberangkatan hanya dikirim bila memang sudah ditetapkan.
         // Menyebut tanggal yang belum pasti lebih buruk daripada tidak
@@ -216,7 +216,7 @@ new #[Layout('components.layouts.guest')] class extends Component
             '@type' => 'Offer',
             'price' => (string) (int) $paket->price,
             'priceCurrency' => 'IDR',
-            'url' => route('paket-detail', $paket->uuid),
+            'url' => tautan('paket-detail', $paket->uuid),
             // sedang_tayang sudah dijamin oleh mount(): halaman ini menjawab
             // 404 untuk paket yang tidak tayang, jadi yang sampai di sini
             // pasti sedang dijual.
@@ -250,8 +250,7 @@ new #[Layout('components.layouts.guest')] class extends Component
          apa pun yang lain, supaya tidak bisa terlewat. --}}
     @if ($pratinjau)
         <div class="px-4 py-3 text-sm font-semibold text-center text-white bg-amber-600">
-            PRATINJAU — paket ini <strong>belum tampil</strong> di website.
-            Hanya yang memegang tautan ini yang bisa membukanya.
+            {{ __('PRATINJAU — paket ini') }} <strong>{{ __('belum tampil') }}</strong> {{ __('di website. Hanya yang memegang tautan ini yang bisa membukanya.') }}
         </div>
     @endif
 
@@ -266,7 +265,7 @@ new #[Layout('components.layouts.guest')] class extends Component
          untuk kepala halaman ini. Jadi cadangannya tetap kolase, dan foto
          paket dipakai hanya kalau adminnya benar-benar mengunggah satu. --}}
     <x-page-hero :title="$paket->name" :eyebrow="$paket->category_label"
-        :subtitle="$paket->jadwal_label ? 'Keberangkatan ' . $paket->jadwal_label : $paket->duration"
+        :subtitle="$paket->jadwal_label ? __('Keberangkatan :tanggal', ['tanggal' => $paket->jadwal_label]) : $paket->duration"
         :gambarPenuh="filled($paket->foto) ? $paket->foto : null"
         image="images/HERO/paket-trip.webp" />
 
@@ -286,8 +285,8 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                     {{-- Ringkasan perjalanan --}}
                     <div class="panel-orcha reveal">
-                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Sekilas</p>
-                        <h2 class="mt-3 judul-panel-kecil">Ringkasan perjalanan.</h2>
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Sekilas') }}</p>
+                        <h2 class="mt-3 judul-panel-kecil">{{ __('Ringkasan perjalanan.') }}</h2>
 
                         <dl class="grid gap-5 mt-5 sm:grid-cols-2">
                             @php
@@ -349,7 +348,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                         @if ($pilihanTanggal->count() > 1)
                             <div class="mt-6">
                                 <h3 class="text-sm font-bold tracking-wider uppercase text-orcha-ocean">
-                                    Pilihan tanggal keberangkatan
+                                    {{ __('Pilihan tanggal keberangkatan') }}
                                 </h3>
 
                                 {{-- Kisinya mengisi barisnya sampai habis.
@@ -362,7 +361,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                 <ul class="grid gap-3 mt-3 sm:grid-cols-2">
                                     @foreach ($pilihanTanggal as $kb)
                                         <li @class(['sm:col-span-2' => $loop->last && $loop->count % 2 === 1])>
-                                            <a href="{{ route('pendaftaran-open-trip', ['paket' => $paket->uuid, 'keberangkatan' => $kb->id]) }}"
+                                            <a href="{{ tautan('pendaftaran-open-trip', ['paket' => $paket->uuid, 'keberangkatan' => $kb->id]) }}"
                                                 @class([
                                                     'flex items-center justify-between gap-3 p-4 border rounded-2xl transition',
                                                     'border-slate-200 hover:border-orcha-sky hover:bg-orcha-foam/50' => ! $kb->penuh,
@@ -385,9 +384,9 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                      keduanya. Yang perlu diketahui pengunjung cuma
                                                      masih bisa atau tidak. --}}
                                                 @if ($kb->penuh)
-                                                    <span class="px-3 py-1 text-xs font-bold rounded-full shrink-0 bg-slate-200 text-slate-600">Penuh</span>
+                                                    <span class="px-3 py-1 text-xs font-bold rounded-full shrink-0 bg-slate-200 text-slate-600">{{ __('Penuh') }}</span>
                                                 @else
-                                                    <span class="px-3 py-1 text-xs font-bold text-white rounded-full shrink-0 bg-orcha-ocean">Pilih</span>
+                                                    <span class="px-3 py-1 text-xs font-bold text-white rounded-full shrink-0 bg-orcha-ocean">{{ __('Pilih') }}</span>
                                                 @endif
                                             </a>
                                         </li>
@@ -398,8 +397,7 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                         @if ($paket->sudah_lewat && $pilihanTanggal->isEmpty())
                             <div class="p-4 mt-6 text-sm border rounded-2xl border-orcha-sun/40 bg-orcha-sun/10 text-orcha-navy">
-                                Tanggal keberangkatan paket ini sudah lewat. Hubungi kami untuk menanyakan jadwal
-                                berikutnya.
+                                {{ __('Tanggal keberangkatan paket ini sudah lewat. Hubungi kami untuk menanyakan jadwal berikutnya.') }}
                             </div>
                         @endif
                     </div>
@@ -407,8 +405,8 @@ new #[Layout('components.layouts.guest')] class extends Component
                     {{-- Destinasi --}}
                     @if (!empty($paket->destination_list))
                         <div class="panel-orcha reveal">
-                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Rute</p>
-                            <h2 class="mt-3 judul-panel-kecil">Tempat yang dikunjungi.</h2>
+                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Rute') }}</p>
+                            <h2 class="mt-3 judul-panel-kecil">{{ __('Tempat yang dikunjungi.') }}</h2>
                             <ul class="grid gap-3 mt-5 sm:grid-cols-2">
                                 @foreach ($paket->destination_list as $destinasi)
                                     <li class="flex items-start gap-2 text-sm text-slate-600">
@@ -446,8 +444,8 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                     @if ($adaFasilitas || $adaTidakTermasuk)
                         <div class="panel-orcha reveal">
-                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Fasilitas</p>
-                            <h2 class="mt-3 judul-panel-kecil">Yang sudah termasuk, dan yang belum.</h2>
+                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Fasilitas') }}</p>
+                            <h2 class="mt-3 judul-panel-kecil">{{ __('Yang sudah termasuk, dan yang belum.') }}</h2>
 
                             <div
                                 class="grid gap-6 mt-6 sm:gap-8 {{ $adaFasilitas && $adaTidakTermasuk ? 'sm:grid-cols-2' : '' }}">
@@ -455,7 +453,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     <div>
                                         <p class="kepala-daftar-paket kepala-daftar-paket-ya">
                                             <x-heroicon-s-check-circle class="w-4 h-4" />
-                                            Sudah termasuk
+                                            {{ __('Sudah termasuk') }}
                                         </p>
                                         {{-- Satu daftar sendirian jadi DUA lajur. Tanpa ini
                                              enam fasilitas berbaris menurun di lajur kiri dan
@@ -478,7 +476,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         class="{{ $adaFasilitas ? 'sm:pl-8 sm:border-l sm:border-orcha-foam' : '' }}">
                                         <p class="kepala-daftar-paket kepala-daftar-paket-tidak">
                                             <x-heroicon-s-x-circle class="w-4 h-4" />
-                                            Disiapkan sendiri
+                                            {{ __('Disiapkan sendiri') }}
                                         </p>
                                         <ul class="mt-4 space-y-2.5 {{ $adaFasilitas ? '' : 'sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0 sm:gap-y-2.5' }}">
                                             @foreach ($paket->tidak_termasuk as $luar)
@@ -497,8 +495,8 @@ new #[Layout('components.layouts.guest')] class extends Component
                     {{-- Galeri foto paket --}}
                     @if (!empty($paket->foto_galeri))
                         <div class="panel-orcha reveal">
-                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Foto</p>
-                            <h2 class="mt-3 judul-panel-kecil">Galeri perjalanan.</h2>
+                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Foto') }}</p>
+                            <h2 class="mt-3 judul-panel-kecil">{{ __('Galeri perjalanan.') }}</h2>
                             <div class="grid gap-3 mt-5 sm:grid-cols-3">
                                 @foreach ($paket->foto_galeri as $urutan => $foto)
                                     <a href="{{ $foto }}" target="_blank" rel="noopener"
@@ -516,8 +514,8 @@ new #[Layout('components.layouts.guest')] class extends Component
                     {{-- Itinerary --}}
                     @if (!empty($paket->itinerary))
                         <div class="panel-orcha reveal">
-                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Hari per hari</p>
-                            <h2 class="mt-3 judul-panel-kecil">Susunan acaranya.</h2>
+                            <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Hari per hari') }}</p>
+                            <h2 class="mt-3 judul-panel-kecil">{{ __('Susunan acaranya.') }}</h2>
 
                             <div class="mt-6 space-y-6">
                                 @foreach ($paket->itinerary as $hari)
@@ -574,7 +572,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                             </div>
 
                             <p class="mt-6 text-xs text-slate-500">
-                                Urutan kunjungan dapat menyesuaikan kondisi cuaca, lalu lintas, dan keamanan di lokasi.
+                                {{ __('Urutan kunjungan dapat menyesuaikan kondisi cuaca, lalu lintas, dan keamanan di lokasi.') }}
                             </p>
                         </div>
                     @endif
@@ -631,12 +629,12 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         @endif
 
                                         <p class="angka-harga">{{ $rupiah($paket->price) }}</p>
-                                        <p class="label-harga">per orang</p>
+                                        <p class="label-harga">{{ __('per orang') }}</p>
                                     </div>
 
                                     @if ($adaDiskon && $persen > 0)
                                         <div class="segel-hemat">
-                                            <span class="segel-hemat-label">Hemat</span>
+                                            <span class="segel-hemat-label">{{ __('Hemat') }}</span>
                                             <span class="segel-hemat-angka">{{ $persen }}%</span>
                                         </div>
                                     @endif
@@ -644,7 +642,7 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                                 @if ($adaDiskon)
                                     <p class="pita-hemat">
-                                        Lebih hemat <strong>{{ $rupiah($hemat) }}</strong> per orang dari harga normal.
+                                        {{ __('Lebih hemat') }} <strong>{{ $rupiah($hemat) }}</strong> {{ __('per orang dari harga normal.') }}
                                     </p>
                                 @endif
 
@@ -691,11 +689,10 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                  tegas; yang menguatkannya huruf tebal, bukan
                                                  gambar di sebelahnya. --}}
                                             <p class="text-base font-bold text-center text-orcha-navy">
-                                                Kuota untuk trip ini sudah habis
+                                                {{ __('Kuota untuk trip ini sudah habis') }}
                                             </p>
                                             <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-                                                Jangan sampai terlewat lagi — tanggal berikutnya biasanya cepat penuh
-                                                juga.
+                                                {{ __('Jangan sampai terlewat lagi — tanggal berikutnya biasanya cepat penuh juga.') }}
                                             </p>
 
                                             {{-- Tombolnya di dalam kotak, bukan menyerahkan orang ke
@@ -714,18 +711,17 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                 <div class="p-4 mt-4 text-sm text-left rounded-2xl bg-white/70">
                                                     <p class="flex items-center gap-2 font-bold text-orcha-navy">
                                                         <x-heroicon-s-check-circle class="w-5 h-5 text-orcha-ocean" />
-                                                        Anda masuk daftar tunggu
+                                                        {{ __('Anda masuk daftar tunggu') }}
                                                     </p>
                                                     <p class="mt-1 text-slate-600">
-                                                        Kami kabari lewat WhatsApp begitu ada kursi yang terbuka —
-                                                        biasanya karena ada yang batal.
+                                                        {{ __('Kami kabari lewat WhatsApp begitu ada kursi yang terbuka — biasanya karena ada yang batal.') }}
                                                     </p>
                                                 </div>
                                             @else
                                                 <div class="p-4 mt-4 text-left bg-white/70 rounded-2xl">
                                                     <p class="flex items-center gap-2 text-sm font-bold text-orcha-navy">
                                                         <x-heroicon-s-bell-alert class="w-5 h-5 text-orcha-ocean" />
-                                                        Mau dikabari kalau ada kursi terbuka?
+                                                        {{ __('Mau dikabari kalau ada kursi terbuka?') }}
                                                     </p>
 
                                                     {{-- Nomor dan jumlah orang BERDAMPINGAN.
@@ -741,10 +737,10 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                     <div class="grid gap-3 mt-3">
                                                         <div>
                                                             <label for="tunggu-nama" class="label-orcha">
-                                                                Nama <x-wajib />
+                                                                {{ __('Nama') }} <x-wajib />
                                                             </label>
                                                             <input id="tunggu-nama" type="text" wire:model="tungguNama"
-                                                                maxlength="120" placeholder="Nama lengkap Anda"
+                                                                maxlength="120" placeholder="{{ __('Nama lengkap Anda') }}"
                                                                 class="isian-orcha @error('tungguNama') isian-galat @enderror">
                                                             @error('tungguNama')
                                                                 <p class="galat-orcha">{{ $message }}</p>
@@ -777,7 +773,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                         <div class="flex items-end gap-3">
                                                             <div class="flex-1">
                                                                 <label for="tunggu-wa" class="label-orcha">
-                                                                    WhatsApp <x-wajib />
+                                                                    {{ __('WhatsApp') }} <x-wajib />
                                                                 </label>
                                                                 <input id="tunggu-wa" type="tel" inputmode="tel"
                                                                     wire:model="tungguWa" maxlength="25"
@@ -787,7 +783,7 @@ new #[Layout('components.layouts.guest')] class extends Component
 
                                                             <div class="w-24 shrink-0">
                                                                 <label for="tunggu-jumlah" class="label-orcha">
-                                                                    Orang <x-wajib />
+                                                                    {{ __('Orang') }} <x-wajib />
                                                                 </label>
                                                                 <input id="tunggu-jumlah" type="number" min="1" max="60"
                                                                     wire:model="tungguJumlah"
@@ -822,9 +818,9 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                             <span wire:loading.remove wire:target="antre"
                                                                 class="inline-flex items-center gap-2">
                                                                 <x-heroicon-o-bell-alert class="w-5 h-5" />
-                                                                Kabari Saya
+                                                                {{ __('Kabari Saya') }}
                                                             </span>
-                                                            <span wire:loading wire:target="antre">Menyimpan…</span>
+                                                            <span wire:loading wire:target="antre">{{ __('Menyimpan…') }}</span>
                                                         </button>
 
                                                         {{-- Satu baris keterangan untuk keduanya, di BAWAH tombol.
@@ -833,9 +829,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                              terakhir dan tindakannya; di bawah, ia jadi penutup
                                                              yang menjawab "lalu apa" tanpa menahan siapa pun. --}}
                                                         <p class="text-xs leading-relaxed text-slate-500">
-                                                            Kami kabari lewat WhatsApp begitu ada kursi terbuka —
-                                                            yang paling lama menunggu didahulukan, dan jumlahnya
-                                                            kami cocokkan dengan kursi yang tersedia.
+                                                            {{ __('Kami kabari lewat WhatsApp begitu ada kursi terbuka — yang paling lama menunggu didahulukan, dan jumlahnya kami cocokkan dengan kursi yang tersedia.') }}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -844,7 +838,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                             <a href="{{ $waPenuh }}" target="_blank" rel="noopener noreferrer"
                                                 class="w-full mt-3 btn-orcha btn-orcha-outline">
                                                 <x-bi-whatsapp class="w-5 h-5" />
-                                                Tanya Tanggal Berikutnya
+                                                {{ __('Tanya Tanggal Berikutnya') }}
                                             </a>
                                         </div>
                                     @else
@@ -868,10 +862,10 @@ new #[Layout('components.layouts.guest')] class extends Component
                                              !py-4 dan !text-base: sedikit lebih besar daripada
                                              tombol lain di panel ini, supaya bobotnya terbaca
                                              sebelum tulisannya dibaca. --}}
-                                        <a href="{{ route('pendaftaran-open-trip', ['paket' => $paket->uuid]) }}"
+                                        <a href="{{ tautan('pendaftaran-open-trip', ['paket' => $paket->uuid]) }}"
                                             class="w-full btn-orcha btn-orcha-sun !py-4 !text-base">
                                             <x-heroicon-o-pencil-square class="w-5 h-5" />
-                                            Daftar Sekarang
+                                            {{ __('Daftar Sekarang') }}
                                             <x-heroicon-o-arrow-right class="w-5 h-5" />
                                         </a>
                                     @endif
@@ -891,13 +885,12 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer"
                                         class="w-full btn-orcha btn-orcha-outline">
                                         <x-bi-whatsapp class="w-5 h-5" />
-                                        Tanya via WhatsApp
+                                        {{ __('Tanya via WhatsApp') }}
                                     </a>
                                 @endunless
 
                                 <div class="pt-4 mt-4 text-xs border-t border-orcha-foam text-slate-500">
-                                    <p>Uang muka <strong class="text-orcha-navy">{{ $dp }}%</strong> saat pemesanan.
-                                        Pelunasan paling lambat
+                                    <p>{{ __('Uang muka') }} <strong class="text-orcha-navy">{{ $dp }}%</strong> {{ __('saat pemesanan. Pelunasan paling lambat') }}
                                         <strong class="text-orcha-navy">H-{{ $pelunasan }}</strong>
                                         {{-- Tanggalnya disebut HANYA bila paket ini memang
                                              cuma punya satu keberangkatan.
@@ -918,9 +911,9 @@ new #[Layout('components.layouts.guest')] class extends Component
                                         @endif
                                         sebelum tanggal keberangkatan yang Anda pilih.
                                     </p>
-                                    <a href="{{ route('ketentuan-pembayaran') }}"
+                                    <a href="{{ tautan('ketentuan-pembayaran') }}"
                                         class="inline-block mt-2 font-semibold text-orcha-ocean hover:underline">
-                                        Lihat ketentuan pembayaran
+                                        {{ __('Lihat ketentuan pembayaran') }}
                                     </a>
 
                                     <x-peringatan-pembayaran ringkas class="mt-3" />
@@ -934,11 +927,11 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     {{ $paket->category_label }} lainnya</h2>
                                 <div class="mt-4 space-y-3">
                                     @foreach ($paketLain as $lain)
-                                        <a href="{{ route('paket-detail', $lain->uuid) }}"
+                                        <a href="{{ tautan('paket-detail', $lain->uuid) }}"
                                             class="block p-4 transition border rounded-2xl border-orcha-foam hover:border-orcha-sky hover:bg-orcha-foam/40">
                                             <p class="text-sm font-bold text-orcha-navy">{{ $lain->name }}</p>
                                             <p class="mt-1 text-sm text-orcha-ocean">{{ $rupiah($lain->price) }}
-                                                <span class="text-slate-500">/ orang</span>
+                                                <span class="text-slate-500">{{ __('/ orang') }}</span>
                                             </p>
                                         </a>
                                     @endforeach

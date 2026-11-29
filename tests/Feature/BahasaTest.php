@@ -50,10 +50,10 @@ test('halaman tanpa kembaran tidak memajang pemilih bahasa', function (string $r
     $this->get(route($rute))
         ->assertOk()
         ->assertDontSee('hreflang="en"', false);
-})->with(['lacak-pesanan', 'riwayat-kesehatan', 'pembatalan', 'konfirmasi-pembayaran']);
+})->with(['riwayat-kesehatan', 'sewa-kendaraan.pesan', 'pendaftaran-open-trip']);
 
 test('Bahasa::padanan memulangkan null untuk rute yang belum punya kembaran', function () {
-    $this->get(route('lacak-pesanan'))->assertOk();
+    $this->get(route('riwayat-kesehatan'))->assertOk();
 
     // Di luar permintaan apa pun, tidak ada rute aktif — jangan sampai galat.
     expect(Bahasa::padanan())->toBeNull();
@@ -79,8 +79,9 @@ test('daftar halaman Inggris persis seperti yang sudah diterjemahkan', function 
     expect($terdaftar)->toBe([
         'en.blog', 'en.blog.detail', 'en.destinasi', 'en.destinasi.detail', 'en.faq',
         'en.home', 'en.kebijakan-pengembalian', 'en.kebijakan-privasi', 'en.ketentuan-pembayaran',
-        'en.kontak', 'en.paket-wisata', 'en.sewa-kendaraan', 'en.syarat-ketentuan',
-        'en.tentang-kami', 'en.testimoni',
+        'en.konfirmasi-pembayaran', 'en.kontak', 'en.lacak-pesanan', 'en.paket-detail',
+        'en.paket-wisata', 'en.pembatalan', 'en.pembayaran-selesai', 'en.sewa-kendaraan',
+        'en.syarat-ketentuan', 'en.tentang-kami', 'en.testimoni',
     ]);
 });
 
@@ -220,7 +221,8 @@ test('halaman Inggris tidak menyisakan kata Indonesia yang menyolok', function (
     expect($tertinggal)->toBe([], "Masih ada kata Indonesia di {$alamat}: ".implode(', ', $tertinggal));
 })->with(['/en', '/en/about-us', '/en/tour-packages', '/en/contact', '/en/faq',
     '/en/destinations', '/en/blog', '/en/testimonials', '/en/vehicle-rental',
-    '/en/terms', '/en/payment-terms', '/en/refund-policy', '/en/privacy-policy']);
+    '/en/terms', '/en/payment-terms', '/en/refund-policy', '/en/privacy-policy',
+    '/en/track-order', '/en/pay', '/en/payment-status', '/en/cancellation']);
 
 /** Berkas yang sudah dinyatakan punya versi Inggris. Tambah seiring terjemahannya. */
 function berkasSudahDiterjemahkan(): array
@@ -248,6 +250,12 @@ function berkasSudahDiterjemahkan(): array
         resource_path('views/livewire/public/informasi/ketentuan-pembayaran.blade.php'),
         resource_path('views/livewire/public/informasi/kebijakan-pengembalian.blade.php'),
         resource_path('views/livewire/public/informasi/kebijakan-privasi.blade.php'),
+        resource_path('views/livewire/public/paket-wisata/detail.blade.php'),
+        resource_path('views/livewire/public/open-trip/lacak-pesanan.blade.php'),
+        resource_path('views/livewire/public/open-trip/pembayaran-selesai.blade.php'),
+        resource_path('views/livewire/public/open-trip/pembatalan.blade.php'),
+        resource_path('views/livewire/public/open-trip/konfirmasi-pembayaran.blade.php'),
+        resource_path('views/livewire/public/open-trip/partials/pencari-pesanan.blade.php'),
     ];
 }
 

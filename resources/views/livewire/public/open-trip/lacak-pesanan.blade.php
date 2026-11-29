@@ -93,8 +93,8 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 @endphp
 
 <div>
-    <x-page-hero title="Lacak Pesanan" eyebrow="Open Trip & Sewa Kendaraan"
-        subtitle="Lihat status pesanan, sisa tagihan, dan pembayaran yang sudah masuk — tanpa perlu bertanya lewat WhatsApp."
+    <x-page-hero :title="__('Lacak Pesanan')" eyebrow="Open Trip & Sewa Kendaraan"
+        subtitle="{{ __('Lihat status pesanan, sisa tagihan, dan pembayaran yang sudah masuk — tanpa perlu bertanya lewat WhatsApp.') }}"
         image="images/HERO/form-konfirmasi-pembayaran.webp" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -113,33 +113,32 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
         <div class="grid gap-4 sm:gap-5 lg:grid-cols-12">
 
             <div class="panel-orcha reveal lg:col-span-12">
-                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Pesanan Anda</p>
-                <h2 class="mt-3 judul-panel-kecil">Cari pesanan.</h2>
+                <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Pesanan Anda') }}</p>
+                <h2 class="mt-3 judul-panel-kecil">{{ __('Cari pesanan.') }}</h2>
 
                 <div class="grid gap-4 mt-5 sm:grid-cols-12 sm:items-end">
                     <div class="sm:col-span-6">
-                        <label for="lp-kode" class="label-orcha">Kode pesanan <x-wajib /></label>
+                        <label for="lp-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                         <input id="lp-kode" type="text" wire:model="kode" maxlength="30"
-                            placeholder="OT-3108-K7QMXV atau SK-3108-B2MQXV" class="uppercase isian-orcha">
+                            placeholder="{{ __('OT-3108-K7QMXV atau SK-3108-B2MQXV') }}" class="uppercase isian-orcha">
                     </div>
 
                     <div class="sm:col-span-3">
-                        <label for="lp-digit" class="label-orcha">4 digit WhatsApp <x-wajib /></label>
+                        <label for="lp-digit" class="label-orcha">{{ __('4 digit WhatsApp') }} <x-wajib /></label>
                         <input id="lp-digit" type="text" inputmode="numeric" maxlength="4" wire:model="empatDigit"
                             placeholder="7890" class="font-bold text-center isian-orcha tracking-[.4em]">
                     </div>
 
                     <div class="sm:col-span-3">
                         <button type="button" wire:click="lihat" class="w-full btn-orcha btn-orcha-sun">
-                            <span wire:loading.remove wire:target="lihat">Lihat Pesanan</span>
-                            <span wire:loading wire:target="lihat">Mencari…</span>
+                            <span wire:loading.remove wire:target="lihat">{{ __('Lihat Pesanan') }}</span>
+                            <span wire:loading wire:target="lihat">{{ __('Mencari…') }}</span>
                         </button>
                     </div>
                 </div>
 
                 <p class="mt-3 catatan-isian">
-                    Kode ada di email dan tanda terima yang Anda terima saat memesan. Empat digitnya diambil dari
-                    nomor WhatsApp yang Anda pakai waktu itu.
+                    {{ __('Kode ada di email dan tanda terima yang Anda terima saat memesan. Empat digitnya diambil dari nomor WhatsApp yang Anda pakai waktu itu.') }}
                 </p>
             </div>
 
@@ -148,8 +147,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                      "kode tidak ada" dari "nomor salah" akan mengubah halaman ini
                      jadi alat pemeriksa kode. --}}
                 <div class="p-5 text-sm rounded-2xl bg-rose-50 text-rose-800 lg:col-span-12">
-                    Kode pesanan dan empat digit WhatsApp tidak cocok. Periksa kembali keduanya — keduanya ada di
-                    email yang Anda terima saat memesan.
+                    {{ __('Kode pesanan dan empat digit WhatsApp tidak cocok. Periksa kembali keduanya — keduanya ada di email yang Anda terima saat memesan.') }}
                 </div>
             @endif
 
@@ -176,7 +174,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 
                     <dl class="grid gap-4 mt-6 sm:grid-cols-2">
                         <div>
-                            <dt class="label-fakta">Pemesan</dt>
+                            <dt class="label-fakta">{{ __('Pemesan') }}</dt>
                             <dd class="nilai-fakta">{{ $pesanan->nama }}</dd>
                         </div>
                         <div>
@@ -207,7 +205,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         </div>
                         @unless ($sewa)
                             <div>
-                                <dt class="label-fakta">Peserta</dt>
+                                <dt class="label-fakta">{{ __('Peserta') }}</dt>
                                 <dd class="nilai-fakta">{{ $pesanan->jumlah_peserta }} orang</dd>
                             </div>
                         @endunless
@@ -225,8 +223,8 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 
                 @if ($tagihan)
                     <div class="panel-orcha reveal">
-                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Uang</p>
-                        <h2 class="mt-3 judul-panel-kecil">Tagihan.</h2>
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Uang') }}</p>
+                        <h2 class="mt-3 judul-panel-kecil">{{ __('Tagihan.') }}</h2>
 
                         <dl class="mt-4 divide-y divide-[#f1e8dc]">
                             @foreach ([['Total', $tagihan['total']], ['Sudah dibayar', $tagihan['sudah']], ['Sisa', $tagihan['sisa']]] as [$label, $angka])
@@ -244,7 +242,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                              tautannya dibuka: tombol bayar, atau formulir bukti bila
                              gerbangnya sedang tidak bisa dihubungi. --}}
                         @if ($tagihan['sisa'] > 0 && $status !== 'batal')
-                            <a href="{{ route('konfirmasi-pembayaran', ['kode' => $pesanan->kode]) }}" wire:navigate
+                            <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $pesanan->kode]) }}" wire:navigate
                                 class="w-full mt-5 btn-orcha btn-orcha-sun">
                                 {{ $gerbangAktif ? 'Bayar Sekarang' : 'Kirim Bukti Pembayaran' }}
                             </a>
@@ -259,7 +257,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                              ini berisi pembayaran yang masuk sendiri — dan sebagian
                              dicatatkan admin. Judul yang salah membuat pelanggan mencari
                              gambar yang tidak pernah ia unggah. --}}
-                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Riwayat</p>
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Riwayat') }}</p>
                         <h2 class="mt-3 judul-panel-kecil">
                             {{ $gerbangAktif ? 'Pembayaran Anda.' : 'Bukti yang Anda kirim.' }}
                         </h2>
@@ -309,8 +307,8 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                      dua baris di sebelahnya. --}}
                 @unless ($sewa)
                     <div class="panel-orcha reveal lg:col-span-7">
-                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Peserta</p>
-                        <h2 class="mt-3 judul-panel-kecil">Formulir kesehatan.</h2>
+                        <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Peserta') }}</p>
+                        <h2 class="mt-3 judul-panel-kecil">{{ __('Formulir kesehatan.') }}</h2>
 
                         <p class="mt-2 text-slate-600">
                             {{ $pesanan->kesehatan_terisi }} dari {{ $pesanan->jumlah_peserta }} peserta sudah mengisi.
@@ -321,7 +319,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                                  "3 dari 5 sudah" memaksa ketua rombongan menanyai
                                  kelimanya lagi untuk tahu dua yang mana. --}}
                             @if ($pesanan->peserta_belum_isi)
-                                <p class="mt-3 text-sm text-slate-600">Belum mengisi:</p>
+                                <p class="mt-3 text-sm text-slate-600">{{ __('Belum mengisi:') }}</p>
                                 <ul class="flex flex-wrap gap-2 mt-2">
                                     @foreach ($pesanan->peserta_belum_isi as $nama)
                                         <li
@@ -332,9 +330,9 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                                 </ul>
                             @endif
 
-                            <a href="{{ route('riwayat-kesehatan', ['kode' => $pesanan->kode]) }}" wire:navigate
+                            <a href="{{ tautan('riwayat-kesehatan', ['kode' => $pesanan->kode]) }}" wire:navigate
                                 class="mt-5 btn-orcha btn-orcha-outline">
-                                Isi Formulir Kesehatan
+                                {{ __('Isi Formulir Kesehatan') }}
                             </a>
                         @endif
                     </div>
@@ -342,9 +340,9 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 
                 @if ($status !== 'batal')
                     <p class="text-sm text-center lg:col-span-12 label-ringkas">
-                        Perlu membatalkan?
-                        <a href="{{ route('pembatalan', ['kode' => $pesanan->kode]) }}" wire:navigate
-                            class="font-semibold text-orcha-toska hover:underline">Ajukan pembatalan</a>.
+                        {{ __('Perlu membatalkan?') }}
+                        <a href="{{ tautan('pembatalan', ['kode' => $pesanan->kode]) }}" wire:navigate
+                            class="font-semibold text-orcha-toska hover:underline">{{ __('Ajukan pembatalan') }}</a>.
                     </p>
                 @endif
             @endif

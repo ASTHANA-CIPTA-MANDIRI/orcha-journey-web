@@ -180,12 +180,10 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                 @if (! $bayar)
                     <x-heroicon-s-question-mark-circle class="w-16 h-16 mx-auto text-slate-400" />
                     <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
-                        Pembayaran tidak ditemukan
+                        {{ __('Pembayaran tidak ditemukan') }}
                     </h1>
                     <p class="max-w-md mx-auto mt-2 text-slate-600">
-                        Kami tidak mengenali nomor tagihan pada alamat ini. Bila Anda baru saja
-                        membayar, hubungi kami lewat WhatsApp dengan menyebutkan kode pesanan Anda —
-                        uang yang sudah berpindah tidak hilang.
+                        {{ __('Kami tidak mengenali nomor tagihan pada alamat ini. Bila Anda baru saja membayar, hubungi kami lewat WhatsApp dengan menyebutkan kode pesanan Anda — uang yang sudah berpindah tidak hilang.') }}
                     </p>
 
                 @elseif ($bayar->status === 'berhasil')
@@ -197,22 +195,20 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                          persis perbedaan yang ingin ia rasakan. --}}
                     <x-centang-sukses class="mx-auto" />
                     <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
-                        Pembayaran berhasil
+                        {{ __('Pembayaran berhasil') }}
                     </h1>
                     <p class="max-w-md mx-auto mt-2 text-slate-600">
                         {{ $bayar->nominal_formatted }} untuk pesanan
-                        <strong class="text-orcha-navy">{{ $bayar->kode }}</strong> sudah kami terima.
-                        Tanda terimanya dikirim ke email Anda.
+                        <strong class="text-orcha-navy">{{ $bayar->kode }}</strong> {{ __('sudah kami terima. Tanda terimanya dikirim ke email Anda.') }}
                     </p>
 
                     @unless (str_starts_with($bayar->kode, 'SK-'))
                         <p class="max-w-md mx-auto mt-4 text-sm text-slate-600">
-                            Satu langkah lagi: isi riwayat kesehatan peserta supaya tim kami siap di
-                            lapangan.
+                            {{ __('Satu langkah lagi: isi riwayat kesehatan peserta supaya tim kami siap di lapangan.') }}
                         </p>
-                        <a href="{{ route('riwayat-kesehatan', ['kode' => $bayar->kode]) }}"
+                        <a href="{{ tautan('riwayat-kesehatan', ['kode' => $bayar->kode]) }}"
                             class="inline-flex mt-4 btn-orcha btn-orcha-primary">
-                            Isi Riwayat Kesehatan
+                            {{ __('Isi Riwayat Kesehatan') }}
                         </a>
                     @endunless
 
@@ -225,15 +221,14 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                     @if ($batal)
                         <x-heroicon-s-x-circle class="w-16 h-16 mx-auto text-slate-400" />
                         <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
-                            Pembayaran belum selesai
+                            {{ __('Pembayaran belum selesai') }}
                         </h1>
                         <p class="max-w-md mx-auto mt-2 text-slate-600">
-                            Anda menutup halaman pembayaran sebelum selesai. Tidak ada uang yang
-                            terpotong, dan pesanan <strong>{{ $bayar->kode }}</strong> masih tersimpan.
+                            {{ __('Anda menutup halaman pembayaran sebelum selesai. Tidak ada uang yang terpotong, dan pesanan') }} <strong>{{ $bayar->kode }}</strong> {{ __('masih tersimpan.') }}
                         </p>
-                        <a href="{{ route('konfirmasi-pembayaran', ['kode' => $bayar->kode]) }}"
+                        <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $bayar->kode]) }}"
                             class="inline-flex mt-5 btn-orcha btn-orcha-primary">
-                            Coba Bayar Lagi
+                            {{ __('Coba Bayar Lagi') }}
                         </a>
                     @else
                         {{-- DUA FASE, dan pemisahnya bukan gaya melainkan uang.
@@ -315,28 +310,26 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                 </div>
 
                                 <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
-                                    Sedang memastikan pembayaran Anda
+                                    {{ __('Sedang memastikan pembayaran Anda') }}
                                 </h1>
 
                                 <p class="max-w-md mx-auto mt-2 text-slate-600">
-                                    Pembayaran <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
-                                    untuk pesanan <strong>{{ $bayar->kode }}</strong> sedang kami cocokkan
-                                    dengan penyedia pembayaran. Biasanya selesai dalam hitungan detik.
+                                    {{ __('Pembayaran') }} <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
+                                    {{ __('untuk pesanan') }} <strong>{{ $bayar->kode }}</strong> {{ __('sedang kami cocokkan dengan penyedia pembayaran. Biasanya selesai dalam hitungan detik.') }}
                                 </p>
 
                                 {{-- Kalimat terpenting di seluruh halaman, dan diberi
                                      kotaknya sendiri supaya tidak terlewat. --}}
                                 <p class="max-w-md px-4 py-3 mx-auto mt-4 text-sm font-semibold border border-amber-200 bg-amber-50 text-amber-900 rounded-xl">
-                                    Jangan tutup halaman ini, dan <strong>jangan membayar lagi</strong>.
-                                    Bila uang Anda sudah berpindah, pembayarannya pasti tercatat.
+                                    {{ __('Jangan tutup halaman ini, dan') }} <strong>{{ __('jangan membayar lagi') }}</strong>{{ __('. Bila uang Anda sudah berpindah, pembayarannya pasti tercatat.') }}
                                 </p>
 
                                 <div class="mt-4">
                                     <button type="button" wire:click="periksa"
                                         class="text-sm font-semibold text-orcha-ocean hover:underline"
                                         wire:loading.attr="disabled" wire:target="periksa">
-                                        <span wire:loading.remove wire:target="periksa">Periksa sekarang</span>
-                                        <span wire:loading wire:target="periksa">Memeriksa…</span>
+                                        <span wire:loading.remove wire:target="periksa">{{ __('Periksa sekarang') }}</span>
+                                        <span wire:loading wire:target="periksa">{{ __('Memeriksa…') }}</span>
                                     </button>
                                 </div>
                             </div>
@@ -355,12 +348,12 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                 <x-heroicon-s-clock class="w-16 h-16 mx-auto text-orcha-sky" />
 
                                 <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
-                                    Pembayaran belum tercatat
+                                    {{ __('Pembayaran belum tercatat') }}
                                 </h1>
 
                                 <p class="max-w-md mx-auto mt-2 text-slate-600">
-                                    Tagihan <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
-                                    untuk pesanan <strong>{{ $bayar->kode }}</strong> belum masuk ke sistem kami.
+                                    {{ __('Tagihan') }} <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
+                                    {{ __('untuk pesanan') }} <strong>{{ $bayar->kode }}</strong> {{ __('belum masuk ke sistem kami.') }}
                                 </p>
 
                                 {{-- Yang uangnya sudah terpotong didahulukan, dan
@@ -368,20 +361,19 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                      yang ia butuhkan orang, bukan halaman pembayaran
                                      kedua. --}}
                                 <p class="max-w-md px-4 py-3 mx-auto mt-4 text-sm border border-amber-200 bg-amber-50 text-amber-900 rounded-xl">
-                                    <strong>Uang Anda sudah terpotong?</strong> Jangan membayar lagi.
+                                    <strong>{{ __('Uang Anda sudah terpotong?') }}</strong> {{ __('Jangan membayar lagi.') }}
                                     <a href="{{ $wa }}" target="_blank" rel="noopener" class="font-semibold underline">
-                                        Hubungi kami lewat WhatsApp
+                                        {{ __('Hubungi kami lewat WhatsApp') }}
                                     </a>
-                                    dengan menyebut kode <strong>{{ $bayar->kode }}</strong> — uang yang sudah
-                                    berpindah tidak hilang, dan kami yang mencocokkannya.
+                                    {{ __('dengan menyebut kode') }} <strong>{{ $bayar->kode }}</strong> {{ __('— uang yang sudah berpindah tidak hilang, dan kami yang mencocokkannya.') }}
                                 </p>
 
                                 <div class="mt-4">
                                     <button type="button" wire:click="periksa"
                                         class="text-sm font-semibold text-orcha-ocean hover:underline"
                                         wire:loading.attr="disabled" wire:target="periksa">
-                                        <span wire:loading.remove wire:target="periksa">Periksa sekali lagi</span>
-                                        <span wire:loading wire:target="periksa">Memeriksa…</span>
+                                        <span wire:loading.remove wire:target="periksa">{{ __('Periksa sekali lagi') }}</span>
+                                        <span wire:loading wire:target="periksa">{{ __('Memeriksa…') }}</span>
                                     </button>
                                 </div>
 
@@ -391,10 +383,10 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                      pertama yang dilihat orang yang sudah membayar. --}}
                                 @if ($bayar->url)
                                     <p class="max-w-md mx-auto mt-6 text-sm text-slate-500">
-                                        Belum sempat membayar sama sekali?
+                                        {{ __('Belum sempat membayar sama sekali?') }}
                                         <a href="{{ $bayar->url }}"
                                             class="font-semibold text-orcha-ocean hover:underline">
-                                            Buka lagi halaman pembayarannya</a>.
+                                            {{ __('Buka lagi halaman pembayarannya') }}</a>.
                                     </p>
                                 @endif
                             </div>
@@ -429,7 +421,7 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                          ia sempat mengendap. --}}
                     <p class="max-w-md mx-auto mt-2 text-slate-600">
                         @if ($kedaluwarsa)
-                            Kursi dan tagihan Anda <strong class="text-orcha-navy">tidak berubah</strong> —
+                            Kursi dan tagihan Anda <strong class="text-orcha-navy">{{ __('tidak berubah') }}</strong> —
                             tinggal buat tautan baru, lalu bayar seperti biasa.
                         @else
                             Tidak ada uang yang terpotong, dan pesanan
@@ -444,11 +436,11 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                     @if ($kedaluwarsa)
                         <dl class="max-w-xs mx-auto mt-5 overflow-hidden text-sm border divide-y divide-slate-100 rounded-2xl border-orcha-mist">
                             <div class="flex items-center justify-between px-4 py-2.5">
-                                <dt class="text-slate-500">Kode pesanan</dt>
+                                <dt class="text-slate-500">{{ __('Kode pesanan') }}</dt>
                                 <dd class="font-bold text-orcha-navy">{{ $bayar->kode }}</dd>
                             </div>
                             <div class="flex items-center justify-between px-4 py-2.5">
-                                <dt class="text-slate-500">Tagihan</dt>
+                                <dt class="text-slate-500">{{ __('Tagihan') }}</dt>
                                 <dd class="font-bold text-orcha-navy">
                                     Rp {{ number_format((int) $bayar->nominal_pokok, 0, ',', '.') }}
                                 </dd>
@@ -471,14 +463,14 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                         <div class="flex max-w-md gap-2.5 px-4 py-3 mx-auto mt-4 text-sm text-left border border-amber-200 bg-amber-50 text-amber-900 rounded-xl">
                             <x-heroicon-s-exclamation-triangle class="w-5 h-5 mt-px shrink-0 text-amber-600" />
                             <p>
-                                Sudah terlanjur membayar? <strong>Jangan buat tautan baru.</strong>
+                                {{ __('Sudah terlanjur membayar?') }} <strong>{{ __('Jangan buat tautan baru.') }}</strong>
                                 <a href="{{ $wa }}" target="_blank" rel="noopener" class="font-semibold underline">
-                                    Hubungi kami</a> — pembayaran menit terakhir tetap kami cocokkan.
+                                    {{ __('Hubungi kami') }}</a> {{ __('— pembayaran menit terakhir tetap kami cocokkan.') }}
                             </p>
                         </div>
                     @endif
 
-                    <a href="{{ route('konfirmasi-pembayaran', ['kode' => $bayar->kode]) }}"
+                    <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $bayar->kode]) }}"
                         class="inline-flex mt-5 btn-orcha btn-orcha-primary">
                         {{ $kedaluwarsa ? 'Buat Tautan Baru' : 'Buat Tagihan Baru' }}
                     </a>
@@ -495,9 +487,9 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                 @endif
 
                 <p class="mt-6 text-sm text-slate-500">
-                    Ada yang perlu ditanyakan?
+                    {{ __('Ada yang perlu ditanyakan?') }}
                     <a href="{{ $wa }}" target="_blank" rel="noopener"
-                        class="font-semibold text-orcha-ocean hover:underline">Hubungi kami lewat WhatsApp</a>.
+                        class="font-semibold text-orcha-ocean hover:underline">{{ __('Hubungi kami lewat WhatsApp') }}</a>.
                 </p>
             </div>
         </div>

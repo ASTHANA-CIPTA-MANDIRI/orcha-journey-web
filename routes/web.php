@@ -200,6 +200,12 @@ Route::prefix('en')->name('en.')->middleware('bahasa:en')->group(function () {
     Volt::route('/payment-terms', 'public.informasi.ketentuan-pembayaran')->name('ketentuan-pembayaran');
     Volt::route('/refund-policy', 'public.informasi.kebijakan-pengembalian')->name('kebijakan-pengembalian');
     Volt::route('/privacy-policy', 'public.informasi.kebijakan-privasi')->name('kebijakan-privasi');
+
+    Volt::route('/packages/{paket:uuid}', 'public.paket-wisata.detail')->name('paket-detail');
+    Volt::route('/track-order', 'public.open-trip.lacak-pesanan')->name('lacak-pesanan');
+    Volt::route('/pay', 'public.open-trip.konfirmasi-pembayaran')->name('konfirmasi-pembayaran');
+    Volt::route('/payment-status', 'public.open-trip.pembayaran-selesai')->name('pembayaran-selesai');
+    Volt::route('/cancellation', 'public.open-trip.pembatalan')->name('pembatalan');
 });
 
 /*

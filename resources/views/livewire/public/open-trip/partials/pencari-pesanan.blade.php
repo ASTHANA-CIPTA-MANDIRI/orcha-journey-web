@@ -13,10 +13,10 @@
          beranda dan halaman paket. Judul telanjang tanpa label di atasnya
          adalah satu-satunya kepala panel yang berbeda bentuk di halaman ini,
          dan beda sendiri itu yang terbaca "belum dirapikan". --}}
-    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> Pesanan Anda</p>
-    <h2 class="mt-3 judul-panel-kecil">Pesanan yang dibayar.</h2>
+    <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Pesanan Anda') }}</p>
+    <h2 class="mt-3 judul-panel-kecil">{{ __('Pesanan yang dibayar.') }}</h2>
     <p class="mt-1.5 text-sm text-slate-500">
-        Dua isian ini membuka pesanan Anda. Keduanya harus cocok.
+        {{ __('Dua isian ini membuka pesanan Anda. Keduanya harus cocok.') }}
     </p>
 
     {{-- DUA KOLOM, lebarnya sesuai isinya.
@@ -39,13 +39,13 @@
                 <span class="grid w-6 h-6 shrink-0 place-items-center rounded-lg ubin-toska">
                     <x-heroicon-o-ticket class="w-3.5 h-3.5" />
                 </span>
-                <label for="kb-kode" class="label-orcha !mb-0">Kode pesanan <x-wajib /></label>
+                <label for="kb-kode" class="label-orcha !mb-0">{{ __('Kode pesanan') }} <x-wajib /></label>
             </div>
             <input id="kb-kode" type="text" required maxlength="30" wire:model.live.debounce.500ms="kode"
-                placeholder="OT-1508-A7K3 atau SK-1508-B2M9"
+                placeholder="{{ __('OT-1508-A7K3 atau SK-1508-B2M9') }}"
                 class="isian-orcha uppercase @error('kode') isian-galat @enderror">
             <p class="catatan-isian">
-                Kode yang Anda terima saat mendaftar open trip atau memesan sewa kendaraan.
+                {{ __('Kode yang Anda terima saat mendaftar open trip atau memesan sewa kendaraan.') }}
             </p>
             @error('kode')
                 <p class="galat-orcha">{{ $message }}</p>
@@ -58,14 +58,13 @@
                 <span class="grid w-6 h-6 shrink-0 place-items-center rounded-lg ubin-toska">
                     <x-heroicon-o-device-phone-mobile class="w-3.5 h-3.5" />
                 </span>
-                <label for="kb-digit" class="label-orcha !mb-0">4 digit WhatsApp <x-wajib /></label>
+                <label for="kb-digit" class="label-orcha !mb-0">{{ __('4 digit WhatsApp') }} <x-wajib /></label>
             </div>
             <input id="kb-digit" type="text" inputmode="numeric" required maxlength="4"
                 wire:model.live.debounce.500ms="empatDigit" placeholder="7890"
                 class="isian-orcha tracking-[.4em] font-bold text-center @error('empatDigit') isian-galat @enderror">
             <p class="catatan-isian">
-                Nomor yang Anda pakai saat memesan. Untuk 0812-3456-<strong>7890</strong>,
-                isi <strong>7890</strong>.
+                {{ __('Nomor yang Anda pakai saat memesan. Untuk 0812-3456-') }}<strong>7890</strong>{{ __(', isi') }} <strong>7890</strong>.
             </p>
             @error('empatDigit')
                 <p class="galat-orcha">{{ $message }}</p>
@@ -82,7 +81,7 @@
         <div class="mt-5 kotak-temuan">
             <p class="flex items-center gap-2 text-sm font-bold text-orcha-toska">
                 <x-heroicon-s-check-circle class="w-5 h-5" />
-                <span>Pesanan ditemukan</span>
+                <span>{{ __('Pesanan ditemukan') }}</span>
             </p>
             <p class="mt-2 font-bold text-orcha-navy">{{ $pesanan->nama }}</p>
             <p class="text-sm text-slate-600">
@@ -145,19 +144,18 @@
             </span>
 
             <div>
-                <p class="text-sm font-bold text-orcha-navy">Kode ini belum kami temukan</p>
+                <p class="text-sm font-bold text-orcha-navy">{{ __('Kode ini belum kami temukan') }}</p>
                 <p class="mt-1 text-sm text-slate-600">
-                    Periksa lagi kode pesanan dan 4 digit terakhir nomor WhatsApp Anda —
-                    keduanya harus cocok.
+                    {{ __('Periksa lagi kode pesanan dan 4 digit terakhir nomor WhatsApp Anda — keduanya harus cocok.') }}
                 </p>
 
                 <div class="flex flex-wrap gap-x-5 gap-y-2 mt-3">
-                    <a href="{{ route('lacak-pesanan') }}" class="tautan-lanjut">
-                        <span>Lacak pesanan saya</span>
+                    <a href="{{ tautan('lacak-pesanan') }}" class="tautan-lanjut">
+                        <span>{{ __('Lacak pesanan saya') }}</span>
                         <x-heroicon-s-arrow-right class="w-4 h-4" />
                     </a>
-                    <a href="{{ route('pendaftaran-open-trip') }}" class="tautan-lanjut">
-                        <span>Belum punya pesanan? Daftar di sini</span>
+                    <a href="{{ tautan('pendaftaran-open-trip') }}" class="tautan-lanjut">
+                        <span>{{ __('Belum punya pesanan? Daftar di sini') }}</span>
                         <x-heroicon-s-arrow-right class="w-4 h-4" />
                     </a>
                 </div>
