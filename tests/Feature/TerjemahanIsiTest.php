@@ -3,6 +3,7 @@
 use App\Jobs\TerjemahkanBaris;
 use App\Models\Etalase\DestinationPopuler;
 use App\Models\Etalase\Testimoni;
+use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\Terjemahan;
 use App\Services\Penerjemah;
@@ -376,4 +377,57 @@ test('itinerary dengan satu daun tanpa terjemahan tetap Bahasa Indonesia seluruh
     app()->setLocale('en');
 
     expect($paket->load('terjemahan')->teks('itinerary'))->toBe($asli);
+});
+
+/*
+ | Nama bulan mengikuti bahasa halaman.
+ |
+ | Dulu dipaku locale('id') di dalam model, jadi halaman /en memajang
+ | "7 – 8 Desember 2026" di tengah kalimat Inggris. Nama bulan bukan nama
+ | tempat: pembaca Inggris memang tidak mengenalnya, dan tanggal adalah hal
+ | yang paling tidak boleh salah dibaca di halaman pemesanan.
+ |
+ | Yang TIDAK ikut berubah: tanggal di PDF, kwitansi, dan layar admin.
+ | Semuanya dibaca tim Orcha, dan dokumen yang bahasanya berganti mengikuti
+ | pengunjung justru menyulitkan yang mengarsipkannya.
+ */
+test('rentang tanggal keberangkatan ikut bahasa halaman', function () {
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Tanggal',
+        'category' => 'open_trip',
+        'price' => 500000,
+        'status' => 'terbit',
+    ]);
+
+    $kb = Keberangkatan::create([
+        'travel_package_id' => $paket->id,
+        'tanggal_berangkat' => '2026-12-07',
+        'tanggal_pulang' => '2026-12-08',
+        'kuota' => 20,
+    ]);
+
+    app()->setLocale('id');
+    expect($kb->refresh()->rentang_tanggal)->toContain('Desember');
+
+    app()->setLocale('en');
+    expect($kb->refresh()->rentang_tanggal)->toContain('December');
+    expect($kb->refresh()->rentang_tanggal)->not->toContain('Desember');
+});
+
+test('tanggal di PDF dan admin TIDAK ikut berganti bahasa', function () {
+    /*
+     | Dijaga lewat sumbernya, bukan lewat render: berkas-berkas ini
+     | menghasilkan PDF, dan merendernya di dalam uji jauh lebih rapuh
+     | daripada memastikan locale-nya memang masih dipaku.
+     */
+    foreach ([
+        app_path('Support/Rab/BerkasRab.php'),
+        app_path('Support/Rab/RekapRab.php'),
+        app_path('Models/Rab/MasterHarga.php'),
+    ] as $berkas) {
+        // toContain($needle, $pesan) memperlakukan pesannya sebagai needle
+        // KEDUA — jadi pesannya ditaruh di assertion PHPUnit, bukan di sini.
+        expect(str_contains(file_get_contents($berkas), "locale('id')"))
+            ->toBeTrue('Tanggal di '.basename($berkas).' seharusnya tetap Bahasa Indonesia');
+    }
 });

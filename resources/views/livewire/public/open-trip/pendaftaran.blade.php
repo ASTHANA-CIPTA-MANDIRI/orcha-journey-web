@@ -901,7 +901,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                     : $paket->jadwal_label;
                                             @endphp
                                             {{ $paket->teks('name') }}{{ $tanggalPaket ? ' · ' . $tanggalPaket : '' }}
-                                            — {{ $rupiah($paket->price) }}/orang
+                                            — {{ $rupiah($paket->price) }}{{ __('/orang') }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -929,7 +929,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                         @foreach ($pilihanTanggal as $kb)
                                             <option value="{{ $kb->id }}" @selected((string) $this->keberangkatanId === (string) $kb->id)>
                                                 {{ $kb->rentang_tanggal }}
-                                                @if ($kb->harga_dipakai) — {{ $rupiah($kb->harga_dipakai) }}/orang @endif
+                                                @if ($kb->harga_dipakai) — {{ $rupiah($kb->harga_dipakai) }}{{ __('/orang') }} @endif
                                             </option>
                                         @endforeach
                                     </select>

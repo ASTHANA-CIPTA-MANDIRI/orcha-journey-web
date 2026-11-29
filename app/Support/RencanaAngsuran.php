@@ -294,7 +294,7 @@ class RencanaAngsuran
             'label' => self::labelTermin((int) $berikutnya['urutan']),
             'kurang' => (int) $berikutnya['kurang'],
             'kurang_teks' => RincianBiaya::rupiah((int) $berikutnya['kurang']),
-            'jatuh_tempo_teks' => $berikutnya['jatuh_tempo']->locale('id')->translatedFormat('j F Y'),
+            'jatuh_tempo_teks' => $berikutnya['jatuh_tempo']->locale(app()->getLocale())->translatedFormat('j F Y'),
             'telat' => $berikutnya['status'] === 'telat',
         ];
     }

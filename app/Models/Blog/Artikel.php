@@ -193,7 +193,7 @@ class Artikel extends Model
      */
     public function getTanggalTerbitAttribute(): ?string
     {
-        return $this->terbit_pada?->locale('id')->translatedFormat('j F Y');
+        return $this->terbit_pada?->locale(app()->getLocale())->translatedFormat('j F Y');
     }
 
     /**

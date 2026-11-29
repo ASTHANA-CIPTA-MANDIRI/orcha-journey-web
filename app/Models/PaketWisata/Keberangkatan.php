@@ -206,20 +206,20 @@ class Keberangkatan extends Model
         $selesai = $this->tanggal_pulang;
 
         if (! $selesai || $selesai->isSameDay($mulai)) {
-            return $mulai->locale('id')->translatedFormat('j F Y');
+            return $mulai->locale(app()->getLocale())->translatedFormat('j F Y');
         }
 
         if ($mulai->isSameMonth($selesai) && $mulai->isSameYear($selesai)) {
-            return $mulai->locale('id')->translatedFormat('j').' – '
-                .$selesai->locale('id')->translatedFormat('j F Y');
+            return $mulai->locale(app()->getLocale())->translatedFormat('j').' – '
+                .$selesai->locale(app()->getLocale())->translatedFormat('j F Y');
         }
 
         if ($mulai->isSameYear($selesai)) {
-            return $mulai->locale('id')->translatedFormat('j F').' – '
-                .$selesai->locale('id')->translatedFormat('j F Y');
+            return $mulai->locale(app()->getLocale())->translatedFormat('j F').' – '
+                .$selesai->locale(app()->getLocale())->translatedFormat('j F Y');
         }
 
-        return $mulai->locale('id')->translatedFormat('j F Y').' – '
-            .$selesai->locale('id')->translatedFormat('j F Y');
+        return $mulai->locale(app()->getLocale())->translatedFormat('j F Y').' – '
+            .$selesai->locale(app()->getLocale())->translatedFormat('j F Y');
     }
 }

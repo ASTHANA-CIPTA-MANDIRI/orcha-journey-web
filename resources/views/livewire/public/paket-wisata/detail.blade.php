@@ -294,11 +294,11 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     // Menyebut berapa tanggal lain yang dibuka: satu tanggal
                                     // saja membuat pembaca yang tidak bisa di tanggal itu
                                     // berhenti membaca, padahal daftarnya ada di bawah.
-                                    ['o-calendar-days', 'Keberangkatan', $paket->jadwal_label
-                                        . (0 < $paket->jumlah_tanggal_lain ? ' (+'.$paket->jumlah_tanggal_lain.' tanggal lain)' : '')],
-                                    ['o-clock', 'Durasi', $paket->teks('duration')],
-                                    ['o-map-pin', 'Titik jemput', $paket->teks('titik_jemput')],
-                                    ['o-user-group', 'Minimal peserta', $paket->minimal_peserta > 1 ? $paket->minimal_peserta . ' orang' : null],
+                                    ['o-calendar-days', __('Keberangkatan'), $paket->jadwal_label
+                                        . (0 < $paket->jumlah_tanggal_lain ? ' '.__('(+:jumlah tanggal lain)', ['jumlah' => $paket->jumlah_tanggal_lain]) : '')],
+                                    ['o-clock', __('Durasi'), $paket->teks('duration')],
+                                    ['o-map-pin', __('Titik jemput'), $paket->teks('titik_jemput')],
+                                    ['o-user-group', __('Minimal peserta'), $paket->minimal_peserta > 1 ? __('Min. :jumlah orang', ['jumlah' => $paket->minimal_peserta]) : null],
                                 ], fn ($baris) => filled($baris[2]));
                             @endphp
 
@@ -371,7 +371,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                     <span class="block font-bold text-orcha-navy">{{ $kb->rentang_tanggal }}</span>
                                                     @if ($kb->harga_dipakai)
                                                         <span class="block text-sm text-slate-500">
-                                                            Rp {{ number_format($kb->harga_dipakai, 0, ',', '.') }}/orang
+                                                            Rp {{ number_format($kb->harga_dipakai, 0, ',', '.') }}{{ __('/orang') }}
                                                         </span>
                                                     @endif
                                                 </span>
