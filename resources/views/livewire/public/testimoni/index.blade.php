@@ -110,7 +110,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
         $semua = Testimoni::query()->tayang();
 
         return [
-            'testimonials' => Testimoni::query()->tayang()
+            'testimonials' => Testimoni::query()->tayang()->with('terjemahan')
                 ->when($this->search, fn ($q) => $q->where(fn ($sub) => $sub->where('customer_name', 'like', "%{$this->search}%")
                     ->orWhere('testimonial', 'like', "%{$this->search}%")))
                 ->when($this->rating, fn ($q) => $q->where('rating', (int) $this->rating))
@@ -247,7 +247,20 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                             </div>
 
                             <blockquote class="relative flex-1 text-sm leading-relaxed text-slate-600">
-                                “{{ $testimoni->testimonial }}”
+                                “{{ $testimoni->teks('testimonial') }}”
+
+                                {{-- Penanda terjemahan.
+                                     Kutipan langsung yang diterjemahkan WAJIB
+                                     mengaku dirinya terjemahan: pelanggan ini
+                                     menulis dalam Bahasa Indonesia, dan memajang
+                                     kalimat Inggris tanpa keterangan berarti
+                                     mengutipnya mengucapkan hal yang tidak
+                                     pernah ia ucapkan. --}}
+                                @if ($testimoni->sudahDiterjemahkan())
+                                    <span class="block mt-2 text-xs italic text-slate-400">
+                                        {{ __('Diterjemahkan dari Bahasa Indonesia') }}
+                                    </span>
+                                @endif
                             </blockquote>
 
                             {{-- Garis putus-putus, seirama garis sobek kartu biaya di

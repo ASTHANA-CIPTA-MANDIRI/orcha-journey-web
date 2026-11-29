@@ -247,7 +247,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
             'idSorot' => $idSorot,
             'destinations' => $destinations,
             'cars' => $cars,
-            'testimonials' => Testimoni::tayang()->latest('id')->limit(12)->get(),
+            'testimonials' => Testimoni::tayang()->with('terjemahan')->latest('id')->limit(12)->get(),
             'totalTestimoni' => Testimoni::tayang()->count(),
             'partners' => Partner::all(),
             'galleries' => $galleries,
@@ -1078,7 +1078,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                 // catatan di CSS: tinggi panggung dipatok ke kartu
                                 // terpanjang supaya halaman di bawahnya tidak melompat
                                 // tiap kali testimoni berganti.
-                                $terpanjang = $pilihan->sortByDesc(fn ($t) => mb_strlen((string) $t->testimonial))->first();
+                                $terpanjang = $pilihan->sortByDesc(fn ($t) => mb_strlen((string) $t->teks('testimonial')))->first();
                             @endphp
 
                             @if ($terpanjang)
@@ -1092,7 +1092,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                     <div class="p-5 sm:p-6">
                                         <span class="block font-serif text-4xl leading-none select-none text-orcha-toska-samar">&ldquo;</span>
                                         <p class="mt-1 text-[0.95rem] leading-relaxed sm:text-base text-orcha-navy">
-                                            {{ $terpanjang->testimonial }}
+                                            {{ $terpanjang->teks('testimonial') }}
                                         </p>
                                         <div class="flex items-center gap-3 pt-4 mt-5 border-t border-orcha-foam">
                                             <span class="w-10 h-10 rounded-full shrink-0 bg-orcha-toska"></span>
@@ -1116,7 +1116,7 @@ new #[Layout('components.layouts.guest')] #[Title('Orcha Journey — Open Trip, 
                                             class="block font-serif text-4xl leading-none select-none text-orcha-toska-samar">&ldquo;</span>
 
                                         <p class="mt-1 text-[0.95rem] leading-relaxed sm:text-base text-orcha-navy">
-                                            {{ $testimoni->testimonial }}
+                                            {{ $testimoni->teks('testimonial') }}
                                         </p>
 
                                         <figcaption class="flex items-center gap-3 pt-4 mt-5 border-t border-orcha-foam">

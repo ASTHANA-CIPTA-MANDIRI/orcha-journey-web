@@ -2,12 +2,37 @@
 
 namespace App\Models\Etalase;
 
+use App\Models\Concerns\PunyaTerjemahan;
+use App\Support\Bahasa;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Testimoni extends Model
 {
     use HasFactory;
+    use PunyaTerjemahan;
+
+    /*
+     | HANYA isi testimoninya. Nama penulisnya TIDAK pernah diterjemahkan —
+     | itu nama orang, bukan kalimat.
+     |
+     | Terjemahannya selalu DIBERI KETERANGAN di halaman (lihat
+     | sudahDiterjemahkan()), bukan dipajang seolah pelanggan menulisnya
+     | dalam bahasa Inggris. Ini kutipan langsung: menampilkan kalimat yang
+     | tidak pernah ia ucapkan sebagai ucapannya adalah salah, sebagus apa
+     | pun terjemahannya.
+     */
+    public array $kolomTerjemahan = [
+        'testimonial',
+    ];
+
+    /** Yang dibaca pengunjung sekarang hasil terjemahan? Dipakai untuk menandainya. */
+    public function sudahDiterjemahkan(): bool
+    {
+        return Bahasa::inggris()
+            && is_string($this->testimonial)
+            && $this->teks('testimonial') !== $this->testimonial;
+    }
 
     protected $table = 'tbl_testimoni';
 

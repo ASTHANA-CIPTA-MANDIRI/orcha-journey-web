@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Etalase\DestinationPopuler;
+use App\Models\Etalase\Testimoni;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\Terjemahan;
 use Illuminate\Console\Command;
@@ -33,6 +34,7 @@ class IsiTerjemahan extends Command
     private const MODEL = [
         DestinationPopuler::class,
         TravelPackage::class,
+        Testimoni::class,
     ];
 
     public function handle(): int

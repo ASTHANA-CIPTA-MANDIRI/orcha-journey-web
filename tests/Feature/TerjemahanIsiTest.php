@@ -2,6 +2,7 @@
 
 use App\Jobs\TerjemahkanBaris;
 use App\Models\Etalase\DestinationPopuler;
+use App\Models\Etalase\Testimoni;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\Terjemahan;
 use App\Services\Penerjemah;
@@ -220,4 +221,71 @@ test('berkas terjemahan katalog ada dan berupa JSON yang sah', function () {
 
     expect(json_last_error())->toBe(JSON_ERROR_NONE);
     expect($isi)->toBeArray()->not->toBeEmpty();
+});
+
+/*
+ | Testimoni yang diterjemahkan WAJIB mengaku dirinya terjemahan.
+ |
+ | Ini kutipan langsung. Pelanggan itu menulis dalam Bahasa Indonesia, dan
+ | memajang kalimat Inggris tanpa keterangan berarti mengutipnya mengucapkan
+ | sesuatu yang tidak pernah ia ucapkan — sebagus apa pun terjemahannya.
+ | Google Maps dan TripAdvisor memakai penanda yang sama, dan karena itu
+ | pembacanya tahu persis apa yang sedang ia baca.
+ |
+ | Yang BELUM diterjemahkan tidak boleh ikut ditandai: penanda pada kalimat
+ | yang memang aslinya justru menyesatkan ke arah sebaliknya.
+ */
+test('testimoni berbahasa Inggris ditandai sebagai terjemahan', function () {
+    $asli = 'Pelayanannya ramah sekali, tidak terburu-buru.';
+
+    $t = Testimoni::create([
+        'customer_name' => 'Pelanggan Uji',
+        'rating' => 5,
+        'testimonial' => $asli,
+        'status' => 'tayang',
+    ]);
+
+    $t->terjemahan()->create([
+        'kolom' => 'testimonial',
+        'bahasa' => 'en',
+        'teks' => 'The service was very friendly, and nothing felt rushed.',
+        'sidik_jari' => Terjemahan::sidikJari($asli),
+        'sumber' => 'manual',
+    ]);
+
+    $t->load('terjemahan');
+
+    app()->setLocale('id');
+    expect($t->teks('testimonial'))->toBe($asli);
+    expect($t->sudahDiterjemahkan())->toBeFalse();
+
+    app()->setLocale('en');
+    expect($t->teks('testimonial'))->toBe('The service was very friendly, and nothing felt rushed.');
+    expect($t->sudahDiterjemahkan())->toBeTrue();
+});
+
+test('testimoni yang belum diterjemahkan tidak ikut ditandai', function () {
+    $t = Testimoni::create([
+        'customer_name' => 'Pelanggan Uji Dua',
+        'rating' => 5,
+        'testimonial' => 'Belum ada terjemahannya sama sekali.',
+        'status' => 'tayang',
+    ]);
+
+    app()->setLocale('en');
+
+    expect($t->load('terjemahan')->teks('testimonial'))->toBe('Belum ada terjemahannya sama sekali.');
+    expect($t->sudahDiterjemahkan())->toBeFalse();
+});
+
+test('nama penulis testimoni tidak pernah diterjemahkan', function () {
+    $t = Testimoni::create([
+        'customer_name' => 'Budi Santoso',
+        'rating' => 5,
+        'testimonial' => 'Bagus sekali.',
+        'status' => 'tayang',
+    ]);
+
+    expect($t->kolomTerjemahan)->toBe(['testimonial']);
+    expect($t->kolomTerjemahan)->not->toContain('customer_name');
 });
