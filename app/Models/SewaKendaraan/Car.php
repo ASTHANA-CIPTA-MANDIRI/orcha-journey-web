@@ -199,7 +199,7 @@ class Car extends Model
             : (config("orcha.satuan_sewa.{$satuan}.satuan") ?? 'hari');
 
         $rincian = [[
-            'label' => $luarKota ? 'Tarif luar kota' : 'Tarif sewa',
+            'label' => $luarKota ? __('Tarif luar kota') : __('Tarif sewa'),
             'keterangan' => $this->kali($tarif, $durasi, $satuanKata),
             'jumlah' => (int) ($tarif * $durasi),
         ]];
@@ -217,7 +217,7 @@ class Car extends Model
         // dihitung bersama sopirnya.
         if ($denganSopir && ! $sopirTermasuk && $tarifSopir) {
             $rincian[] = [
-                'label' => 'Sopir',
+                'label' => __('Sopir'),
                 'keterangan' => $this->kali($tarifSopir, $hari, 'hari'),
                 'jumlah' => $tarifSopir * $hari,
             ];
@@ -234,7 +234,7 @@ class Car extends Model
             }
 
             $rincian[] = [
-                'label' => $pos['label'],
+                'label' => __($pos['label']),
                 'keterangan' => $this->kali((int) $pos['biaya'], $hari, 'hari'),
                 'jumlah' => (int) ($pos['biaya'] * $hari),
             ];
@@ -243,9 +243,39 @@ class Car extends Model
         return $rincian;
     }
 
+    /**
+     * Keterangan pengali satu baris, mis. "Rp 250.000 × 1 hari".
+     *
+     * Dirakit dari SATU kunci per bentuk, bukan dari potongan yang disambung:
+     * dalam Bahasa Inggris satuannya ikut berubah bentuk ("1 day" / "2 days"),
+     * dan kalimat yang dijahit per penggal tidak punya tempat untuk itu.
+     *
+     * Tunggal-jamak dipilih di PHP, BUKAN lewat trans_choice(): dengan
+     * APP_FALLBACK_LOCALE=en, trans_choice() pada locale 'id' jatuh ke en.json
+     * dan membuat halaman Indonesia ikut berbahasa Inggris (lihat BahasaTest).
+     *
+     * Kuncinya ditulis UTUH di sini, bukan disusun dari potongan nama satuan,
+     * supaya penjaga "kunci terjemahan menganggur" masih bisa menemukannya.
+     */
+    private const KETERANGAN_KALI = [
+        'jam' => [':harga × 1 jam', ':harga × :banyak jam'],
+        'hari' => [':harga × 1 hari', ':harga × :banyak hari'],
+        '× 12 jam' => [':harga × 1 × 12 jam', ':harga × :banyak × 12 jam'],
+    ];
+
     private function kali(int $satuanHarga, int $banyak, string $satuanKata): string
     {
-        return 'Rp '.number_format($satuanHarga, 0, ',', '.')." × {$banyak} {$satuanKata}";
+        $harga = 'Rp '.number_format($satuanHarga, 0, ',', '.');
+
+        // Satuan yang tidak dikenal dicetak apa adanya — lebih baik satu kata
+        // tidak ikut diterjemahkan daripada barisnya hilang sama sekali.
+        if (! isset(self::KETERANGAN_KALI[$satuanKata])) {
+            return $harga." × {$banyak} {$satuanKata}";
+        }
+
+        [$tunggal, $jamak] = self::KETERANGAN_KALI[$satuanKata];
+
+        return __($banyak === 1 ? $tunggal : $jamak, ['harga' => $harga, 'banyak' => $banyak]);
     }
 
     /**
@@ -742,9 +772,13 @@ class Car extends Model
 
     public function getLuarKotaLabelAttribute(): string
     {
+        // Dirakit dari kunci, bukan dari potongan yang disambung: harganya
+        // duduk di tempat berbeda dalam Bahasa Inggris. API dan layar admin
+        // berjalan pada locale 'id', jadi __() di sana memulangkan kuncinya
+        // sendiri — teksnya tetap Indonesia seperti sebelumnya.
         return $this->punya_tarif_luar_kota
-            ? 'Luar kota '.$this->rupiah((int) $this->harga_luar_kota).'/hari'
-            : 'Luar kota tarifnya sama';
+            ? __('Luar kota :harga/hari', ['harga' => $this->rupiah((int) $this->harga_luar_kota)])
+            : __('Luar kota tarifnya sama');
     }
 
     private function rupiah(int $angka): string

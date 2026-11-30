@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\PaketWisata\TravelPackage;
+use App\Models\SewaKendaraan\Car;
 use App\Models\Terjemahan;
 use App\Support\Bahasa;
 use Illuminate\Http\Request;
@@ -582,5 +583,51 @@ test('kartu pendaftaran & rincian biaya ikut bahasa halaman', function () {
     foreach ([' people', ' person ', 'deposit', 'date options'] as $bocor) {
         expect(str_contains($teksId, $bocor))
             ->toBeFalse("Halaman Indonesia kebocoran teks Inggris '{$bocor}'.");
+    }
+});
+
+/*
+ | Halaman sewa kendaraan: daftar tarif, pilihan wilayah, dan perkiraan biaya.
+ |
+ | Ketiganya merakit kalimat dari angka, config, dan accessor model — bentuk
+ | yang paling sering meninggalkan satu penggal tetap Indonesia. 30 Nov 2026
+ | halaman /en masih berbunyi "Per jam", "Paket 12 jam", "Rp 250.000 × 1 hari",
+ | "Dengan sopir", "Dalam kota", dan "Unit dikunci setelah uang muka masuk".
+ |
+ | Satuan ikut diperiksa bentuk tunggalnya: "1 days" terbaca seperti halaman
+ | setengah jadi, dan itulah yang muncul kalau satuannya cuma ditempel ke angka.
+ */
+test('halaman sewa kendaraan ikut bahasa halaman, termasuk bentuk tunggalnya', function () {
+    $unit = Car::create([
+        'name' => 'Sigra R Deluxe',
+        'brand' => 'Daihatsu',
+        'type' => 'mobil',
+        'transmission' => 'Manual',
+        'capacity' => 7,
+        'price_per_day' => 250000,
+        'harga_per_jam' => 40000,
+        'harga_12_jam' => 200000,
+        'harga_sopir' => 150000,
+        'is_available' => true,
+        'transmisi_tersedia' => ['Manual', 'Matic'],
+    ]);
+
+    $bersih = fn (string $html) => preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html)));
+
+    $en = $bersih($this->get('/en/book-vehicle?unit='.$unit->uuid)->assertOk()->getContent());
+
+    foreach (['Per jam', 'Paket 12 jam', 'Per hari', 'Dengan sopir', 'Lepas kunci',
+        'Dalam kota', 'Luar kota', 'Titik penjemputan', 'Tarif sewa', ' hari ', ' jam '] as $sisa) {
+        expect(str_contains($en, $sisa))->toBeFalse("Halaman Inggris masih memuat '{$sisa}'.");
+    }
+
+    // "1 days" tidak boleh ada; bentuk jamak untuk angka lain tetap boleh.
+    expect(preg_match('/(?<![0-9])1 days\b/', $en))->toBe(0, 'Halaman Inggris menulis "1 days".');
+
+    $idn = $bersih($this->get('/sewa-kendaraan/pesan?unit='.$unit->uuid)->assertOk()->getContent());
+
+    foreach ([' day ', ' days ', 'With a driver', 'Self-drive', 'In town', 'Rental rate'] as $bocor) {
+        expect(str_contains($idn, $bocor))->toBeFalse("Halaman Indonesia kebocoran teks Inggris '{$bocor}'.");
     }
 });

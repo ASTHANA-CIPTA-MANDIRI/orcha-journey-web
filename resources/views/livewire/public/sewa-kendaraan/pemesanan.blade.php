@@ -738,7 +738,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                                 <option wire:key="unit-{{ $item->uuid }}" value="{{ $item->uuid }}"
                                                     @selected($unit === $item->uuid)>
                                                     {{ $item->name }} · {{ $item->transmisi_label }} ·
-                                                    {{ $rupiah($item->price_per_day) }}/hari
+                                                    {{ $rupiah($item->price_per_day) }}{{ __('/hari') }}
                                                 </option>
                                             @endforeach
                                         </optgroup>
@@ -762,13 +762,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                                     @php
                                         $barisTarif = [
-                                            ['jam', 'Per jam', $mobil->harga_per_jam],
-                                            ['12jam', 'Paket 12 jam', $mobil->harga_12_jam],
-                                            ['hari', 'Per hari', $mobil->price_per_day],
+                                            ['jam', __('Per jam'), $mobil->harga_per_jam],
+                                            ['12jam', __('Paket 12 jam'), $mobil->harga_12_jam],
+                                            ['hari', __('Per hari'), $mobil->price_per_day],
                                         ];
 
                                         if ($mobil->punya_tarif_luar_kota) {
-                                            $barisTarif[] = ['luar', 'Luar kota per hari', $mobil->harga_luar_kota];
+                                            $barisTarif[] = ['luar', __('Luar kota per hari'), $mobil->harga_luar_kota];
                                         }
 
                                         // Tarif yang dipakai mengikuti pilihan wilayah lebih
@@ -817,8 +817,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                                         $sudahDihitung = $posWilayah
                                             ->filter(fn ($pos) => $pos['termasuk'])
-                                            ->map(fn ($pos) => $pos['label']
-                                                . ($pos['biaya'] > 0 ? ' +' . $rupiah($pos['biaya']) . '/hari' : ''))
+                                            ->map(fn ($pos) => __($pos['label'])
+                                                . ($pos['biaya'] > 0 ? ' +' . $rupiah($pos['biaya']) . __('/hari') : ''))
                                             ->values();
 
                                         $dibayarSendiri = $posWilayah
@@ -951,7 +951,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                         @foreach ($satuanTersedia as $kunci => $info)
                                             <option wire:key="satuan-{{ $kunci }}" value="{{ $kunci }}"
                                                 @selected($satuan === $kunci)>
-                                                {{ $info['label'] }}
+                                                {{ __($info['label']) }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -973,7 +973,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                          Tombol naik-turun bawaan disembunyikan supaya tidak
                                          bertumpuk dengan tulisan satuannya. --}}
                                     @php
-                                        $satuanTeks = config('orcha.satuan_sewa')[$satuan]['satuan'] ?? 'hari';
+                                        $satuanTeks = __(config('orcha.satuan_sewa')[$satuan]['satuan'] ?? 'hari');
                                     @endphp
 
                                     <div class="relative">
@@ -1021,7 +1021,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <fieldset>
                                 <legend class="label-orcha">{{ __('Wilayah perjalanan') }} <x-wajib /></legend>
                                 <div class="grid grid-cols-2 gap-2">
-                                    @foreach ([[false, 'Dalam kota'], [true, 'Luar kota']] as [$nilai, $label])
+                                    @foreach ([[false, __('Dalam kota')], [true, __('Luar kota')]] as [$nilai, $label])
                                         <label class="pilihan-centang">
                                             <input type="radio" class="sr-only" value="{{ $nilai ? 1 : 0 }}"
                                                 wire:model.live="luarKota" @checked((bool) $luarKota === $nilai)>
@@ -1050,7 +1050,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                 <div class="p-4 mt-3 space-y-2 text-xs rounded-2xl bg-orcha-foam/60 text-slate-500">
                                     <p class="flex items-start gap-2">
                                         <x-heroicon-o-map class="w-4 h-4 mt-px shrink-0 text-orcha-ocean" />
-                                        <span>{{ config('orcha.wilayah_sewa.dalam_kota') }}</span>
+                                        <span>{{ __(config('orcha.wilayah_sewa.dalam_kota')) }}</span>
                                     </p>
 
                                     @if ($mobil)
@@ -1059,7 +1059,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                             <span>
                                                 {{ $mobil->luar_kota_label }}
                                                 @if ($luarKota)
-                                                    · dihitung harian
+                                                    · {{ __('dihitung harian') }}
                                                 @endif
                                             </span>
                                         </p>
@@ -1071,7 +1071,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     <p class="flex items-start gap-2">
                                         <x-heroicon-o-chat-bubble-left-right
                                             class="w-4 h-4 mt-px shrink-0 text-slate-400" />
-                                        <span>{{ config('orcha.wilayah_sewa.catatan') }}</span>
+                                        <span>{{ __(config('orcha.wilayah_sewa.catatan')) }}</span>
                                     </p>
                                 </div>
                             </fieldset>
@@ -1079,7 +1079,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <fieldset>
                                 <legend class="label-orcha">{{ __('Kebutuhan sopir') }} <x-wajib /></legend>
                                 <div class="grid grid-cols-2 gap-2">
-                                    @foreach ([['ya', 'Dengan sopir'], ['tidak', 'Lepas kunci']] as [$nilai, $label])
+                                    @foreach ([['ya', __('Dengan sopir')], ['tidak', __('Lepas kunci')]] as [$nilai, $label])
                                         @if ($nilai === 'tidak' && $mobil && ! $mobil->lepas_kunci)
                                             <span class="pilihan-centang opacity-50 cursor-not-allowed">
                                                 <span class="kotak" aria-hidden="true"></span>
@@ -1128,7 +1128,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
                                     <label for="sk-lokasi" class="label-orcha">
-                                        {{ $bersopir ? 'Titik penjemputan' : 'Lokasi pengantaran unit' }}
+                                        {{ $bersopir ? __('Titik penjemputan') : __('Lokasi pengantaran unit') }}
                                         <x-wajib />
                                     </label>
                                     <div class="usul-bungkus">
@@ -1244,7 +1244,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     <p class="peta-rute-baris">
                                         <span class="peta-noktah peta-noktah-a"></span>
                                         <span class="{{ $peta['jemput'] ?? null ? '' : 'kosong' }}">
-                                            {{ $peta['jemput']['nama'] ?? ($lokasiAntar ?: 'Titik jemput belum diisi') }}
+                                            {{ $peta['jemput']['nama'] ?? ($lokasiAntar ?: __('Titik jemput belum diisi')) }}
                                         </span>
                                     </p>
 
@@ -1252,7 +1252,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                         <p class="peta-rute-baris">
                                             <span class="peta-noktah peta-noktah-b"></span>
                                             <span class="{{ $peta['tujuan'] ?? null ? '' : 'kosong' }}">
-                                                {{ $peta['tujuan']['nama'] ?? ($tujuan ?: 'Tujuan belum diisi') }}
+                                                {{ $peta['tujuan']['nama'] ?? ($tujuan ?: __('Tujuan belum diisi')) }}
                                             </span>
                                         </p>
                                     @endif
@@ -1416,9 +1416,27 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                 </p>
                                 @if ($mobil)
                                     <p class="mt-1 text-sm text-slate-300">
-                                        {{ $mobil->name }} · {{ $durasi }}
-                                        {{ config('orcha.satuan_sewa')[$satuan]['satuan'] ?? 'hari' }}
-                                        · {{ $denganSopir === 'ya' ? 'dengan sopir' : 'lepas kunci' }}
+                                        {{-- Tunggal-jamak dipilih di PHP: "1 days" terbaca
+                                             seperti halaman setengah jadi. Bukan trans_choice()
+                                             — lihat catatannya di Car::kali(). --}}
+                                        @php
+                                            // Kunci ditulis UTUH, bukan disusun dari nama satuan:
+                                            // penjaga "kunci terjemahan menganggur" mencarinya
+                                            // sebagai teks, dan kunci yang dirakit saat jalan
+                                            // tidak pernah terlihat olehnya.
+                                            $bentukLama = [
+                                                'jam' => ['1 jam', ':banyak jam'],
+                                                'hari' => ['1 hari', ':banyak hari'],
+                                                '× 12 jam' => ['1 × 12 jam', ':banyak × 12 jam'],
+                                            ];
+                                            $kataSatuan = config('orcha.satuan_sewa')[$satuan]['satuan'] ?? 'hari';
+                                            [$tunggal, $jamak] = $bentukLama[$kataSatuan] ?? $bentukLama['hari'];
+                                            $lamaTeks = (int) $durasi === 1
+                                                ? __($tunggal)
+                                                : __($jamak, ['banyak' => $durasi]);
+                                        @endphp
+                                        {{ $mobil->name }} · {{ $lamaTeks }}
+                                        · {{ $denganSopir === 'ya' ? __('dengan sopir') : __('lepas kunci') }}
                                     </p>
                                 @endif
                             </div>
@@ -1472,7 +1490,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
 
                             <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Cara kerjanya') }}</h2>
                             <ol class="mt-4 space-y-3 text-sm text-slate-600">
-                                @foreach (['Anda kirim pemesanan lewat formulir ini.', 'Kami cek ketersediaan unit pada tanggal tersebut.', 'Rincian biaya final dikirim lewat WhatsApp.', 'Unit dikunci setelah uang muka masuk.'] as $i => $langkah)
+                                @foreach ([
+                                    __('Anda kirim pemesanan lewat formulir ini.'),
+                                    __('Kami cek ketersediaan unit pada tanggal tersebut.'),
+                                    __('Rincian biaya final dikirim lewat WhatsApp.'),
+                                    __('Unit dikunci setelah uang muka masuk.'),
+                                ] as $i => $langkah)
                                     <li class="flex gap-3">
                                         <span
                                             class="flex items-center justify-center w-6 h-6 text-xs font-bold text-white rounded-full shrink-0 bg-orcha-ocean">{{ $i + 1 }}</span>
