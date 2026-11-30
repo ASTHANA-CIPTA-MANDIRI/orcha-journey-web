@@ -21,6 +21,22 @@ return Application::configure(basePath: dirname(__DIR__))
             'bahasa' => AturBahasa::class,
         ]);
 
+        /*
+         | Tiap halaman web MENYEBUTKAN bahasanya, tidak mewarisi.
+         |
+         | Sebelum ini hanya grup /en yang memasang 'bahasa'; halaman Indonesia
+         | bergantung pada APP_LOCALE yang kebetulan 'id'. Satu setLocale('en')
+         | yang tertinggal dari permintaan lain — atau APP_LOCALE yang berganti
+         | di satu lingkungan — membuat SELURUH halaman Indonesia menyajikan
+         | teks Inggris tanpa satu pun galat. Terlihat 30 Nov 2026 saat uji yang
+         | memuat /en lalu halaman Indonesia pada proses yang sama: kartunya
+         | berbunyi "Minimal berangkat 6 people".
+         |
+         | Ditaruh di grup web, jadi 'bahasa:en' milik grup /en tetap menang
+         | karena middleware grup berjalan sesudah ini.
+         */
+        $middleware->appendToGroup('web', AturBahasa::class);
+
         // Header keamanan untuk SELURUH jawaban, termasuk berkas dan API —
         // bukan hanya halaman web. Lihat alasannya di kelasnya.
         $middleware->append(HeaderKeamanan::class);

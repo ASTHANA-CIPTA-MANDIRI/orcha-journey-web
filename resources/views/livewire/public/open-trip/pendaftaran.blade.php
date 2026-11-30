@@ -897,7 +897,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                  isian terbaca saling bertentangan. --}}
                                             @php
                                                 $tanggalPaket = 0 < $paket->jumlah_tanggal_lain
-                                                    ? ($paket->jumlah_tanggal_lain + 1).' pilihan tanggal'
+                                                    ? __(':jumlah pilihan tanggal', ['jumlah' => $paket->jumlah_tanggal_lain + 1])
                                                     : $paket->jadwal_label;
                                             @endphp
                                             {{ $paket->teks('name') }}{{ $tanggalPaket ? ' · ' . $tanggalPaket : '' }}
@@ -971,7 +971,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                                  yang sedang dipesan orang ini. --}}
                                             <dd class="nilai-fakta">
                                                 {{ $this->keberangkatanTerpilih()?->rentang_tanggal
-                                                    ?? ($paketTerpilih->jadwal_label ?? 'Menyusul, akan kami kabari') }}</dd>
+                                                    ?? ($paketTerpilih->jadwal_label ?? __('Menyusul, akan kami kabari')) }}</dd>
                                             </div>
                                         </div>
 
@@ -982,7 +982,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                             <div class="min-w-0">
                                                 <dt class="label-fakta">{{ __('Titik jemput') }}</dt>
                                                 <dd class="nilai-fakta">
-                                                    {{ $paketTerpilih->titik_jemput ?? 'Dikonfirmasi tim kami' }}</dd>
+                                                    {{ $paketTerpilih->teks('titik_jemput') ?: __('Dikonfirmasi tim kami') }}</dd>
                                             </div>
                                         </div>
 
@@ -992,7 +992,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                             </span>
                                             <div class="min-w-0">
                                                 <dt class="label-fakta">{{ __('Durasi') }}</dt>
-                                                <dd class="nilai-fakta">{{ $paketTerpilih->duration ?? '—' }}</dd>
+                                                <dd class="nilai-fakta">{{ $paketTerpilih->teks('duration') ?: '—' }}</dd>
                                             </div>
                                         </div>
 
@@ -1002,7 +1002,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                             </span>
                                             <div class="min-w-0">
                                                 <dt class="label-fakta">{{ __('Minimal berangkat') }}</dt>
-                                                <dd class="nilai-fakta">{{ $paketTerpilih->minimal_peserta }} orang</dd>
+                                                <dd class="nilai-fakta">{{ (int) $paketTerpilih->minimal_peserta === 1 ? __('1 orang') : __(':jumlah orang', ['jumlah' => $paketTerpilih->minimal_peserta]) }}</dd>
                                             </div>
                                         </div>
                                     </dl>
@@ -1023,15 +1023,29 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                     @endphp
 
                                     <div class="kaki-ditetapkan">
+                    {{-- Dirakit dari SATU kunci utuh, bukan potongan kalimat yang
+                         disambung di markah: dalam Bahasa Inggris tanggalnya duduk di
+                         tempat lain ("no later than <tgl>"), dan kalimat yang dijahit
+                         per penggal memaksa terjemahannya mengikuti urutan Indonesia.
+                         Tanggalnya ditebalkan lewat :tanggal yang sudah berisi tag. --}}
                                     <p class="catatan-ditetapkan">
-                                        Uang muka {{ $dp }}% saat pemesanan, pelunasan paling lambat
+                                        @php
+                                            $tebal = fn ($t) => '<strong class="text-orcha-navy">'.e($t).'</strong>';
+                                        @endphp
                                         @if ($batasBayar)
-                                            <strong class="text-orcha-navy">
-                                                {{ $batasBayar->translatedFormat('j F Y') }}
-                                            </strong> (H-{{ $pelunasan }}).
+                                            {!! __('Uang muka :dp% saat pemesanan, pelunasan paling lambat :tanggal (H-:hari).', [
+                                                'dp' => $dp,
+                                                'tanggal' => $tebal($batasBayar->locale(app()->getLocale())->translatedFormat('j F Y')),
+                                                'hari' => $pelunasan,
+                                            ]) !!}
                                         @else
-                                            <strong class="text-orcha-navy">H-{{ $pelunasan }}</strong>
-                                            sebelum tanggal keberangkatan yang Anda pilih.
+                                            {!! __('Uang muka :dp% saat pemesanan, pelunasan paling lambat :hari sebelum tanggal keberangkatan yang Anda pilih.', [
+                                                'dp' => $dp,
+                                                // "H-5" singkatan Indonesia; dalam Inggris jadi
+                                                // "5 days". Dirakit lewat kunci sendiri supaya
+                                                // tetap bisa ditebalkan utuh.
+                                                'hari' => $tebal(__('H-:n', ['n' => $pelunasan])),
+                                            ]) !!}
                                         @endif
                                     </p>
 
@@ -1084,7 +1098,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
                                     <label for="d-email" class="label-orcha">{{ __('Email') }} <span
-                                            class="font-normal text-slate-400">(opsional)</span></label>
+                                            class="font-normal text-slate-400">{{ __('(opsional)') }}</span></label>
                                     <input id="d-email" type="email" wire:model="email" maxlength="150"
                                         placeholder="{{ __('nama@email.com') }}"
                                         class="isian-orcha @error('email') isian-galat @enderror">
@@ -1116,7 +1130,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                             <div>
                                 <label for="d-rujukan" class="label-orcha">
                                     {{ __('Kode rujukan') }}
-                                    <span class="font-normal text-slate-400">(opsional)</span>
+                                    <span class="font-normal text-slate-400">{{ __('(opsional)') }}</span>
                                 </label>
                                 <input id="d-rujukan" type="text" maxlength="32"
                                     wire:model.live.debounce.500ms="kodeRujukan"
@@ -1217,8 +1231,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                         </div>
 
                                         <p class="angka-dp">{{ $biaya['dp_teks'] }}</p>
-                                        <p class="catatan-dp">Paling lambat {{ $biaya['dp_batas_jam'] }} jam setelah
-                                            pendaftaran ini.</p>
+                                        <p class="catatan-dp">
+                                            {{ __('Paling lambat :jam jam setelah pendaftaran ini.', ['jam' => $biaya['dp_batas_jam']]) }}</p>
                                     </div>
 
                                     <dl class="mt-3">
@@ -1229,8 +1243,16 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                              barisnya jadi terbaca seperti tiga angka bertumpuk. --}}
                                         <div class="baris-biaya">
                                             <dt>{{ __('Total biaya') }}
+                                                {{-- Dua kunci, dipilih di PHP — BUKAN trans_choice.
+
+                                                     trans_choice() pada locale 'id' jatuh ke en.json
+                                                     (APP_FALLBACK_LOCALE=en) dan memulangkan bentuk
+                                                     Inggris, sehingga halaman Indonesia ikut berbunyi
+                                                     "6 people". __() tidak begitu: kuncinya sendiri
+                                                     yang dipulangkan, dan kunci di sini memang kalimat
+                                                     Indonesianya. --}}
                                                 <span class="ket-biaya">{{ $biaya['satuan_teks'] }} ×
-                                                    {{ $biaya['orang'] }} orang</span>
+                                                    {{ $biaya['orang'] === 1 ? __('1 orang') : __(':jumlah orang', ['jumlah' => $biaya['orang']]) }}</span>
                                             </dt>
                                             <dd>{{ $biaya['total_teks'] }}</dd>
                                         </div>
@@ -1240,8 +1262,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                                              satu-satunya yang punya tenggat selain DP. --}}
                                         <div class="baris-biaya">
                                             <dt>{{ __('Sisa pelunasan') }}
-                                                <span class="ket-biaya">paling lambat H-{{ $biaya['pelunasan_hari'] }}
-                                                    sebelum berangkat</span>
+                                                <span class="ket-biaya">
+                                                    {{ __('paling lambat :hari sebelum berangkat', ['hari' => __('H-:n', ['n' => $biaya['pelunasan_hari']])]) }}</span>
                                             </dt>
                                             <dd>{{ $biaya['sisa_teks'] }}</dd>
                                         </div>
@@ -1358,7 +1380,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
                             <div>
                                 <label for="d-catatan" class="label-orcha">{{ __('Catatan tambahan') }} <span
-                                        class="font-normal text-slate-400">(opsional)</span></label>
+                                        class="font-normal text-slate-400">{{ __('(opsional)') }}</span></label>
                                 <textarea id="d-catatan" rows="4" wire:model="catatan" maxlength="1000"
                                     placeholder="{{ __('Misalnya ada peserta anak-anak, lansia, atau permintaan khusus.') }}"
                                     class="isian-orcha @error('catatan') isian-galat @enderror"></textarea>
@@ -1396,7 +1418,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
 
                             <p class="text-sm text-slate-500">
                                 {{ __('Kolom bertanda') }} <x-wajib /> {{ __('wajib diisi. Yang bertulis') }}
-                                <span class="font-semibold">(opsional)</span> {{ __('boleh dikosongkan.') }}
+                                <span class="font-semibold">{{ __('(opsional)') }}</span> {{ __('boleh dikosongkan.') }}
                             </p>
 
                             {{-- btn-orcha-sun, tombol ajakan utama yang dipakai beranda —
@@ -1425,7 +1447,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                         <div class="panel-orcha reveal">
                             <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Setelah mendaftar') }}</h2>
                             <ol class="mt-4 space-y-4">
-                                @foreach ([['Konfirmasi kursi', 'Kami cek ketersediaan lalu menghubungi Anda lewat WhatsApp.'], ['Riwayat kesehatan', 'Tiap peserta mengisi formulir kesehatan memakai kode pendaftaran.'], ['Uang muka & pelunasan', "Kursi dikunci setelah DP $dp% masuk. Pelunasan paling lambat H-$pelunasan sebelum keberangkatan."], ['Berangkat', 'Jam kumpul di titik jemput dikirim H-1 sebelum keberangkatan.']] as $i => [$judul, $isi])
+                                @foreach ([
+                                    [__('Konfirmasi kursi'), __('Kami cek ketersediaan lalu menghubungi Anda lewat WhatsApp.')],
+                                    [__('Riwayat kesehatan'), __('Tiap peserta mengisi formulir kesehatan memakai kode pendaftaran.')],
+                                    [__('Uang muka & pelunasan'), __('Kursi dikunci setelah DP :dp% masuk. Pelunasan paling lambat H-:hari sebelum keberangkatan.', ['dp' => $dp, 'hari' => $pelunasan])],
+                                    [__('Berangkat'), __('Jam kumpul di titik jemput dikirim H-1 sebelum keberangkatan.')],
+                                ] as $i => [$judul, $isi])
                                     <li class="flex gap-3">
                                         {{-- .ubin-toska, bukan gradasi sky->ocean.
 

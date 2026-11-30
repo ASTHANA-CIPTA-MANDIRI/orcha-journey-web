@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\PaketWisata\TravelPackage;
+use App\Models\Terjemahan;
 use App\Support\Bahasa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\Finder\Finder;
 
 /*
  | Dua bahasa, dua alamat.
@@ -476,3 +479,108 @@ test('formulir Inggris punya kendali yang sama dengan versi Indonesianya', funct
     ['/lacak-pesanan', '/en/track-order'],
     ['/kontak', '/en/contact'],
 ]);
+
+/*
+ | trans_choice() TIDAK boleh dipakai di tampilan publik.
+ |
+ | APP_FALLBACK_LOCALE=en, dan kedua penolong ini berperilaku berbeda saat
+ | kuncinya tidak ada di locale yang sedang dipakai:
+ |
+ |   app()->setLocale('id');
+ |   __(':jumlah orang')          → ":jumlah orang"   (kuncinya sendiri — benar)
+ |   trans_choice(':jumlah orang') → ":jumlah people"  (jatuh ke en.json — SALAH)
+ |
+ | Akibatnya halaman INDONESIA ikut berbunyi Inggris: 22 Nov 2026 kartu
+ | pendaftaran sempat menulis "Minimal berangkat 6 people" dan "× 1 person".
+ | Tidak ada galat yang menandainya — halaman tetap 200, hanya satu frasa yang
+ | salah bahasa, di tempat yang jarang dibaca ulang.
+ |
+ | Bentuk jamak Inggris tetap bisa dibuat: pilih KUNCI-nya di PHP
+ | (`$n === 1 ? __('1 orang') : __(':jumlah orang', [...])`), karena dua-duanya
+ | lewat __() yang memulangkan kuncinya sendiri di halaman Indonesia.
+ */
+test('tampilan publik tidak memakai trans_choice', function () {
+    $pelanggar = [];
+
+    foreach (Finder::create()
+        ->files()->in(resource_path('views'))->name('*.blade.php') as $berkas) {
+        $jalur = str_replace(resource_path('views').'/', '', $berkas->getPathname());
+
+        // Layar admin tidak pernah berganti bahasa, jadi tidak terkena.
+        if (str_starts_with($jalur, 'livewire/admin/') || str_starts_with($jalur, 'pdf/')) {
+            continue;
+        }
+
+        /*
+         | Komentar DIBUANG lebih dulu.
+         |
+         | Catatan yang menjelaskan aturan ini sendiri memuat kata
+         | "trans_choice()", dan pemeriksaan yang membaca berkas apa adanya
+         | menuduh berkas yang justru sudah benar.
+         */
+        $isi = preg_replace(['/\{\{--.*?--\}\}/s', '~/\*.*?\*/~s', '~//[^\n]*~'], '', $berkas->getContents());
+
+        if (str_contains($isi, 'trans_choice(')) {
+            $pelanggar[] = $jalur;
+        }
+    }
+
+    expect($pelanggar)->toBe([], "trans_choice() membuat halaman Indonesia memakai teks Inggris. Berkas:\n- "
+        .implode("\n- ", $pelanggar));
+});
+
+/*
+ | Kartu "Ditetapkan Orcha Journey" dan rincian biaya ikut bahasa halaman.
+ |
+ | Keduanya merakit kalimat dari angka dan isi katalog, bukan dari satu kunci
+ | utuh — bentuk yang paling sering meninggalkan satu penggal tetap Indonesia
+ | (durasi "2 hari 1 malam", "6 orang", "H-5", "paling lambat 24 jam").
+ */
+test('kartu pendaftaran & rincian biaya ikut bahasa halaman', function () {
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Bahasa Kartu',
+        'category' => 'open_trip',
+        'price' => 675000,
+        'status' => 'terbit',
+        'duration' => '2 hari 1 malam',
+        'titik_jemput' => 'Jogja, Magelang, Wonosobo',
+        'minimal_peserta' => 6,
+    ]);
+
+    // Durasi & titik jemput adalah ISI katalog: versi Inggrisnya hidup di
+    // tbl_terjemahan, bukan di lang/en.json.
+    foreach ([['duration', '2 days 1 night'], ['titik_jemput', 'Jogja, Magelang, Wonosobo']] as [$kolom, $en]) {
+        $paket->terjemahan()->create([
+            'kolom' => $kolom,
+            'bahasa' => 'en',
+            'teks' => $en,
+            'sidik_jari' => Terjemahan::sidikJari($paket->{$kolom}),
+            'sumber' => 'manual',
+        ]);
+    }
+
+    /*
+     | <script> dibuang DULU, bukan hanya tag-nya.
+     |
+     | strip_tags() menyisakan ISI skrip, dan komentar di dalamnya memuat kata
+     | Indonesia ("// cara orang Indonesia membaca nomor ponsel") — pemeriksaan
+     | yang melewatkannya menuduh halaman yang sudah seluruhnya Inggris.
+     */
+    $bersih = fn (string $html) => preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html)));
+
+    $teks = $bersih($this->get('/en/register?paket='.$paket->uuid)->assertOk()->getContent());
+
+    foreach ([' orang', ' hari ', ' malam', 'paling lambat', 'sebelum berangkat', '(opsional)', 'pilihan tanggal'] as $sisa) {
+        expect(str_contains($teks, $sisa))
+            ->toBeFalse("Halaman Inggris masih memuat '{$sisa}'.");
+    }
+
+    $teksId = $bersih($this->get('/pendaftaran-open-trip?paket='.$paket->uuid)->assertOk()->getContent());
+
+    // Arah sebaliknya: halaman Indonesia tidak boleh kebocoran kata Inggris.
+    foreach ([' people', ' person ', 'deposit', 'date options'] as $bocor) {
+        expect(str_contains($teksId, $bocor))
+            ->toBeFalse("Halaman Indonesia kebocoran teks Inggris '{$bocor}'.");
+    }
+});
