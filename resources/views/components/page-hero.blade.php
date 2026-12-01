@@ -6,6 +6,7 @@
     'posisi' => 'center',
     'gambarPenuh' => null,
     'kelas' => '',
+    'sorotan' => true,
 ])
 
 {{-- Kepala halaman untuk semua halaman informasi (FAQ, ketentuan, testimoni).
@@ -114,15 +115,24 @@
 
              Berdiri DI LUAR kolom tulisan supaya ketiganya muat satu baris;
              di dalam kolom selebar 36rem butir ketiga turun ke baris kedua. --}}
-        <div class="flex flex-wrap items-center max-w-3xl gap-x-8 gap-y-3 mt-9">
-            @foreach ([['paper-airplane', __('Destinasi pilihan')], ['user-group', __('Itinerary per rombongan')], ['shield-check', __('Berangkat tanpa repot')]] as [$ikon, $teks])
-                <span class="flex items-center gap-2.5 text-sm text-slate-500">
-                    <span class="gelembung-ikon !w-9 !h-9 !rounded-xl">
-                        <x-dynamic-component :component="'heroicon-s-' . $ikon" class="w-4 h-4" />
+        {{-- Bisa dimatikan lewat :sorotan="false".
+
+             Ketiganya janji umum Orcha Journey, dan itu tepat di halaman yang
+             memang memperkenalkan Orcha. Di halaman yang isinya SATU hal
+             tertentu — sebuah artikel, misalnya — janji yang tidak ada
+             hubungannya dengan tulisan itu justru mendorong keterangan yang
+             benar-benar menjelaskan isinya turun ke bawah layar. --}}
+        @if ($sorotan)
+            <div class="flex flex-wrap items-center max-w-3xl gap-x-8 gap-y-3 mt-9">
+                @foreach ([['paper-airplane', __('Destinasi pilihan')], ['user-group', __('Itinerary per rombongan')], ['shield-check', __('Berangkat tanpa repot')]] as [$ikon, $teks])
+                    <span class="flex items-center gap-2.5 text-sm text-slate-500">
+                        <span class="gelembung-ikon !w-9 !h-9 !rounded-xl">
+                            <x-dynamic-component :component="'heroicon-s-' . $ikon" class="w-4 h-4" />
+                        </span>
+                        {{ $teks }}
                     </span>
-                    {{ $teks }}
-                </span>
-            @endforeach
-        </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 </section>

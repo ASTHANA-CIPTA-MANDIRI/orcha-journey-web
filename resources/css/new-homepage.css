@@ -2987,13 +2987,69 @@ input[type="radio"] {
     letter-spacing: -.015em; margin: .9rem 0;
 }
 
+/*
+   Artikel sebagai PANEL, sebangun dengan tiap bagian di beranda.
+
+   Sampulnya dibiarkan merapat ke tepi panel: foto yang dipilih untuk dilihat
+   kehilangan separuh dampaknya kalau dikurung lagi oleh padding panel, dan
+   bidang krem setebal 3rem di sekelilingnya membuat panel terbaca sebagai
+   bingkai, bukan sebagai halaman.
+*/
+.orc-art-panel {
+    padding-top: clamp(1.1rem, 2.4vw, 2rem);
+}
+
+.orc-art-panel .orc-art-sampul {
+    margin-left: calc(-1 * clamp(1.35rem, 3.4vw, 3rem));
+    margin-right: calc(-1 * clamp(1.35rem, 3.4vw, 3rem));
+    border-radius: 0;
+    box-shadow: none;
+}
+
+@media (min-width: 640px) {
+    .orc-art-panel .orc-art-sampul {
+        margin-left: 0;
+        margin-right: 0;
+        border-radius: 18px;
+        box-shadow: 0 12px 30px rgba(17, 51, 43, .10);
+    }
+}
+
+/*
+   Keterangan artikel sebagai UBIN, bukan deretan tulisan abu-abu.
+
+   Sebagai lima potong teks sejajar, barisnya terbaca sebagai satu kalimat
+   panjang yang terputus-putus — dan kategorinya, satu-satunya yang bisa
+   diklik, tenggelam di antaranya. Sebagai ubin, tiap keterangan punya
+   batasnya sendiri dan yang bisa ditekan terlihat memang bisa ditekan.
+*/
 .orc-art-meta {
-    display: flex; flex-wrap: wrap; gap: 1.2rem;
-    color: #64748b; font-size: .88rem;
+    display: flex; flex-wrap: wrap; gap: .5rem;
+    color: #64748b; font-size: .82rem;
     padding-bottom: 1.3rem; border-bottom: 1px solid var(--color-orcha-foam);
     margin-bottom: 1.6rem;
 }
-.orc-art-meta span { display: inline-flex; align-items: center; gap: .4rem; }
+
+.orc-art-meta span,
+.orc-art-meta .orc-art-kat-tautan {
+    display: inline-flex; align-items: center; gap: .45rem;
+    padding: .34rem .75rem;
+    border-radius: 999px;
+    background: var(--color-orcha-foam);
+    border: 1px solid #ece3d6;
+    white-space: nowrap;
+}
+
+.orc-art-meta .orc-art-kat-tautan {
+    background: #fff6e6;
+    border-color: #f3dfbb;
+    transition: background .18s ease, border-color .18s ease;
+}
+
+.orc-art-meta .orc-art-kat-tautan:hover {
+    background: #ffeccb;
+    border-color: var(--color-orcha-amber);
+}
 .orc-art-kat-tautan {
     display: inline-flex; align-items: center; gap: .4rem;
     color: var(--color-orcha-amber); font-weight: 700; text-decoration: none;

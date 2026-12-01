@@ -121,7 +121,11 @@ new #[Layout('components.layouts.guest')] class extends Component
          lagi oleh {{ $eyebrow }} di dalam komponennya. Yang tercetak di layar
          "TIPS &AMP; PERSIAPAN". Atribut terikat melewatkan nilainya apa adanya,
          jadi pengodeannya terjadi satu kali saja. --}}
+    {{-- Subjudulnya ringkasan artikel ini, bukan janji umum Orcha: di kepala
+         halaman yang isinya satu tulisan tertentu, kalimat yang menjelaskan
+         tulisan itulah yang paling berguna dibaca lebih dulu. --}}
     <x-page-hero :title="$a->teks('judul')" :eyebrow="$a->kategori_label ? __($a->kategori_label) : 'Blog'"
+        :subtitle="$a->ringkasan_tampil" :sorotan="false"
         image="images/HERO/blog.webp" posisi="center 88%" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -139,7 +143,13 @@ new #[Layout('components.layouts.guest')] class extends Component
             <div class="orc-art-kisi">
 
                 {{-- ============ ARTIKEL ============ --}}
-                <article>
+                {{-- panel-orcha, sama seperti tiap bagian di beranda.
+
+                     Sebelumnya artikelnya berdiri langsung di atas latar
+                     halaman sementara kolom sampingnya berupa panel melayang
+                     — sisi kiri terbaca seperti halaman yang belum selesai
+                     dirancang, padahal isinya justru yang utama. --}}
+                <article class="panel-orcha reveal orc-art-panel">
                     {{-- Judul dan kategori TIDAK diulang di sini — keduanya sudah
                          dipegang hero di atas. Mengulangnya berarti dua <h1> di
                          satu halaman, dan mesin pencari harus menebak sendiri
@@ -160,7 +170,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                             <time datetime="{{ $a->terbit_pada?->toDateString() }}">{{ $a->tanggal_terbit }}</time>
                         </span>
                         <span><x-bi-clock class="w-4 h-4" /> {{ $a->lama_baca === 1 ? __('1 menit baca') : __(':n menit baca', ['n' => $a->lama_baca]) }}</span>
-                        <span><x-bi-eye class="w-4 h-4" /> {{ number_format($a->dilihat, 0, ',', '.') }}x dilihat</span>
+                        <span><x-bi-eye class="w-4 h-4" /> {{ __(':n x dilihat', ['n' => number_format($a->dilihat, 0, ',', '.')]) }}</span>
                     </div>
 
                     {{-- Sampul di DALAM artikel, bukan sebagai latar hero.
