@@ -86,11 +86,52 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
             'alasan' => 'required|in:' . implode(',', array_keys(config('orcha.alasan_pembatalan'))),
             'penjelasan' => 'nullable|string|max:1000',
             'jumlahDibatalkan' => 'required|integer|min:1|max:60',
-            'bank' => 'required|string|max:60',
-            'nomorRekening' => 'required|string|min:6|max:40|regex:/^[0-9\-\s]+$/',
-            'atasNama' => 'required|string|min:3|max:120',
+            /*
+             | Rekening hanya diminta bila MEMANG ada yang dikirim.
+             |
+             | Pada pembatalan mendadak potongannya 100% dan kembaliannya nol —
+             | meminta nomor rekening di situ berarti menyuruh orang mengetik
+             | tiga medan yang tidak akan pernah dipakai, tepat saat ia baru tahu
+             | uangnya hangus. Admin pun menerima nomor rekening yang harus
+             | diabaikan, dan harus membuka tiap pengajuan untuk tahu mana yang
+             | sebenarnya memindahkan uang.
+             |
+             | Diperiksa ULANG di server, bukan hanya disembunyikan di layar:
+             | medan yang tersembunyi tetap bisa dikirim dari peramban.
+             */
+            'bank' => $this->adaPengembalian() ? 'required|string|max:60' : 'nullable|string|max:60',
+            'nomorRekening' => $this->adaPengembalian()
+                ? 'required|string|min:6|max:40|regex:/^[0-9\-\s]+$/'
+                : 'nullable|string|max:40',
+            'atasNama' => $this->adaPengembalian() ? 'required|string|min:3|max:120' : 'nullable|string|max:120',
             'setuju' => 'accepted',
         ];
+    }
+
+    /**
+     * Adakah uang yang benar-benar kembali bila dibatalkan hari ini?
+     *
+     * Dipakai di dua tempat yang harus sepakat: aturan validasi dan tampilan.
+     * Kalau keduanya menghitungnya sendiri-sendiri, suatu saat layar
+     * menyembunyikan rekening sementara server masih mewajibkannya — dan yang
+     * dibaca pengunjung hanyalah "nomor rekening wajib diisi" untuk medan yang
+     * tidak ada di layarnya.
+     *
+     * Belum ada pesanan = dianggap ADA pengembalian: lebih baik meminta yang
+     * tidak perlu daripada diam-diam melepas syarat pada pesanan yang justru
+     * mengembalikan uang.
+     */
+    public function adaPengembalian(): bool
+    {
+        $pesanan = PemilikPesanan::cariTerbatas($this->kode, $this->empatDigit, request()->ip());
+
+        if (! $pesanan) {
+            return true;
+        }
+
+        $perkiraan = \App\Support\PerkiraanPotongan::untuk($pesanan);
+
+        return $perkiraan === null || ($perkiraan['kembali'] ?? 0) > 0;
     }
 
     protected function validationAttributes(): array
@@ -175,9 +216,20 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
             'alasan' => $this->alasan,
             'penjelasan' => $this->penjelasan ?: null,
             'jumlah_dibatalkan' => $this->jumlahDibatalkan,
-            'bank' => $this->bank,
-            'nomor_rekening' => $this->nomorRekening,
-            'atas_nama_rekening' => $this->atasNama,
+            /*
+             | Tanpa pengembalian, ketiganya disimpan KOSONG — bukan string
+             | kosong, dan bukan sisa isian otomatis.
+             |
+             | atasNama diisikan sendiri dari nama pemesan (lihat isi otomatis
+             | di atas), jadi tanpa penegasan ini baris pembatalan berakhir
+             | punya "atas nama" tanpa bank dan tanpa nomor: bentuk yang
+             | terbaca seperti data rekening yang separuh hilang. Null di
+             | ketiganya membuat admin bisa membedakan "tidak perlu dikirim"
+             | dari "rekeningnya belum lengkap" hanya dengan melihat barisnya.
+             */
+            'bank' => $this->adaPengembalian() ? ($this->bank ?: null) : null,
+            'nomor_rekening' => $this->adaPengembalian() ? ($this->nomorRekening ?: null) : null,
+            'atas_nama_rekening' => $this->adaPengembalian() ? ($this->atasNama ?: null) : null,
         ]);
 
         $pesanan = $pembatalan->pesanan();
@@ -271,6 +323,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
             // pertama pada tiap pembatalan. Dijawab di layar ini, bukan sehari
             // kemudian lewat WhatsApp.
             'perkiraan' => \App\Support\PerkiraanPotongan::untuk($pesanan),
+            // Satu sumber untuk layar: aturan validasi memakai penolong yang sama.
+            'adaPengembalian' => $this->adaPengembalian(),
             'daftarAlasan' => config('orcha.alasan_pembatalan'),
             // Tangga yang ditampilkan mengikuti jenis pesanannya. Menampilkan
             // tangga open trip kepada penyewa kendaraan bukan sekadar keliru
@@ -558,6 +612,14 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
                             <hr class="border-orcha-foam">
 
+                            {{-- Rekening hanya ditanyakan bila MEMANG ada yang dikirim.
+
+                                 Pada pembatalan mendadak potongannya 100% dan kembaliannya
+                                 nol. Meminta nomor rekening di situ berarti menyuruh orang
+                                 mengetik tiga medan yang tidak akan pernah dipakai, tepat
+                                 saat ia baru tahu uangnya hangus — dan admin menerima nomor
+                                 rekening yang harus diabaikan. --}}
+                            @if ($adaPengembalian)
                             <div>
                                 <h2 class="text-xl font-bold font-heading text-orcha-navy">{{ __('Rekening Pengembalian') }}</h2>
 
@@ -594,14 +656,42 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                     @enderror
                                 </div>
                             </div>
+                            @else
+                                {{-- Tanpa pengembalian, mengabari TETAP berguna — dan
+                                     alasannya harus tertulis, kalau tidak orang menutup
+                                     halaman ini dan pergi tanpa kabar. Kebijakan Orcha
+                                     sendiri membedakan "batal" dari "tidak datang tanpa
+                                     kabar"; yang kedua tidak menolong siapa pun. --}}
+                                <div class="p-5 rounded-2xl bg-orcha-foam/60">
+                                    <p class="text-sm font-bold text-orcha-navy">{{ __('Tidak ada dana yang kembali untuk tanggal ini') }}</p>
+                                    <p class="mt-1 text-sm text-slate-600">
+                                        {{ __('Karena itu rekening tidak kami minta. Mengabari kami tetap penting: kursi Anda dilepas, dan tim tidak menunggu Anda di titik jemput.') }}
+                                    </p>
+                                    <p class="mt-3 text-sm text-slate-600">
+                                        {{ __('Masih ingin berangkat di tanggal lain? Menjadwalkan ulang hampir selalu lebih baik daripada membatalkan — tanyakan dulu sebelum mengirim formulir ini.') }}
+                                    </p>
+                                    <a href="{{ $wa(__('Halo Orcha Journey, saya ingin menanyakan penjadwalan ulang trip saya.')) }}"
+                                        target="_blank" rel="noopener noreferrer"
+                                        class="mt-3 btn-orcha btn-orcha-outline !py-2 !text-sm">
+                                        <x-bi-whatsapp class="w-4 h-4" />
+                                        {{ __('Tanya Penjadwalan Ulang') }}
+                                    </a>
+                                </div>
+                            @endif
 
                             <label class="flex items-start gap-3 text-sm cursor-pointer text-slate-600">
                                 <input type="checkbox" wire:model="setuju" required
                                     class="mt-0.5 w-5 h-5 rounded border-orcha-foam text-orcha-ocean focus:ring-orcha-sky">
                                 <span>
-                                    <x-wajib /> {{ __('Saya memahami bahwa besaran pengembalian mengikuti') }}
-                                    <a href="{{ tautan('kebijakan-pengembalian') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan & Pengembalian Dana') }}</a>{{ __(', dan perhitungannya dihitung dari tanggal pengajuan ini diterima.') }}
+                                    @if ($adaPengembalian)
+                                        <x-wajib /> {{ __('Saya memahami bahwa besaran pengembalian mengikuti') }}
+                                        <a href="{{ tautan('kebijakan-pengembalian') }}"
+                                            class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan & Pengembalian Dana') }}</a>{{ __(', dan perhitungannya dihitung dari tanggal pengajuan ini diterima.') }}
+                                    @else
+                                        <x-wajib /> {{ __('Saya memahami bahwa pembatalan pada tanggal ini TIDAK mendapat pengembalian dana, sesuai') }}
+                                        <a href="{{ tautan('kebijakan-pengembalian') }}"
+                                            class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan & Pengembalian Dana') }}</a>.
+                                    @endif
                                 </span>
                             </label>
                             @error('setuju')
@@ -612,7 +702,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
                             <button type="submit" class="w-full btn-orcha btn-orcha-primary"
                                 wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="ajukan">{{ __('Ajukan Pembatalan') }}</span>
+                                <span wire:loading.remove wire:target="ajukan">{{ $adaPengembalian ? __('Ajukan Pembatalan') : __('Beri Tahu Kami Batal') }}</span>
                                 <span wire:loading wire:target="ajukan">{{ __('Mengirim…') }}</span>
                             </button>
                         </form>
