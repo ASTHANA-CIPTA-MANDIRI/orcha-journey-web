@@ -903,3 +903,70 @@ test('layar pendaftaran berhasil ikut bahasa halaman', function (string $bahasa,
     ['id', ['uang muka 30%', 'mengunci kursi Anda', 'H-5'], ['deposit to hold', '5 days before departure']],
     ['en', ['a 30% deposit', 'to hold your seats', '5 days before departure'], ['uang muka', 'H-5', 'mengunci kursi']],
 ]);
+
+/*
+ | Halaman pembatalan: tangga pengembalian & langkah lanjutan ikut bahasa.
+ |
+ | Isinya datang dari config('orcha.pengembalian'), bukan ditulis di Blade —
+ | bentuk yang paling mudah terlewat saat menerjemahkan halaman, karena
+ | mencari teksnya di berkas tampilan tidak akan menemukan apa pun. Seluruh
+ | kartu "Besaran pengembalian" dan "Yang terjadi setelah ini" sempat tetap
+ | Indonesia di /en.
+ */
+test('kartu pengembalian di halaman pembatalan ikut bahasa halaman', function (string $alamat, array $harus, array $terlarang) {
+    $bersih = fn (string $html) => html_entity_decode(preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html))));
+
+    $teks = $bersih($this->get($alamat)->assertOk()->getContent());
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di {$alamat}.");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("{$alamat} masih memuat '{$kata}'.");
+    }
+})->with([
+    ['/pembatalan', ['sebelum keberangkatan', 'Tim kami memeriksa data pemesanan', '(opsional)'],
+        ['before departure', 'Our team checks your booking', '(optional)']],
+    ['/en/cancellation', ['before departure', 'Our team checks your booking', '(optional)'],
+        ['sebelum keberangkatan', 'Tim kami memeriksa', '(opsional)']],
+]);
+
+/*
+ | "&" tidak boleh terkodekan dua kali.
+ |
+ | Kuncinya sempat ditulis 'Kebijakan Pembatalan &amp; Pengembalian Dana'.
+ | {{ }} mengodekannya SEKALI LAGI, jadi yang terbaca pengunjung
+ | "Cancellation &amp; Refund Policy" — mentah, di tengah kalimat persetujuan
+ | yang justru paling perlu terbaca jelas. Halamannya tetap 200.
+ */
+test('tanda & di halaman pembatalan tidak terkodekan dua kali', function (string $alamat) {
+    $html = $this->get($alamat)->assertOk()->getContent();
+
+    expect(str_contains($html, '&amp;amp;'))->toBeFalse("Ada & yang terkodekan dua kali di {$alamat}.");
+    expect(html_entity_decode(strip_tags($html)))->toContain('&');
+})->with(['/pembatalan', '/en/cancellation']);
+
+/*
+ | Kode pesanan & empat digit WhatsApp berdampingan.
+ |
+ | Keduanya satu kunci yang sama — tidak ada gunanya mengisi salah satu saja.
+ | Ditumpuk ke bawah, keduanya terbaca seperti dua langkah berurutan.
+ */
+test('kode pesanan dan empat digit berada dalam satu baris', function () {
+    $isi = file_get_contents(resource_path('views/livewire/public/open-trip/pembatalan.blade.php'));
+
+    $awal = strpos($isi, 'id="pb-kode"');
+    $akhir = strpos($isi, 'id="pb-digit"');
+
+    expect($awal)->toBeGreaterThan(0)->and($akhir)->toBeGreaterThan($awal);
+
+    // Keduanya harus berada di dalam SATU pembungkus grid dua kolom.
+    $sebelum = substr($isi, 0, $awal);
+    $grid = strrpos($sebelum, 'sm:grid-cols-2');
+
+    expect($grid)->toBeGreaterThan(0, 'Kode pesanan tidak berada di dalam grid dua kolom.');
+    expect(strpos($isi, 'sm:grid-cols-2', $awal))->toBeGreaterThan($akhir,
+        'Empat digit keluar dari grid yang sama dengan kode pesanan.');
+});

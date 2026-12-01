@@ -343,39 +343,59 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                             </div>
 
                             <div>
-                                <label for="pb-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
-                                <input id="pb-kode" type="text" wire:model.live.debounce.500ms="kode" required
-                                    maxlength="20" placeholder="{{ __('OT-1408-A7K3 atau SK-1608-ZGAN') }}"
-                                    class="uppercase isian-orcha @error('kode') isian-galat @enderror">
-                                @error('kode')
-                                    <p class="galat-orcha">{{ $message }}</p>
-                                @enderror
-                                <p class="mt-2 text-xs text-slate-500">
-                                    {{ __('Kode ada di email dan tanda terima yang Anda terima saat memesan — diawali') }}
-                                    <strong>OT-</strong> {{ __('untuk open trip,') }} <strong>SK-</strong> {{ __('untuk sewa kendaraan.') }}
-                                </p>
+                                {{-- Kode dan empat digit BERDAMPINGAN.
 
-                                {{-- Kunci kedua.
+                                     Keduanya satu kunci yang sama: tidak ada gunanya mengisi
+                                     salah satu saja, dan tidak ada yang bisa dicari sebelum
+                                     dua-duanya terisi. Ditumpuk ke bawah, keduanya terbaca
+                                     seperti dua langkah berurutan — pengisi mengetik kode,
+                                     menunggu sesuatu terjadi, lalu baru menemukan isian
+                                     kedua di bawahnya. Bersebelahan, hubungan itu terlihat
+                                     sejak pandangan pertama.
 
-                                     Kode saja tidak cukup: siapa pun yang menebaknya bisa
-                                     melihat nama, trip, dan tanggal berangkat orang lain, lalu
-                                     mengajukan pembatalan berikut rekening tujuan dananya
-                                     sendiri. Empat digit terakhir nomor sendiri dipilih karena
-                                     pemiliknya selalu tahu tanpa perlu mencari, sedangkan
-                                     penebak kode tidak. --}}
-                                <div class="mt-5">
-                                    <label for="pb-digit" class="label-orcha">
-                                        {{ __('4 digit terakhir WhatsApp Anda') }} <x-wajib />
-                                    </label>
-                                    <input id="pb-digit" type="text" inputmode="numeric" required
-                                        wire:model.live.debounce.500ms="empatDigit" maxlength="4" placeholder="7890"
-                                        class="isian-orcha tracking-[.5em] font-bold max-w-[9rem] @error('empatDigit') isian-galat @enderror">
-                                    @error('empatDigit')
-                                        <p class="galat-orcha">{{ $message }}</p>
-                                    @enderror
-                                    <p class="mt-2 text-xs text-slate-500">
-                                        {{ __('Nomor yang Anda pakai saat memesan. Contoh: untuk 0812-3456-') }}<strong>7890</strong>{{ __(', isi') }} <strong>7890</strong>.
-                                    </p>
+                                     Di layar sempit grid-nya kembali satu kolom sendiri. --}}
+                                <div class="grid gap-5 sm:grid-cols-2 sm:items-start">
+                                    <div>
+                                        <label for="pb-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
+                                        <input id="pb-kode" type="text" wire:model.live.debounce.500ms="kode" required
+                                            maxlength="20" placeholder="{{ __('OT-1408-A7K3 atau SK-1608-ZGAN') }}"
+                                            class="uppercase isian-orcha @error('kode') isian-galat @enderror">
+                                        @error('kode')
+                                            <p class="galat-orcha">{{ $message }}</p>
+                                        @enderror
+                                        <p class="mt-2 text-xs text-slate-500">
+                                            {{ __('Kode ada di email dan tanda terima yang Anda terima saat memesan — diawali') }}
+                                            <strong>OT-</strong> {{ __('untuk open trip,') }} <strong>SK-</strong> {{ __('untuk sewa kendaraan.') }}
+                                        </p>
+                                    </div>
+
+                                    {{-- Kunci kedua.
+
+                                         Kode saja tidak cukup: siapa pun yang menebaknya bisa
+                                         melihat nama, trip, dan tanggal berangkat orang lain, lalu
+                                         mengajukan pembatalan berikut rekening tujuan dananya
+                                         sendiri. Empat digit terakhir nomor sendiri dipilih karena
+                                         pemiliknya selalu tahu tanpa perlu mencari, sedangkan
+                                         penebak kode tidak. --}}
+                                    <div>
+                                        <label for="pb-digit" class="label-orcha">
+                                            {{ __('4 digit terakhir WhatsApp Anda') }} <x-wajib />
+                                        </label>
+                                        {{-- Mengisi lebar kolomnya, tidak lagi dipatok 9rem:
+                                             sebagai kotak kecil di samping isian kode yang
+                                             selebar kolom, keduanya tidak lagi terbaca sejajar.
+                                             Angkanya ditengahkan supaya kotak selebar itu tetap
+                                             terbaca sebagai isian empat digit. --}}
+                                        <input id="pb-digit" type="text" inputmode="numeric" required
+                                            wire:model.live.debounce.500ms="empatDigit" maxlength="4" placeholder="7890"
+                                            class="text-center isian-orcha tracking-[.5em] font-bold @error('empatDigit') isian-galat @enderror">
+                                        @error('empatDigit')
+                                            <p class="galat-orcha">{{ $message }}</p>
+                                        @enderror
+                                        <p class="mt-2 text-xs text-slate-500">
+                                            {{ __('Nomor yang Anda pakai saat memesan. Contoh: untuk 0812-3456-') }}<strong>7890</strong>{{ __(', isi') }} <strong>7890</strong>.
+                                        </p>
+                                    </div>
                                 </div>
 
                                 @if ($pesanan)
@@ -472,7 +492,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <div>
                                     <label for="pb-email" class="label-orcha">{{ __('Email') }} <span
-                                            class="font-normal text-slate-400">(opsional)</span></label>
+                                            class="font-normal text-slate-400">{{ __('(opsional)') }}</span></label>
                                     <input id="pb-email" type="email" wire:model="email" maxlength="150"
                                         placeholder="{{ __('nama@email.com') }}"
                                         class="isian-orcha @error('email') isian-galat @enderror">
@@ -523,7 +543,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
                             <div>
                                 <label for="pb-penjelasan" class="label-orcha">{{ __('Penjelasan singkat') }} <span
-                                        class="font-normal text-slate-400">(opsional)</span></label>
+                                        class="font-normal text-slate-400">{{ __('(opsional)') }}</span></label>
                                 <textarea id="pb-penjelasan" rows="4" wire:model="penjelasan" maxlength="1000"
                                     placeholder="{{ __('Ceritakan situasinya agar tim kami bisa mempertimbangkan dengan tepat.') }}"
                                     class="isian-orcha @error('penjelasan') isian-galat @enderror"></textarea>
@@ -577,7 +597,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                 <span>
                                     <x-wajib /> {{ __('Saya memahami bahwa besaran pengembalian mengikuti') }}
                                     <a href="{{ tautan('kebijakan-pengembalian') }}"
-                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan &amp; Pengembalian Dana') }}</a>{{ __(', dan perhitungannya dihitung dari tanggal pengajuan ini diterima.') }}
+                                        class="font-semibold text-orcha-ocean hover:underline">{{ __('Kebijakan Pembatalan & Pengembalian Dana') }}</a>{{ __(', dan perhitungannya dihitung dari tanggal pengajuan ini diterima.') }}
                                 </span>
                             </label>
                             @error('setuju')
@@ -607,11 +627,18 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                      kalimatnya sendiri tidak memberi tahu apa-apa. --}}
                                 @foreach ($tanggaPengembalian as $baris)
                                     <div class="p-3 rounded-2xl bg-orcha-foam/60">
-                                        <p class="text-xs text-slate-500">{{ $baris['batas'] }}</p>
+                                        <p class="text-xs text-slate-500">{{ __($baris['batas']) }}</p>
+                                        {{-- strtolower() HANYA untuk Bahasa Indonesia.
+
+                                             Kalimatnya dirakit "Potongan " + potongan, jadi
+                                             huruf besarnya diturunkan supaya menyambung. Dalam
+                                             Bahasa Inggris kuncinya kalimat utuh, dan
+                                             menurunkan hurufnya di sana merusak kata yang
+                                             memang berawalan kapital. --}}
                                         <p class="text-sm font-bold text-orcha-navy">
-                                            Potongan {{ strtolower($baris['potongan']) }}
+                                            {{ __('Potongan :potongan', ['potongan' => \App\Support\Bahasa::inggris() ? __($baris['potongan']) : strtolower(__($baris['potongan']))]) }}
                                         </p>
-                                        <p class="text-xs text-slate-500">Kembali: {{ $baris['kembali'] }}</p>
+                                        <p class="text-xs text-slate-500">{{ __('Kembali: :nilai', ['nilai' => __($baris['kembali'])]) }}</p>
                                     </div>
                                 @endforeach
                             </div>
@@ -623,7 +650,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                 @foreach ($aturanDasar as $aturan)
                                     <li class="flex gap-2">
                                         <span class="font-bold text-orcha-ocean">•</span>
-                                        <span>{{ $aturan }}</span>
+                                        <span>{{ __($aturan) }}</span>
                                     </li>
                                 @endforeach
                             </ul>
@@ -633,22 +660,27 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                     @foreach ($catatanSewa as $catatan)
                                         <li class="flex gap-2">
                                             <span class="text-orcha-ocean">•</span>
-                                            <span>{{ $catatan }}</span>
+                                            <span>{{ __($catatan) }}</span>
                                         </li>
                                     @endforeach
                                 </ul>
                             @endif
 
                             <p class="mt-4 text-xs text-slate-500">
-                                Dihitung dari tanggal pengajuan diterima, bukan tanggal pengajuan lisan.
-                                {{ $sewa ? 'Jaraknya dihitung ke waktu mulai sewa.' : '' }}
+                                {{ __('Dihitung dari tanggal pengajuan diterima, bukan tanggal pengajuan lisan.') }}
+                                {{ $sewa ? __('Jaraknya dihitung ke waktu mulai sewa.') : '' }}
                             </p>
                         </div>
 
                         <div class="panel-orcha reveal">
                             <h2 class="text-lg font-bold font-heading text-orcha-navy">{{ __('Yang terjadi setelah ini') }}</h2>
                             <ol class="mt-4 space-y-3 text-sm text-slate-600">
-                                @foreach (['Tim kami memeriksa data pemesanan Anda.', 'Kami kirim perhitungan pengembalian lewat WhatsApp.', 'Setelah Anda setujui, dana diproses ke rekening yang dicantumkan.', "Dana masuk paling lambat $prosesHari hari kerja."] as $i => $langkah)
+                                @foreach ([
+                                    __('Tim kami memeriksa data pemesanan Anda.'),
+                                    __('Kami kirim perhitungan pengembalian lewat WhatsApp.'),
+                                    __('Setelah Anda setujui, dana diproses ke rekening yang dicantumkan.'),
+                                    __('Dana masuk paling lambat :hari hari kerja.', ['hari' => $prosesHari]),
+                                ] as $i => $langkah)
                                     <li class="flex gap-3">
                                         <span
                                             class="flex items-center justify-center w-6 h-6 text-xs font-bold text-white rounded-full shrink-0 bg-orcha-ocean">{{ $i + 1 }}</span>
