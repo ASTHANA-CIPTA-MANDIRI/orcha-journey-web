@@ -385,7 +385,7 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                         <div class="sm:col-span-3">
                             <label for="ts-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                             <input id="ts-kode" type="text" wire:model="kode" maxlength="30"
-                                placeholder="OT-3108-K7QMXV" class="uppercase isian-orcha @error('kode') isian-galat @enderror">
+                                placeholder="OT-3108-K7QMXV" class="uppercase orcha-kode isian-orcha @error('kode') isian-galat @enderror">
                             @error('kode')
                                 <p class="galat-orcha">{{ $message }}</p>
                             @enderror
@@ -454,4 +454,6 @@ new #[Layout('components.layouts.guest')] #[Title('Testimoni Pelanggan — Orcha
                 @endif
             </div>
     </div>
+    {{-- Perapi isian: kode pesanan diberi tanda hubungnya sambil diketik. --}}
+    <x-skrip-isian />
 </div>

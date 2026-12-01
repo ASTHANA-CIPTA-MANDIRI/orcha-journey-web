@@ -93,7 +93,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
 @endphp
 
 <div>
-    <x-page-hero :title="__('Lacak Pesanan')" eyebrow="Open Trip & Sewa Kendaraan"
+    <x-page-hero :title="__('Lacak Pesanan')" :eyebrow="__('Open Trip & Sewa Kendaraan')"
         subtitle="{{ __('Lihat status pesanan, sisa tagihan, dan pembayaran yang sudah masuk — tanpa perlu bertanya lewat WhatsApp.') }}"
         image="images/HERO/form-konfirmasi-pembayaran.webp" />
 
@@ -120,7 +120,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                     <div class="sm:col-span-6">
                         <label for="lp-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                         <input id="lp-kode" type="text" wire:model="kode" maxlength="30"
-                            placeholder="{{ __('OT-3108-K7QMXV atau SK-3108-B2MQXV') }}" class="uppercase isian-orcha">
+                            placeholder="{{ __('OT-3108-K7QMXV atau SK-3108-B2MQXV') }}" class="uppercase orcha-kode isian-orcha">
                     </div>
 
                     <div class="sm:col-span-3">
@@ -348,4 +348,6 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
             @endif
         </div>
     </div>
+    {{-- Perapi isian: kode pesanan diberi tanda hubungnya sambil diketik. --}}
+    <x-skrip-isian />
 </div>

@@ -3,6 +3,7 @@
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
 use App\Support\PemilikPesanan;
+use Symfony\Component\Finder\Finder;
 
 /*
  | Kode pesanan yang diketik apa adanya tetap ketemu.
@@ -65,6 +66,62 @@ test('pesanan ketemu walau kodenya diketik tanpa tanda hubung', function () {
     // Empat digit yang salah tetap ditolak: penormal kode tidak boleh
     // melonggarkan kunci keduanya.
     expect(PemilikPesanan::cari($tanpaHubung, '1111'))->toBeNull();
+});
+
+/*
+ | SETIAP isian kode pesanan memakai perapi yang sama.
+ |
+ | Halamannya ada lima dan berumur berbeda-beda; tiga di antaranya terlewat
+ | saat perapi ini dipasang, dan tidak ada yang menandainya — isiannya tetap
+ | tergambar, hanya tanda hubungnya tidak pernah muncul. Uji ini mencarinya
+ | sendiri lewat markah, jadi isian kode yang ditambahkan nanti ikut terjaring
+ | tanpa perlu diingat.
+ */
+test('setiap isian kode pesanan memakai perapi dan memuat skripnya', function () {
+    $akar = resource_path('views/livewire/public');
+    $kurang = [];
+    $ditemukan = 0;
+
+    foreach (Finder::create()->files()->in($akar)->name('*.blade.php') as $berkas) {
+        $isi = $berkas->getContents();
+
+        // Isian kode dikenali dari wire:model-nya, bukan dari nama berkasnya.
+        if (! preg_match('/<input[^>]*wire:model[^"]*="kode"[^>]*>/s', $isi, $cocok)) {
+            continue;
+        }
+
+        $ditemukan++;
+        $jalur = str_replace($akar.'/', '', $berkas->getPathname());
+
+        if (! str_contains($cocok[0], 'orcha-kode')) {
+            $kurang[] = $jalur.' → isiannya belum memakai kelas orcha-kode';
+        }
+
+        /*
+         | Partial dipakai oleh halaman lain, jadi skripnya dimuat di sana.
+         | Kelas tanpa skrip adalah kegagalan paling sunyi di sini: markahnya
+         | benar, perapinya tidak pernah jalan.
+         */
+        $pemuat = str_contains($jalur, 'partials/')
+            ? implode('', array_map('file_get_contents', glob($akar.'/open-trip/*.blade.php')))
+            : $isi;
+
+        if (! str_contains($pemuat, '<x-skrip-isian />')) {
+            $kurang[] = $jalur.' → halamannya tidak memuat <x-skrip-isian />';
+        }
+    }
+
+    /*
+     | Penjaga bagi penjaganya.
+     |
+     | Kalau markahnya berubah bentuk sampai regex di atas berhenti cocok, uji
+     | ini akan LULUS tanpa memeriksa apa pun — bentuk kegagalan yang paling
+     | berbahaya pada uji penyapu seperti ini.
+     */
+    expect($ditemukan)->toBeGreaterThanOrEqual(4,
+        'Isian kode pesanan tidak ditemukan sama sekali — pemindainya yang rusak, bukan halamannya.');
+
+    expect($kurang)->toBe([], "Isian kode yang belum ikut perapi:\n  ".implode("\n  ", $kurang));
 });
 
 test('isian kode memakai perapi, dan halamannya memuat skripnya', function (string $berkas, string $isian) {

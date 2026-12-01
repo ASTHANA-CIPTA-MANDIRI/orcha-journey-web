@@ -348,7 +348,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 @endphp
 
 <div>
-    <x-page-hero :title="__('Pengajuan Pembatalan')" eyebrow="Formulir Pembatalan"
+    <x-page-hero :title="__('Pengajuan Pembatalan')" :eyebrow="__('Formulir Pembatalan')"
         subtitle="{{ __('Ajukan pembatalan open trip maupun sewa kendaraan di sini. Besaran pengembalian dana mengikuti jarak waktu pembatalan terhadap tanggal keberangkatan atau tanggal mulai sewa.') }}"
         image="images/HERO/pengajuan-pembatalan.webp" posisi="center 100%" />
 

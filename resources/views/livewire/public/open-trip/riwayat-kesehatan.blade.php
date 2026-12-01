@@ -2,6 +2,7 @@
 
 use App\Services\DokuCheckout;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Support\PemilikPesanan;
 use App\Models\OpenTrip\RiwayatKesehatan;
 use App\Support\KirimPemberitahuan;
 use App\Support\SalinanPelanggan;
@@ -70,7 +71,7 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
 
     public function mount(): void
     {
-        $this->kode = strtoupper((string) request()->query('kode', ''));
+        $this->kode = PemilikPesanan::rapikanKode(request()->query('kode', ''));
 
         // Tautan yang dibagikan ketua rombongan sudah membawa nama pesertanya,
         // jadi yang membuka tinggal mengisi data kesehatannya sendiri.
@@ -119,8 +120,11 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
             return null;
         }
 
+        // rapikanKode(), bukan strtoupper(trim()): kode yang diketik tanpa
+        // tanda hubung tidak pernah cocok pada pencocokan persis, dan yang
+        // dibaca pengisi cuma "kode itu belum cocok" — seolah kodenya salah.
         $daftar = PendaftaranOpenTrip::with('paket')
-            ->where('kode', strtoupper(trim((string) $this->kode)))
+            ->where('kode', PemilikPesanan::rapikanKode($this->kode))
             ->first();
 
         if (! $daftar || ! in_array($daftar->status, self::SUDAH_BAYAR, true)) {
@@ -152,7 +156,7 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
              | kondisi peserta sebelum berangkat.
              */
             'kode' => ['required', 'string', 'max:20', function ($atribut, $nilai, $gagal) {
-                $daftar = PendaftaranOpenTrip::where('kode', strtoupper(trim((string) $nilai)))->first();
+                $daftar = PendaftaranOpenTrip::where('kode', PemilikPesanan::rapikanKode($nilai))->first();
 
                 if (! $daftar) {
                     return $gagal(__('Kode pendaftaran tidak ditemukan. Periksa kembali kode yang Anda terima saat mendaftar.'));
@@ -227,7 +231,7 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
             return;
         }
 
-        $this->kode = strtoupper(trim($this->kode));
+        $this->kode = PemilikPesanan::rapikanKode($this->kode);
         $this->validate();
 
         $kunci = 'riwayat-kesehatan:' . request()->ip();
@@ -374,7 +378,7 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
 @endphp
 
 <div>
-    <x-page-hero :title="__('Riwayat Kesehatan Peserta')" eyebrow="Formulir Kesehatan"
+    <x-page-hero :title="__('Riwayat Kesehatan Peserta')" :eyebrow="__('Formulir Kesehatan')"
         subtitle="{{ __('Diisi satu formulir untuk tiap peserta. Data ini membantu tim kami menyiapkan penanganan bila terjadi sesuatu di perjalanan.') }}"
         image="images/HERO/form-kesehatan.webp" />
 
@@ -452,7 +456,7 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
                             <div>
                                 <label for="rk-kode" class="label-orcha">{{ __('Kode pendaftaran') }} <x-wajib /></label>
                                 <input id="rk-kode" type="text" wire:model.live.debounce.500ms="kode" required maxlength="20" placeholder="OT-1408-A7K3"
-                                    class="uppercase isian-orcha @error('kode') isian-galat @enderror">
+                                    class="uppercase orcha-kode isian-orcha @error('kode') isian-galat @enderror">
                                 @error('kode')
                                     <p class="galat-orcha">{{ $message }}</p>
                                 @else
@@ -947,4 +951,6 @@ new #[Layout('components.layouts.guest')] #[Title('Riwayat Kesehatan Peserta —
             </div>
         </div>
     </div>
+    {{-- Perapi isian: kode pesanan diberi tanda hubungnya sambil diketik. --}}
+    <x-skrip-isian />
 </div>
