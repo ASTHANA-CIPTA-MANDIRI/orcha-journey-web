@@ -777,11 +777,24 @@ new #[Layout('components.layouts.guest')] #[Title('Pendaftaran Open Trip — Orc
                             <div class="p-5 mt-6 text-sm text-left rounded-2xl bg-orcha-foam/60 text-slate-600">
                                 <p class="font-bold text-orcha-navy">{{ __('Langkah berikutnya') }}</p>
                                 <ol class="mt-2 space-y-1.5 list-decimal list-inside">
-                                    <li>{{ __('Bayar') }} <strong>uang muka {{ $dp }}%</strong> {{ __('untuk mengunci kursi Anda.') }}</li>
-                                    <li>{{ __('Setelah pembayaran berhasil, isi') }}
-                                        <strong>{{ __('formulir riwayat kesehatan') }}</strong> {{ __('tiap peserta.') }}</li>
-                                    <li>{{ __('Tim kami menghubungi Anda lewat WhatsApp. Pelunasan paling lambat') }}
-                                        <strong>H-{{ $pelunasan }}</strong> {{ __('sebelum keberangkatan.') }}</li>
+                                    {{-- Tiap butir SATU kunci utuh, bukan kalimat yang
+                                         dijahit dari penggalan. Yang dijahit memaksa
+                                         terjemahannya mengikuti urutan kata Indonesia —
+                                         dan penggal yang terlewat ("uang muka") tetap
+                                         berbahasa Indonesia di tengah kalimat Inggris
+                                         tanpa satu pun galat yang menandainya. --}}
+                                    @php
+                                        $tebal = fn ($t) => '<strong>'.e($t).'</strong>';
+                                    @endphp
+                                    <li>{!! __('Bayar :dp untuk mengunci kursi Anda.', [
+                                        'dp' => $tebal(__('uang muka :persen%', ['persen' => $dp])),
+                                    ]) !!}</li>
+                                    <li>{!! __('Setelah pembayaran berhasil, isi :formulir tiap peserta.', [
+                                        'formulir' => $tebal(__('formulir riwayat kesehatan')),
+                                    ]) !!}</li>
+                                    <li>{!! __('Tim kami menghubungi Anda lewat WhatsApp. Pelunasan paling lambat :batas sebelum keberangkatan.', [
+                                        'batas' => $tebal(__('H-:n', ['n' => $pelunasan])),
+                                    ]) !!}</li>
                                 </ol>
                             </div>
 

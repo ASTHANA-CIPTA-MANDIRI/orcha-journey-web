@@ -868,3 +868,38 @@ test('halaman hasil pembayaran ikut bahasa halaman di ketiga keadaannya', functi
     ['id', ['untuk pesanan', 'sudah kami terima', 'belum masuk ke sistem kami'], ['for booking', 'has been received']],
     ['en', ['for booking', 'has been received', 'has not reached our system'], ['untuk pesanan', 'sudah kami terima']],
 ]);
+
+/*
+ | Layar "pendaftaran berhasil" ikut bahasa halaman.
+ |
+ | Hanya muncul SESUDAH formulir dikirim, jadi ia luput dari pemindaian
+ | halaman biasa — dan tiga butir "Langkah berikutnya" di sana dijahit dari
+ | penggalan. Penggal yang terlewat tetap Indonesia di tengah kalimat Inggris:
+ | "Pay uang muka 30% to hold your seats", dan "H-5" yang tidak berarti apa-apa
+ | bagi pembaca asing.
+ */
+test('layar pendaftaran berhasil ikut bahasa halaman', function (string $bahasa, array $harus, array $terlarang) {
+    app()->setLocale($bahasa);
+
+    $html = Volt::test('public.open-trip.pendaftaran')
+        ->set('kodeTerdaftar', 'OT-UJI-ABC123')
+        ->html();
+
+    $teks = preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html)));
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di layar sukses ({$bahasa}).");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("Layar sukses ({$bahasa}) masih memuat '{$kata}'.");
+    }
+
+    // Kodenya WAJIB tetap tampil: tanpa itu pendaftar kehilangan satu-satunya
+    // pegangan untuk membayar dan melacak pesanannya.
+    expect($teks)->toContain('OT-UJI-ABC123');
+})->with([
+    ['id', ['uang muka 30%', 'mengunci kursi Anda', 'H-5'], ['deposit to hold', '5 days before departure']],
+    ['en', ['a 30% deposit', 'to hold your seats', '5 days before departure'], ['uang muka', 'H-5', 'mengunci kursi']],
+]);
