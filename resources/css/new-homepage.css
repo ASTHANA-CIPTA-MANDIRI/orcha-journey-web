@@ -1731,6 +1731,25 @@ body.orc-terkunci {
 
 /* Yang sedang dibuka diberi bidang berwarna, bukan hanya titik kecil di ujung
    kanan — titik sebesar itu mudah terlewat justru pada layar yang kecil. */
+/*
+   Penanda halaman aktif di menu ATAS.
+
+   Sebelumnya bedanya hanya tebal huruf dan warna tulisan — di deretan tujuh
+   butir yang semuanya berwarna gelap, selisih setipis itu tidak terbaca
+   sebagai "Anda sedang di sini". Pil berlatar lembut memberi batasnya
+   sendiri, sebentuk dengan pil putih yang sudah memeluk seluruh menu.
+*/
+.menu-atas-aktif {
+    font-weight: 800;
+    color: var(--color-orcha-navy);
+    background: var(--color-orcha-foam);
+    box-shadow: inset 0 0 0 1px #ece3d6;
+}
+
+.menu-atas-aktif:hover {
+    background: #f5ece0;
+}
+
 .menu-ubin-aktif {
     background: linear-gradient(135deg, var(--color-orcha-ocean, #1d6fa5), var(--color-orcha-navy));
     color: #fff;

@@ -723,3 +723,52 @@ test('artikel yang terjemahannya kedaluwarsa ikut disembunyikan dari /en', funct
     expect($this->get('/en/blog')->getContent())->not->toContain('English judul');
     $this->get('/en/blog/'.$artikel->slug)->assertNotFound();
 });
+
+/*
+ | Penanda halaman aktif di menu hidup di KEDUA bahasa.
+ |
+ | Halaman Inggris punya nama rute sendiri (kontak → en.kontak), jadi
+ | request()->routeIs('kontak') tidak pernah benar di /en. Akibatnya penanda
+ | "Anda sedang di sini" mati di SELURUH halaman Inggris — menunya tetap
+ | tergambar lengkap, hanya tidak satu pun butirnya pernah menyala, dan tidak
+ | ada galat yang menyebutnya. Terbukti 1 Des 2026: /kontak memulangkan dua
+ | penanda (menu atas + menu ponsel), /en/contact nol.
+ */
+test('menu menandai halaman aktif di halaman Indonesia maupun Inggris', function (string $alamat, string $label) {
+    $isi = $this->get($alamat)->assertOk()->getContent();
+
+    expect(substr_count($isi, 'aria-current="page"'))
+        ->toBeGreaterThan(0, "Tidak ada butir menu yang ditandai aktif di {$alamat}.");
+
+    // Yang ditandai harus butir yang BENAR, bukan sekadar ada penandanya.
+    $cocok = (bool) preg_match(
+        '/aria-current="page"[^>]*>\s*(?:<[^>]+>\s*)*'.preg_quote($label, '/').'/u',
+        $isi,
+    );
+
+    expect($cocok)->toBeTrue("Butir aktif di {$alamat} bukan '{$label}'.");
+})->with([
+    ['/kontak', 'Kontak'],
+    ['/en/contact', 'Contact'],
+    ['/blog', 'Blog'],
+    ['/en/blog', 'Blog'],
+    ['/paket-wisata', 'Paket Wisata'],
+    ['/en/tour-packages', 'Tour Packages'],
+]);
+
+/*
+ | Bahasa::diRute() memeriksa nama Indonesianya SEKALIGUS kembaran "en."-nya.
+ |
+ | Dijaga terpisah dari menu supaya penyebabnya jelas saat pecah: menu yang
+ | tidak menyala bisa berarti markahnya berubah, bisa juga berarti
+ | pencocokan rutenya yang salah — dua perbaikan yang sama sekali berbeda.
+ */
+test('diRute mengenali rute Indonesia dan kembaran Inggrisnya', function () {
+    $this->get('/kontak');
+    expect(Bahasa::diRute('kontak'))->toBeTrue();
+    expect(Bahasa::diRute('blog'))->toBeFalse();
+
+    $this->get('/en/contact');
+    expect(Bahasa::diRute('kontak'))->toBeTrue();
+    expect(Bahasa::diRute('blog'))->toBeFalse();
+});

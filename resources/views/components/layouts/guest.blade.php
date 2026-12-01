@@ -341,13 +341,13 @@
     // harus membaca satu per satu. Menu desktop tetap teks saja: berjajar
     // mendatar, ikon di situ justru menambah keramaian tanpa menambah petunjuk.
     $navLinks = [
-        ['label' => __('Beranda'), 'url' => tautan('home'), 'aktif' => request()->routeIs('home'), 'ikon' => 'heroicon-o-home'],
-        ['label' => __('Tentang Kami'), 'url' => tautan('tentang-kami'), 'aktif' => request()->routeIs('tentang-kami'), 'ikon' => 'heroicon-o-users'],
-        ['label' => __('Paket Wisata'), 'url' => tautan('paket-wisata'), 'aktif' => request()->routeIs('paket-wisata'), 'ikon' => 'heroicon-o-map'],
-        ['label' => __('Sewa Kendaraan'), 'url' => tautan('sewa-kendaraan'), 'aktif' => request()->routeIs('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
-        ['label' => __('Destinasi'), 'url' => tautan('destinasi'), 'aktif' => request()->routeIs('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
-        ['label' => 'Blog', 'url' => tautan('blog'), 'aktif' => request()->routeIs('blog*'), 'ikon' => 'heroicon-o-newspaper'],
-        ['label' => __('Kontak'), 'url' => tautan('kontak'), 'aktif' => request()->routeIs('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
+        ['label' => __('Beranda'), 'url' => tautan('home'), 'aktif' => \App\Support\Bahasa::diRute('home'), 'ikon' => 'heroicon-o-home'],
+        ['label' => __('Tentang Kami'), 'url' => tautan('tentang-kami'), 'aktif' => \App\Support\Bahasa::diRute('tentang-kami'), 'ikon' => 'heroicon-o-users'],
+        ['label' => __('Paket Wisata'), 'url' => tautan('paket-wisata'), 'aktif' => \App\Support\Bahasa::diRute('paket-wisata'), 'ikon' => 'heroicon-o-map'],
+        ['label' => __('Sewa Kendaraan'), 'url' => tautan('sewa-kendaraan'), 'aktif' => \App\Support\Bahasa::diRute('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
+        ['label' => __('Destinasi'), 'url' => tautan('destinasi'), 'aktif' => \App\Support\Bahasa::diRute('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
+        ['label' => 'Blog', 'url' => tautan('blog'), 'aktif' => \App\Support\Bahasa::diRute('blog', 'blog.*'), 'ikon' => 'heroicon-o-newspaper'],
+        ['label' => __('Kontak'), 'url' => tautan('kontak'), 'aktif' => \App\Support\Bahasa::diRute('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
     ];
 @endphp
 
@@ -415,7 +415,7 @@
                          acuan seluruh tautan duduk rata di dalam satu kapsul. --}}
                     @foreach ($navLinks as $item)
                         <a href="{{ $item['url'] }}" @if ($item['aktif']) aria-current="page" @endif
-                            class="px-3.5 py-2 text-sm transition rounded-full whitespace-nowrap {{ $item['aktif'] ? 'font-bold text-orcha-navy' : 'font-semibold text-slate-500 hover:text-orcha-navy' }}">
+                            class="px-3.5 py-2 text-sm transition rounded-full whitespace-nowrap {{ $item['aktif'] ? 'menu-atas-aktif' : 'font-semibold text-slate-500 hover:text-orcha-navy' }}">
                             {{ $item['label'] }}
                         </a>
                     @endforeach

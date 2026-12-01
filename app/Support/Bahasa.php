@@ -60,6 +60,28 @@ class Bahasa
      * itu satu-satunya yang ada, dan menautkannya ke /en yang belum terdaftar
      * hanya akan memberi 404.
      */
+    /**
+     * Apakah halaman yang sedang dibuka salah satu dari rute ini?
+     *
+     * Memeriksa nama Indonesianya SEKALIGUS kembaran "en."-nya. Halaman
+     * Inggris punya nama rute sendiri (kontak → en.kontak), jadi
+     * request()->routeIs('kontak') tidak pernah benar di /en — dan penanda
+     * halaman aktif di menu mati sama sekali di SELURUH halaman Inggris.
+     * Tidak ada galat yang menandainya: menunya tetap tergambar, hanya saja
+     * tidak satu pun butirnya pernah menyala.
+     */
+    public static function diRute(string ...$nama): bool
+    {
+        $semua = [];
+
+        foreach ($nama as $satu) {
+            $semua[] = $satu;
+            $semua[] = 'en.'.$satu;
+        }
+
+        return request()->routeIs(...$semua);
+    }
+
     public static function tautan(string $nama, mixed $parameter = []): string
     {
         if (self::inggris() && Route::has('en.'.$nama)) {
