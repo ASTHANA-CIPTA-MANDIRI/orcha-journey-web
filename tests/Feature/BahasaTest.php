@@ -970,3 +970,58 @@ test('kode pesanan dan empat digit berada dalam satu baris', function () {
     expect(strpos($isi, 'sm:grid-cols-2', $awal))->toBeGreaterThan($akhir,
         'Empat digit keluar dari grid yang sama dengan kode pesanan.');
 });
+
+/*
+ | Blok "Pemesanan ditemukan" di halaman pembatalan ikut bahasa halaman.
+ |
+ | Pola yang sama untuk ketiga kalinya: isinya baru muncul SESUDAH kode dan
+ | empat digit cocok, jadi ia tidak pernah ikut terjaring pemindaian halaman.
+ | Di situlah "PEMESAN", "TANGGAL BERANGKAT", "4 orang", "Sudah dibayar",
+ | "Potongan (100%)", dan kalimat dasar perhitungan bertahan di /en.
+ |
+ | Dirender lewat Volt, bukan lewat alamat: pencarian di halaman ini dibatasi
+ | per IP (PemilikPesanan::cariTerbatas), jadi uji yang menembaknya lewat HTTP
+ | berulang kali akan mulai gagal karena pembatas — bukan karena kodenya.
+ */
+test('blok pemesanan ditemukan di halaman pembatalan ikut bahasa halaman', function (string $bahasa, array $harus, array $terlarang) {
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Pembatalan',
+        'category' => 'open_trip',
+        'price' => 500000,
+        'status' => 'terbit',
+    ]);
+
+    $daftar = PendaftaranOpenTrip::create([
+        'travel_package_id' => $paket->id,
+        'nama' => 'Pemesan Uji',
+        'whatsapp' => '0895-4217-35441',
+        'jumlah_peserta' => 4,
+        'status' => 'baru',
+        'tanggal_berangkat' => now()->addWeek()->toDateString(),
+    ])->fresh();
+
+    app()->setLocale($bahasa);
+
+    // Kodenya sengaja diketik TANPA tanda hubung: sekalian menjaga penormal
+    // kode tetap bekerja dari halaman ini.
+    $html = Volt::test('public.open-trip.pembatalan')
+        ->set('kode', str_replace('-', '', strtolower($daftar->kode)))
+        ->set('empatDigit', '5441')
+        ->html();
+
+    $teks = preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html)));
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di blok temuan ({$bahasa}).");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("Blok temuan ({$bahasa}) masih memuat '{$kata}'.");
+    }
+})->with([
+    ['id', ['Pemesanan ditemukan', 'Tanggal berangkat', '4 orang', 'Sudah dibayar', 'Perkiraan kembali'],
+        ['Booking found', 'Departure date', '4 people', 'Paid so far']],
+    ['en', ['Booking found', 'Departure date', '4 people', 'Paid so far', 'Estimated refund'],
+        ['Pemesanan ditemukan', 'Tanggal berangkat', '4 orang', 'Perkiraan kembali']],
+]);

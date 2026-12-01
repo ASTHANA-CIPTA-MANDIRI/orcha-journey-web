@@ -246,18 +246,20 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
         $ringkas = match (true) {
             ! $pesanan => [],
             $sewa => [
-                ['Pemesan', $pesanan->nama],
-                ['Kendaraan', $pesanan->nama_kendaraan ?: 'Belum ditentukan'],
-                ['Mulai sewa', $pesanan->jadwal_mulai?->translatedFormat('j F Y, H:i') ?: 'Menyusul'],
-                ['Lama sewa', $pesanan->durasi_label],
+                [__('Pemesan'), $pesanan->nama],
+                [__('Kendaraan'), $pesanan->nama_kendaraan ?: __('Belum ditentukan')],
+                [__('Mulai sewa'), $pesanan->jadwal_mulai?->locale(app()->getLocale())->translatedFormat('j F Y, H:i') ?: __('Menyusul')],
+                [__('Lama sewa'), $pesanan->durasi_label],
             ],
             default => [
-                ['Pemesan', $pesanan->nama],
-                ['Trip', $pesanan->nama_paket ?: 'Belum ditentukan'],
+                [__('Pemesan'), $pesanan->nama],
+                [__('Trip'), $pesanan->nama_paket ?: __('Belum ditentukan')],
                 // Rombongan yang dipesan orang ini, bukan yang terdekat milik paket.
-                ['Tanggal berangkat', $pesanan->keberangkatan?->rentang_tanggal
-                    ?: ($pesanan->tanggal_berangkat?->translatedFormat('j F Y') ?: 'Menyusul')],
-                ['Jumlah peserta', $pesanan->jumlah_peserta.' orang'],
+                [__('Tanggal berangkat'), $pesanan->keberangkatan?->rentang_tanggal
+                    ?: ($pesanan->tanggal_berangkat?->locale(app()->getLocale())->translatedFormat('j F Y') ?: __('Menyusul'))],
+                [__('Jumlah peserta'), (int) $pesanan->jumlah_peserta === 1
+                    ? __('1 orang')
+                    : __(':jumlah orang', ['jumlah' => $pesanan->jumlah_peserta])],
             ],
         };
 
@@ -403,7 +405,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                         <p
                                             class="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-orcha-ocean">
                                             <x-heroicon-s-check-badge class="w-4 h-4" />
-                                            {{ $sewa ? 'Pesanan sewa ditemukan' : 'Pemesanan ditemukan' }}
+                                            {{ $sewa ? __('Pesanan sewa ditemukan') : __('Pemesanan ditemukan') }}
                                         </p>
                                         <dl class="grid gap-4 mt-4 sm:grid-cols-2">
                                             @foreach ($ringkas as [$label, $nilai])
@@ -438,9 +440,9 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
 
                                             <div class="grid gap-4 mt-3 sm:grid-cols-3">
                                                 @foreach ([
-                                                    ['Sudah dibayar', $perkiraan['dibayar_teks'], 'text-orcha-navy'],
-                                                    ['Potongan (' . $perkiraan['persen'] . '%)', '− ' . $perkiraan['potongan_teks'], 'text-rose-600'],
-                                                    ['Perkiraan kembali', $perkiraan['kembali_teks'], 'text-emerald-700'],
+                                                    [__('Sudah dibayar'), $perkiraan['dibayar_teks'], 'text-orcha-navy'],
+                                                    [__('Potongan (:persen%)', ['persen' => $perkiraan['persen']]), '− ' . $perkiraan['potongan_teks'], 'text-rose-600'],
+                                                    [__('Perkiraan kembali'), $perkiraan['kembali_teks'], 'text-emerald-700'],
                                                 ] as [$label, $nilai, $warna])
                                                     <div>
                                                         <dt class="text-xs text-slate-500">{{ $label }}</dt>
@@ -450,11 +452,13 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                             </div>
 
                                             <p class="mt-3 text-xs text-slate-500">
-                                                {{ __('Dasarnya:') }} <strong>{{ $perkiraan['batas'] }}</strong> —
-                                                potongan {{ $perkiraan['persen'] }}% dari total biaya
-                                                {{ $perkiraan['total_teks'] }}.
+                                                {!! __('Dasarnya: :batas — potongan :persen% dari total biaya :total.', [
+                                                    'batas' => '<strong>'.e(__($perkiraan['batas'])).'</strong>',
+                                                    'persen' => $perkiraan['persen'],
+                                                    'total' => e($perkiraan['total_teks']),
+                                                ]) !!}
                                                 @if ($perkiraan['potongan'] >= $perkiraan['dibayar'] && $perkiraan['persen'] > 0)
-                                                    Potongan dibatasi sebesar pembayaran Anda; sisanya tidak ditagihkan.
+                                                    {{ __('Potongan dibatasi sebesar pembayaran Anda; sisanya tidak ditagihkan.') }}
                                                 @endif
                                             </p>
 
