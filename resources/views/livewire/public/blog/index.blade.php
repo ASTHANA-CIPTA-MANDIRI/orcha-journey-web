@@ -50,7 +50,11 @@ new #[Layout('components.layouts.guest')] #[Title('Blog — Panduan & Cerita Per
             ? $this->kategori
             : null;
 
-        $dasar = fn () => Artikel::query()->tayang();
+        // bisaDibacaDiBahasaIni() dipasang di DASARNYA, jadi daftar, sorotan,
+        // hitungan per kategori, dan totalnya memakai saringan yang sama. Salah
+        // satu yang tertinggal berarti tab menjanjikan angka yang tidak pernah
+        // muncul isinya.
+        $dasar = fn () => Artikel::query()->tayang()->bisaDibacaDiBahasaIni();
 
         return [
             'artikel' => $dasar()
@@ -133,20 +137,20 @@ new #[Layout('components.layouts.guest')] #[Title('Blog — Panduan & Cerita Per
                         <h2 class="mt-3 judul-panel">
                             <a href="{{ tautan('blog.detail', $sorotan) }}" wire:navigate
                                 class="transition hover:text-orcha-sun">
-                                {{ $sorotan->judul }}
+                                {{ $sorotan->teks('judul') }}
                             </a>
                         </h2>
 
                         <div class="flex flex-wrap items-center mt-4 text-xs gap-x-3 gap-y-1 text-slate-400">
                             @if ($sorotan->kategori_label)
                                 <span class="font-bold tracking-wide uppercase text-orcha-sun">
-                                    {{ $sorotan->kategori_label }}
+                                    {{ __($sorotan->kategori_label) }}
                                 </span>
                                 <span class="text-white/25" aria-hidden="true">&bull;</span>
                             @endif
                             <time datetime="{{ $sorotan->terbit_pada?->toDateString() }}">{{ $sorotan->tanggal_terbit }}</time>
                             <span class="text-white/25" aria-hidden="true">&bull;</span>
-                            <span>{{ $sorotan->lama_baca }} menit baca</span>
+                            <span>{{ $sorotan->lama_baca === 1 ? __('1 menit baca') : __(':n menit baca', ['n' => $sorotan->lama_baca]) }}</span>
                         </div>
 
                         <p class="mt-4 leading-relaxed text-slate-300">{{ $sorotan->ringkasan_tampil }}</p>
@@ -233,7 +237,7 @@ new #[Layout('components.layouts.guest')] #[Title('Blog — Panduan & Cerita Per
                 @foreach ($kategoriArtikel as $kunci => $label)
                     <button type="button" wire:click="$set('kategori', '{{ $kunci }}')"
                         class="tab-orcha {{ $kategoriAktif === $kunci ? 'tab-orcha-active' : '' }}">
-                        {{ $label }} <span class="opacity-60">({{ $jumlahKategori[$kunci] }})</span>
+                        {{ __($label) }} <span class="opacity-60">({{ $jumlahKategori[$kunci] }})</span>
                     </button>
                 @endforeach
             </div>

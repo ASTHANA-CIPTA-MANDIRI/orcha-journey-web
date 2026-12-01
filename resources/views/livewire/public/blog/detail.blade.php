@@ -23,6 +23,16 @@ new #[Layout('components.layouts.guest')] class extends Component
     {
         abort_unless($artikel->sedang_tayang, 404);
 
+        /*
+         | Artikel tanpa versi Inggris tidak punya halaman Inggris.
+         |
+         | Daftar di /en sudah menyembunyikannya, tetapi alamat langsung masih
+         | bisa ditebak atau tertinggal di tautan lama — dan membiarkannya
+         | terbuka berarti /en menyajikan tulisan Indonesia utuh dengan alamat
+         | Inggris. Itu persis yang dihindari aturan daftar rute /en.
+         */
+        abort_if(\App\Support\Bahasa::inggris() && ! $artikel->terjemahanUtuh(), 404);
+
         $this->artikel = $artikel;
 
         $artikel->tambahDilihat();
@@ -41,7 +51,13 @@ new #[Layout('components.layouts.guest')] class extends Component
 
         // meta_title dipakai apa adanya bila diisi: batas panjang judul di
         // hasil pencarian sudah diperhitungkan admin saat menulisnya.
-        $view->title(filled($a->meta_title) ? $a->meta_title : $a->judul.' — Blog Orcha Journey');
+        // teks(): judul & meta inilah yang dibaca mesin pencari. Halaman /en
+        // yang judul pencariannya masih Indonesia tidak pernah muncul untuk
+        // kata kunci berbahasa Inggris — seluruh guna /en untuk blog hilang.
+        $judul = (string) $a->teks('judul');
+        $metaJudul = (string) $a->teks('meta_title');
+
+        $view->title(filled($metaJudul) ? $metaJudul : $judul.' — Blog Orcha Journey');
 
         $view->layoutData([
             'seoKeterangan' => Seo::keterangan(khusus: $a->meta_description_tampil),
@@ -70,7 +86,7 @@ new #[Layout('components.layouts.guest')] class extends Component
     $dataTerstruktur = \App\Support\SkemaJson::tag([
         '@context' => 'https://schema.org',
         '@type' => 'BlogPosting',
-        'headline' => $a->judul,
+        'headline' => $a->teks('judul'),
         'description' => $a->meta_description_tampil,
         'image' => $a->sampul_tampil,
         'datePublished' => optional($a->terbit_pada ?? $a->created_at)->toIso8601String(),
@@ -105,7 +121,7 @@ new #[Layout('components.layouts.guest')] class extends Component
          lagi oleh {{ $eyebrow }} di dalam komponennya. Yang tercetak di layar
          "TIPS &AMP; PERSIAPAN". Atribut terikat melewatkan nilainya apa adanya,
          jadi pengodeannya terjadi satu kali saja. --}}
-    <x-page-hero :title="$a->judul" :eyebrow="$a->kategori_label ?? 'Blog'"
+    <x-page-hero :title="$a->teks('judul')" :eyebrow="$a->kategori_label ? __($a->kategori_label) : 'Blog'"
         image="images/HERO/blog.webp" posisi="center 88%" />
 
     {{-- rak-panel: panel pertama NAIK MENINDIH kepala halaman, sama seperti
@@ -136,14 +152,14 @@ new #[Layout('components.layouts.guest')] class extends Component
                              keperluan admin sendiri. --}}
                         @if ($a->kategori_label)
                             <a href="{{ tautan('blog', ['kategori' => $a->kategori]) }}" class="orc-art-kat-tautan">
-                                <x-bi-tag-fill class="w-3.5 h-3.5" /> {{ $a->kategori_label }}
+                                <x-bi-tag-fill class="w-3.5 h-3.5" /> {{ __($a->kategori_label) }}
                             </a>
                         @endif
                         <span><x-bi-person-circle class="w-4 h-4" /> {{ __('Tim Orcha Journey') }}</span>
                         <span><x-bi-calendar3 class="w-4 h-4" />
                             <time datetime="{{ $a->terbit_pada?->toDateString() }}">{{ $a->tanggal_terbit }}</time>
                         </span>
-                        <span><x-bi-clock class="w-4 h-4" /> {{ $a->lama_baca }} menit baca</span>
+                        <span><x-bi-clock class="w-4 h-4" /> {{ $a->lama_baca === 1 ? __('1 menit baca') : __(':n menit baca', ['n' => $a->lama_baca]) }}</span>
                         <span><x-bi-eye class="w-4 h-4" /> {{ number_format($a->dilihat, 0, ',', '.') }}x dilihat</span>
                     </div>
 
@@ -167,7 +183,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                          punya sampul yang bisa ditampilkan. --}}
                     @if (filled($a->sampul))
                         <div class="orc-art-sampul">
-                            <img src="{{ $a->sampul }}" alt="{{ $a->judul }}" loading="lazy" decoding="async"
+                            <img src="{{ $a->sampul }}" alt="{{ $a->teks('judul') }}" loading="lazy" decoding="async"
                                 onerror="this.closest('.orc-art-sampul').remove();">
                         </div>
                     @endif
@@ -190,14 +206,14 @@ new #[Layout('components.layouts.guest')] class extends Component
                              di server lain. Tanpa penyaring, siapa pun yang bisa
                              menulis artikel dapat menyisipkan skrip yang berjalan
                              di peramban setiap pengunjung orchajourney.com. --}}
-                        {!! PenyaringHtml::bersihkan($a->isi) !!}
+                        {!! PenyaringHtml::bersihkan($a->teks('isi')) !!}
                     </div>
 
                     <div class="orc-art-kaki">
                         <div class="orc-bagi">
                             <span class="label">{{ __('Bagikan:') }}</span>
                             <a class="wa" target="_blank" rel="noopener" title="{{ __('WhatsApp') }}"
-                                href="https://wa.me/?text={{ urlencode($a->judul . ' — ' . $url) }}">
+                                href="https://wa.me/?text={{ urlencode($a->teks('judul') . ' — ' . $url) }}">
                                 <x-bi-whatsapp class="w-5 h-5" />
                             </a>
                             <a class="fb" target="_blank" rel="noopener" title="{{ __('Facebook') }}"
@@ -205,7 +221,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                 <x-bi-facebook class="w-5 h-5" />
                             </a>
                             <a class="tw" target="_blank" rel="noopener" title="X"
-                                href="https://twitter.com/intent/tweet?text={{ urlencode($a->judul) }}&url={{ urlencode($url) }}">
+                                href="https://twitter.com/intent/tweet?text={{ urlencode($a->teks('judul')) }}&url={{ urlencode($url) }}">
                                 <x-bi-twitter-x class="w-5 h-5" />
                             </a>
                             {{-- Alpine, bukan skrip terpisah: layout guest tidak
@@ -248,7 +264,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                     <x-blog.sampul :artikel="$lain" class="gambar" />
                                     <span class="teks">
                                         <span class="tanggal">{{ $lain->terbit_pada?->locale('id')->translatedFormat('j M Y') }}</span>
-                                        <span class="nama">{{ Str::limit($lain->judul, 58) }}</span>
+                                        <span class="nama">{{ Str::limit($lain->teks('judul'), 58) }}</span>
                                     </span>
                                 </a>
                             @endforeach

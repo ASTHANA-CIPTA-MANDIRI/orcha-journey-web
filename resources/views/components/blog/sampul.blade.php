@@ -63,7 +63,7 @@
     </span>
 
     @if (filled($artikel->sampul))
-        <img src="{{ $artikel->sampul }}" alt="{{ $artikel->judul }}"
+        <img src="{{ $artikel->sampul }}" alt="{{ $artikel->teks('judul') }}"
             @if ($prioritas) fetchpriority="high" @else loading="lazy" @endif
             decoding="async" onerror="this.remove();"
             class="relative object-cover w-full h-full transition-transform duration-700 group-hover:scale-105">

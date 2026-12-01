@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Blog\Artikel;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\SewaKendaraan\Car;
 use App\Models\Terjemahan;
@@ -7,6 +8,7 @@ use App\Support\Bahasa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Symfony\Component\Finder\Finder;
 
 /*
@@ -630,4 +632,94 @@ test('halaman sewa kendaraan ikut bahasa halaman, termasuk bentuk tunggalnya', f
     foreach ([' day ', ' days ', 'With a driver', 'Self-drive', 'In town', 'Rental rate'] as $bocor) {
         expect(str_contains($idn, $bocor))->toBeFalse("Halaman Indonesia kebocoran teks Inggris '{$bocor}'.");
     }
+});
+
+/*
+ | Blog /en: hanya tulisan yang BENAR-BENAR punya versi Inggris.
+ |
+ | Aturan ini sudah dipegang daftar rute /en sejak awal — halaman masuk ke sana
+ | hanya setelah teksnya diterjemahkan — tetapi blog lolos dari situ: rutenya
+ | satu, isinya ratusan tulisan yang datang dan pergi sendiri. Tanpa penyaring
+ | per baris, satu artikel baru yang belum diterjemahkan langsung membuat /en
+ | menyajikan tulisan Indonesia utuh dengan alamat Inggris.
+ |
+ | Yang dijaga tiga arah sekaligus: daftar menyembunyikannya, alamat langsung
+ | menjawab 404, dan halaman Indonesia TIDAK ikut kehilangan apa pun.
+ */
+test('blog /en hanya memuat artikel yang sudah diterjemahkan', function () {
+    $terbit = fn (string $judul, string $isi) => Artikel::create([
+        'judul' => $judul,
+        'slug' => Str::slug($judul),
+        'ringkasan' => 'Ringkasan '.$judul,
+        'isi' => $isi,
+        'kategori' => 'panduan',
+        'status' => 'tayang',
+        'terbit_pada' => now()->subDay(),
+    ]);
+
+    $sudah = $terbit('Artikel Sudah Diterjemahkan', '<p>Isi artikel yang sudah diterjemahkan.</p>');
+    $belum = $terbit('Artikel Belum Diterjemahkan', '<p>Isi artikel yang belum diterjemahkan.</p>');
+
+    foreach (['judul' => 'A Translated Article', 'ringkasan' => 'Summary of the translated article',
+        'isi' => '<p>The body of the translated article.</p>'] as $kolom => $en) {
+        $sudah->terjemahan()->create([
+            'kolom' => $kolom,
+            'bahasa' => 'en',
+            'teks' => $en,
+            'sidik_jari' => Terjemahan::sidikJari($sudah->{$kolom}),
+            'sumber' => 'manual',
+        ]);
+    }
+
+    $daftarEn = $this->get('/en/blog')->assertOk()->getContent();
+    expect($daftarEn)->toContain('A Translated Article')
+        ->and($daftarEn)->not->toContain('Artikel Belum Diterjemahkan');
+
+    // Alamat langsung tidak boleh jadi jalan belakang.
+    $this->get('/en/blog/'.$sudah->slug)->assertOk();
+    $this->get('/en/blog/'.$belum->slug)->assertNotFound();
+
+    // Halaman Indonesia tetap memuat KEDUANYA — penyaring ini hanya milik /en.
+    $daftarId = $this->get('/blog')->assertOk()->getContent();
+    expect($daftarId)->toContain('Artikel Sudah Diterjemahkan')
+        ->and($daftarId)->toContain('Artikel Belum Diterjemahkan');
+    $this->get('/blog/'.$belum->slug)->assertOk();
+});
+
+/*
+ | Terjemahan yang KEDALUWARSA diperlakukan seperti tidak ada.
+ |
+ | Artikel yang teks Indonesianya disunting setelah diterjemahkan punya baris
+ | terjemahan, tetapi isinya bercerita versi lama. Menampilkannya di /en lebih
+ | buruk daripada menyembunyikannya: dua halaman yang mengatakan hal berbeda,
+ | dan yang menemukannya pembaca.
+ */
+test('artikel yang terjemahannya kedaluwarsa ikut disembunyikan dari /en', function () {
+    $artikel = Artikel::create([
+        'judul' => 'Artikel Yang Disunting Ulang',
+        'slug' => 'artikel-yang-disunting-ulang',
+        'ringkasan' => 'Ringkasan awal.',
+        'isi' => '<p>Isi awal.</p>',
+        'kategori' => 'panduan',
+        'status' => 'tayang',
+        'terbit_pada' => now()->subDay(),
+    ]);
+
+    foreach (['judul', 'ringkasan', 'isi'] as $kolom) {
+        $artikel->terjemahan()->create([
+            'kolom' => $kolom,
+            'bahasa' => 'en',
+            'teks' => 'English '.$kolom,
+            'sidik_jari' => Terjemahan::sidikJari($artikel->{$kolom}),
+            'sumber' => 'manual',
+        ]);
+    }
+
+    expect($this->get('/en/blog')->getContent())->toContain('English judul');
+
+    // Satu kata diubah di sisi Indonesianya — sidik jarinya tidak cocok lagi.
+    $artikel->update(['isi' => '<p>Isi awal, dengan tambahan.</p>']);
+
+    expect($this->get('/en/blog')->getContent())->not->toContain('English judul');
+    $this->get('/en/blog/'.$artikel->slug)->assertNotFound();
 });

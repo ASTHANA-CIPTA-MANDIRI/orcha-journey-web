@@ -2,6 +2,8 @@
 
 namespace App\Models\Blog;
 
+use App\Models\Concerns\PunyaTerjemahan;
+use App\Support\Bahasa;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +22,29 @@ use Illuminate\Support\Str;
  */
 class Artikel extends Model
 {
+    use PunyaTerjemahan;
+
+    /*
+     | Kolom yang punya versi Inggris. Lihat App\Models\Concerns\PunyaTerjemahan.
+     |
+     | NAMA PENULIS tidak ikut, sama seperti pada testimoni: nama orang bukan
+     | kalimat, dan menerjemahkannya hanya menghasilkan nama yang tidak pernah
+     | ada. Slug juga tidak: ia bagian alamat, dan alamat yang berubah bentuk
+     | memutuskan tautan yang sudah terlanjur dibagikan.
+     |
+     | meta_title dan meta_description ikut karena itulah yang dibaca mesin
+     | pencari — halaman Inggris yang judul pencariannya masih Indonesia tidak
+     | pernah muncul untuk kata kunci yang dicari pembaca berbahasa Inggris,
+     | dan itu menghapus seluruh guna /en untuk blog.
+     */
+    public array $kolomTerjemahan = [
+        'judul',
+        'ringkasan',
+        'isi',
+        'meta_title',
+        'meta_description',
+    ];
+
     protected $table = 'tbl_artikel';
 
     protected $fillable = [
@@ -98,6 +123,71 @@ class Artikel extends Model
             ->where('terbit_pada', '<=', now());
     }
 
+    /**
+     * Hanya artikel yang BENAR-BENAR bisa dibaca dalam bahasa halaman ini.
+     *
+     * Di halaman Indonesia tidak menyaring apa pun. Di /en ia membuang artikel
+     * yang belum punya terjemahan utuh — aturan yang sudah dipegang daftar rute
+     * /en sejak awal: alamat Inggris yang menyajikan tulisan Indonesia lebih
+     * buruk daripada tidak ada halaman Inggrisnya, karena pembaca dan mesin
+     * pencari sama-sama ditipu.
+     *
+     * Disaring lewat daftar id, bukan JOIN ber-SHA1: sidik jari dihitung dari
+     * isi barisnya sendiri, dan SQLite — yang dipakai uji — tidak punya SHA1().
+     * Kueri yang hanya jalan di MySQL berarti ujinya tidak pernah benar-benar
+     * memeriksa penyaring ini.
+     */
+    public function scopeBisaDibacaDiBahasaIni(Builder $kueri): Builder
+    {
+        if (! Bahasa::inggris()) {
+            return $kueri;
+        }
+
+        return $kueri->whereIn('id', static::idTerjemahanUtuh(Bahasa::kini()));
+    }
+
+    /**
+     * Id artikel tayang yang terjemahannya lengkap DAN masih berlaku.
+     *
+     * @return array<int, int>
+     */
+    public static function idTerjemahanUtuh(string $bahasa): array
+    {
+        return static::query()
+            ->tayang()
+            ->select(['id', 'judul', 'ringkasan', 'isi'])
+            ->with(['terjemahan' => fn ($q) => $q->where('bahasa', $bahasa)])
+            ->get()
+            ->filter(fn (self $artikel) => $artikel->terjemahanUtuh())
+            ->pluck('id')
+            ->all();
+    }
+
+    /**
+     * Judul dan isi WAJIB ada terjemahannya; ringkasan hanya bila memang diisi.
+     *
+     * Ringkasan kosong bukan lubang: ringkasan_tampil memotongnya dari isi,
+     * dan isi sudah dijamin berbahasa Inggris oleh pemeriksaan di atasnya.
+     */
+    public function terjemahanUtuh(): bool
+    {
+        foreach (['judul', 'isi', 'ringkasan'] as $kolom) {
+            $asli = (string) $this->{$kolom};
+
+            if ($asli === '') {
+                continue;
+            }
+
+            $baris = $this->terjemahan->firstWhere('kolom', $kolom);
+
+            if (! $baris?->masihBerlaku(static::rataTeks($asli))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function scopeKategori(Builder $kueri, ?string $kategori): Builder
     {
         return $kueri->when($kategori, fn ($q) => $q->where('kategori', $kategori));
@@ -134,7 +224,9 @@ class Artikel extends Model
      */
     public function getMetaTitleTampilAttribute(): string
     {
-        return filled($this->meta_title) ? $this->meta_title : $this->judul;
+        $meta = (string) $this->teks('meta_title');
+
+        return filled($meta) ? $meta : (string) $this->teks('judul');
     }
 
     /**
@@ -145,7 +237,9 @@ class Artikel extends Model
      */
     public function getMetaDescriptionTampilAttribute(): string
     {
-        return filled($this->meta_description) ? $this->meta_description : $this->ringkasan_tampil;
+        $meta = (string) $this->teks('meta_description');
+
+        return filled($meta) ? $meta : $this->ringkasan_tampil;
     }
 
     /**
@@ -212,12 +306,17 @@ class Artikel extends Model
 
     public function getRingkasanTampilAttribute(): string
     {
-        if (filled($this->ringkasan)) {
-            return $this->ringkasan;
+        // teks(), bukan kolom mentah: ringkasan inilah yang dibaca pengunjung
+        // di kartu daftar, dan kartu berbahasa Indonesia di halaman /en adalah
+        // bentuk setengah jadi yang paling sering lolos tanpa disadari.
+        $ringkasan = (string) $this->teks('ringkasan');
+
+        if (filled($ringkasan)) {
+            return $ringkasan;
         }
 
         // Cadangan bila ringkasan belum diisi: potong pada batas kata.
-        return Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $this->isi))), 160, '…');
+        return Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $this->teks('isi')))), 160, '…');
     }
 
     /* ------------------------------------------------------------- Perilaku */
@@ -248,7 +347,9 @@ class Artikel extends Model
      */
     public function lainnya(int $jumlah = 3): Collection
     {
-        $sekategori = static::query()->tayang()
+        // Ikut disaring: "Artikel lain" yang mengantar pembaca /en ke tulisan
+        // berbahasa Indonesia sama saja dengan menampilkannya di daftar.
+        $sekategori = static::query()->tayang()->bisaDibacaDiBahasaIni()
             ->whereKeyNot($this->getKey())
             ->kategori($this->kategori)
             ->latest('terbit_pada')
@@ -259,7 +360,7 @@ class Artikel extends Model
             return $sekategori;
         }
 
-        $pelengkap = static::query()->tayang()
+        $pelengkap = static::query()->tayang()->bisaDibacaDiBahasaIni()
             ->whereKeyNot($this->getKey())
             ->whereNotIn('id', $sekategori->modelKeys())
             ->latest('terbit_pada')

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Blog\Artikel;
 use App\Models\Etalase\DestinationPopuler;
 use App\Models\Etalase\Testimoni;
 use App\Models\PaketWisata\TravelPackage;
@@ -35,6 +36,7 @@ class IsiTerjemahan extends Command
         DestinationPopuler::class,
         TravelPackage::class,
         Testimoni::class,
+        Artikel::class,
     ];
 
     public function handle(): int
