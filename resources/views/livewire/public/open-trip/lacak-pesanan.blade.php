@@ -84,11 +84,11 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
     $rupiah = fn ($angka) => 'Rp ' . number_format((float) $angka, 0, ',', '.');
 
     $rupaStatus = [
-        'baru' => ['bg-orcha-sky/15 text-orcha-ocean', 'Pesanan Anda sudah kami terima dan sedang kami periksa ketersediaannya.'],
-        'dihubungi' => ['bg-orcha-sun/25 text-orcha-navy', 'Tim kami sudah menghubungi Anda. Kursi dikunci setelah uang muka masuk.'],
-        'dp_masuk' => ['bg-emerald-100 text-emerald-800', 'Uang muka sudah kami terima — kursi Anda terkunci. Tinggal pelunasan.'],
-        'lunas' => ['bg-emerald-100 text-emerald-800', 'Pembayaran lunas. Jam kumpul dikirim H-1 sebelum keberangkatan.'],
-        'batal' => ['bg-rose-100 text-rose-800', 'Pesanan ini sudah dibatalkan.'],
+        'baru' => ['bg-orcha-sky/15 text-orcha-ocean', __('Pesanan Anda sudah kami terima dan sedang kami periksa ketersediaannya.')],
+        'dihubungi' => ['bg-orcha-sun/25 text-orcha-navy', __('Tim kami sudah menghubungi Anda. Kursi dikunci setelah uang muka masuk.')],
+        'dp_masuk' => ['bg-emerald-100 text-emerald-800', __('Uang muka sudah kami terima — kursi Anda terkunci. Tinggal pelunasan.')],
+        'lunas' => ['bg-emerald-100 text-emerald-800', __('Pembayaran lunas. Jam kumpul dikirim H-1 sebelum keberangkatan.')],
+        'batal' => ['bg-rose-100 text-rose-800', __('Pesanan ini sudah dibatalkan.')],
     ];
 @endphp
 
@@ -163,7 +163,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                 <div class="panel-orcha reveal">
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="px-3 py-1 text-xs font-bold rounded-full {{ $rupa }}">
-                            {{ $pesanan->status_label ?? 'Baru' }}
+                            {{ __($pesanan->status_label ?? 'Baru') }}
                         </span>
                         <span class="font-mono text-sm text-slate-500">{{ $pesanan->kode }}</span>
                     </div>
@@ -179,34 +179,38 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         </div>
                         <div>
                             <dt class="label-fakta">
-                                {{ $sewa ? 'Kendaraan' : 'Trip' }}
+                                {{ $sewa ? __('Kendaraan') : __('Trip') }}
                             </dt>
                             <dd class="nilai-fakta">
-                                {{ $sewa ? ($pesanan->nama_kendaraan ?: 'Belum ditentukan') : ($pesanan->nama_paket ?: 'Belum ditentukan') }}
+                                {{ $sewa ? ($pesanan->nama_kendaraan ?: __('Belum ditentukan')) : ($pesanan->nama_paket ?: __('Belum ditentukan')) }}
                             </dd>
                         </div>
                         <div>
                             <dt class="label-fakta">
-                                {{ $sewa ? 'Mulai sewa' : 'Tanggal berangkat' }}
+                                {{ $sewa ? __('Mulai sewa') : __('Tanggal berangkat') }}
                             </dt>
                             <dd class="nilai-fakta">
                                 @if ($sewa)
-                                    {{ $pesanan->jadwal_mulai?->translatedFormat('j F Y, H:i') ?: 'Menyusul' }}
+                                    {{ $pesanan->jadwal_mulai?->locale(app()->getLocale())->translatedFormat('j F Y, H:i') ?: __('Menyusul') }}
                                 @else
                                     {{-- Rombongan yang DIPESAN orang ini lebih dulu.
                                          jadwal_label milik paket memulangkan rombongan
                                          terdekat, yang pada paket bertanggal banyak
                                          bukan tanggal pesanan ini. --}}
                                     {{ $pesanan->keberangkatan?->rentang_tanggal
-                                        ?: ($pesanan->tanggal_berangkat?->translatedFormat('j F Y')
-                                            ?: ($pesanan->paket?->jadwal_label ?: 'Menyusul')) }}
+                                        ?: ($pesanan->tanggal_berangkat?->locale(app()->getLocale())->translatedFormat('j F Y')
+                                            ?: ($pesanan->paket?->jadwal_label ?: __('Menyusul'))) }}
                                 @endif
                             </dd>
                         </div>
                         @unless ($sewa)
                             <div>
                                 <dt class="label-fakta">{{ __('Peserta') }}</dt>
-                                <dd class="nilai-fakta">{{ $pesanan->jumlah_peserta }} orang</dd>
+                                <dd class="nilai-fakta">
+                                    {{ $pesanan->jumlah_peserta == 1
+                                        ? __('1 orang')
+                                        : __(':jumlah orang', ['jumlah' => $pesanan->jumlah_peserta]) }}
+                                </dd>
                             </div>
                         @endunless
                     </dl>
@@ -227,11 +231,15 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         <h2 class="mt-3 judul-panel-kecil">{{ __('Tagihan.') }}</h2>
 
                         <dl class="mt-4 divide-y divide-[#f1e8dc]">
-                            @foreach ([['Total', $tagihan['total']], ['Sudah dibayar', $tagihan['sudah']], ['Sisa', $tagihan['sisa']]] as [$label, $angka])
+                            {{-- Warnanya dipilih lewat PENANDA ('sisa'), bukan lewat
+                                 labelnya: begitu labelnya diterjemahkan, perbandingan
+                                 dengan kata Indonesia berhenti cocok di /en dan sisa
+                                 tagihan kehilangan warnanya tanpa galat apa pun. --}}
+                            @foreach ([['total', __('Total'), $tagihan['total']], ['sudah', __('Sudah dibayar'), $tagihan['sudah']], ['sisa', __('Sisa'), $tagihan['sisa']]] as [$kunci, $label, $angka])
                                 <div class="flex items-center justify-between py-3">
                                     <dt class="text-slate-600">{{ $label }}</dt>
                                     <dd
-                                        class="font-bold {{ $label === 'Sisa' && $angka > 0 ? 'text-orcha-toska' : 'text-orcha-navy' }}">
+                                        class="font-bold {{ $kunci === 'sisa' && $angka > 0 ? 'text-orcha-toska' : 'text-orcha-navy' }}">
                                         {{ $rupiah($angka) }}
                                     </dd>
                                 </div>
@@ -244,7 +252,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         @if ($tagihan['sisa'] > 0 && $status !== 'batal')
                             <a href="{{ tautan('konfirmasi-pembayaran', ['kode' => $pesanan->kode]) }}" wire:navigate
                                 class="w-full mt-5 btn-orcha btn-orcha-sun">
-                                {{ $gerbangAktif ? 'Bayar Sekarang' : 'Kirim Bukti Pembayaran' }}
+                                {{ $gerbangAktif ? __('Bayar Sekarang') : __('Kirim Bukti Pembayaran') }}
                             </a>
                         @endif
                     </div>
@@ -259,7 +267,7 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                              gambar yang tidak pernah ia unggah. --}}
                         <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span> {{ __('Riwayat') }}</p>
                         <h2 class="mt-3 judul-panel-kecil">
-                            {{ $gerbangAktif ? 'Pembayaran Anda.' : 'Bukti yang Anda kirim.' }}
+                            {{ $gerbangAktif ? __('Pembayaran Anda.') : __('Bukti yang Anda kirim.') }}
                         </h2>
 
                         <ul class="mt-4 divide-y divide-[#f1e8dc]">
@@ -273,11 +281,13 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                                                 'bg-rose-100 text-rose-800' => $bayar->status === 'ditolak',
                                                 'bg-orcha-sun/25 text-orcha-navy' => !in_array($bayar->status, ['diterima', 'ditolak']),
                                             ])">
-                                            {{ config('orcha.status_pembayaran')[$bayar->status] ?? 'Menunggu Dicek' }}
+                                            {{ __(config('orcha.status_pembayaran')[$bayar->status] ?? 'Menunggu Dicek') }}
                                         </span>
                                     </div>
                                     <p class="mt-1 text-sm text-slate-500">
-                                        Dikirim {{ $bayar->created_at?->translatedFormat('j F Y, H:i') }}
+                                        {{ __('Dikirim :tanggal', [
+                                            'tanggal' => $bayar->created_at?->locale(app()->getLocale())->translatedFormat('j F Y, H:i'),
+                                        ]) }}
                                     </p>
 
                                     {{-- Alasan penolakan ditampilkan apa adanya: itu
@@ -311,7 +321,10 @@ new #[Layout('components.layouts.guest')] #[Title('Lacak Pesanan — Orcha Journ
                         <h2 class="mt-3 judul-panel-kecil">{{ __('Formulir kesehatan.') }}</h2>
 
                         <p class="mt-2 text-slate-600">
-                            {{ $pesanan->kesehatan_terisi }} dari {{ $pesanan->jumlah_peserta }} peserta sudah mengisi.
+                            {{ __(':terisi dari :total peserta sudah mengisi.', [
+                                'terisi' => $pesanan->kesehatan_terisi,
+                                'total' => $pesanan->jumlah_peserta,
+                            ]) }}
                         </p>
 
                         @if (!$pesanan->kesehatan_lengkap)

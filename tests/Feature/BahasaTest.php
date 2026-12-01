@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Blog\Artikel;
+use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\SewaKendaraan\Car;
@@ -1024,4 +1025,79 @@ test('blok pemesanan ditemukan di halaman pembatalan ikut bahasa halaman', funct
         ['Booking found', 'Departure date', '4 people', 'Paid so far']],
     ['en', ['Booking found', 'Departure date', '4 people', 'Paid so far', 'Estimated refund'],
         ['Pemesanan ditemukan', 'Tanggal berangkat', '4 orang', 'Perkiraan kembali']],
+]);
+
+/*
+ | Kartu status, uang, riwayat, dan kesiapan peserta di halaman Lacak Pesanan.
+ |
+ | Pola yang sama untuk keempat kalinya, dan di halaman ini paling banyak:
+ | SEMUA isinya baru muncul sesudah kode dan empat digit cocok. Pemindaian
+ | '/en/track-order' hanya pernah melihat formulir pencariannya, jadi lencana
+ | "DP Masuk", kalimat statusnya, "TANGGAL BERANGKAT", "4 orang",
+ | "Sudah dibayar", "Bayar Sekarang", "Dikirim …", status bukti "Diterima",
+ | dan "0 dari 4 peserta sudah mengisi" bertahan di /en tanpa pernah tertangkap.
+ |
+ | Tiga di antaranya datang dari config('orcha.status_*') — bukan dari teks di
+ | berkas tampilan — jadi mencarinya dengan grep di views/ tidak menemukan
+ | apa pun. Yang menemukannya hanya render seperti ini.
+ |
+ | Dirender lewat Volt, bukan lewat alamat: pencariannya dibatasi per IP
+ | (PemilikPesanan::cariTerbatas), jadi uji yang menembaknya lewat HTTP
+ | berulang kali gagal karena pembatas, bukan karena kodenya.
+ */
+test('kartu lacak pesanan ikut bahasa halaman', function (string $bahasa, array $harus, array $terlarang) {
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Lacak',
+        'category' => 'open_trip',
+        'price' => 500000,
+        'status' => 'terbit',
+    ]);
+
+    $daftar = PendaftaranOpenTrip::create([
+        'travel_package_id' => $paket->id,
+        'nama' => 'Pemesan Uji',
+        'whatsapp' => '0895-4217-35441',
+        'jumlah_peserta' => 4,
+        'status' => 'dp_masuk',
+        'tanggal_berangkat' => now()->addWeek()->toDateString(),
+    ])->fresh();
+
+    // Satu bukti yang SUDAH diterima: status bukti juga datang dari config,
+    // dan hanya muncul kalau riwayatnya tidak kosong.
+    KonfirmasiPembayaran::create([
+        'kode' => $daftar->kode,
+        'jenis' => 'dp',
+        'kanal' => 'transfer',
+        'nominal' => 500000,
+        'status' => 'diterima',
+        'tanggal_transfer' => now()->toDateString(),
+        'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Pemesan Uji',
+    ]);
+
+    app()->setLocale($bahasa);
+
+    $html = Volt::test('public.open-trip.lacak-pesanan')
+        ->set('kode', str_replace('-', '', strtolower($daftar->kode)))
+        ->set('empatDigit', '5441')
+        ->html();
+
+    $teks = preg_replace('/\s+/', ' ',
+        strip_tags(preg_replace('~<(script|style)\b[^>]*>.*?</\1>~si', ' ', $html)));
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di kartu lacak ({$bahasa}).");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("Kartu lacak ({$bahasa}) masih memuat '{$kata}'.");
+    }
+})->with([
+    ['id', ['DP Masuk', 'Uang muka sudah kami terima', 'Tanggal berangkat', '4 orang',
+        'Sudah dibayar', 'Sisa', 'Diterima', 'Dikirim ', '0 dari 4 peserta sudah mengisi.'],
+        ['Deposit Received', 'Departure date', '4 people', 'Paid so far', 'Accepted', 'Sent ']],
+    ['en', ['Deposit Received', 'We have received your deposit', 'Departure date', '4 people',
+        'Paid so far', 'Remaining', 'Accepted', 'Sent ', '0 of 4 travellers have filled theirs in.'],
+        ['DP Masuk', 'Uang muka sudah kami terima', 'Tanggal berangkat', '4 orang',
+            'Sudah dibayar', 'Dikirim ', 'peserta sudah mengisi']],
 ]);
