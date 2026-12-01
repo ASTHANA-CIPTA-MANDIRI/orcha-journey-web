@@ -3,7 +3,10 @@
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
-use App\Support\PengingatPesanan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Livewire\Volt\Volt;
 
 require_once __DIR__.'/KeberangkatanPaketTest.php';
 
@@ -229,7 +232,7 @@ test('saringan keadaan penayangan sepakat dengan lencana yang tergambar', functi
      | Yang dijaga di sini: untuk tiap keadaan, saringan SQL memulangkan
      | persis paket yang lencananya menyebut keadaan itu.
      */
-    $buat = fn (array $u) => paketUji(array_merge(['name' => 'Paket '.\Illuminate\Support\Str::random(6)], $u));
+    $buat = fn (array $u) => paketUji(array_merge(['name' => 'Paket '.Str::random(6)], $u));
 
     $buat(['status' => 'draf']);
     $buat(['status' => 'arsip']);
@@ -264,7 +267,9 @@ test('pengurutan selalu punya pemecah seri', function () {
      | terlihat. SQLite kebetulan stabil, jadi yang diperiksa SQL-nya.
      */
     $sql = [];
-    \Illuminate\Support\Facades\DB::listen(function ($q) use (&$sql) { $sql[] = $q->sql; });
+    DB::listen(function ($q) use (&$sql) {
+        $sql[] = $q->sql;
+    });
 
     foreach (['nama', 'harga-termurah', 'harga-termahal', 'berangkat', null] as $urut) {
         TravelPackage::urutkanDaftar($urut)->get();
@@ -309,7 +314,7 @@ test('paket draf tetap 404 untuk pengunjung biasa', function () {
 test('tautan pratinjau bertanda tangan membuka paket yang belum tayang', function () {
     $paket = paketUji(['status' => 'draf']);
 
-    $tautan = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+    $tautan = URL::temporarySignedRoute(
         'paket-detail', now()->addDays(7), ['paket' => $paket->uuid]
     );
 
@@ -324,7 +329,7 @@ test('tautan pratinjau bertanda tangan membuka paket yang belum tayang', functio
 test('tautan pratinjau yang kedaluwarsa berhenti bekerja', function () {
     $paket = paketUji(['status' => 'draf']);
 
-    $tautan = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+    $tautan = URL::temporarySignedRoute(
         'paket-detail', now()->addDay(), ['paket' => $paket->uuid]
     );
 
@@ -398,7 +403,7 @@ test('kartu menyebut keberangkatan terdekat, bukan kolom lama paket', function (
     // Dibuat lewat query builder supaya kait penyelarasnya TIDAK ikut jalan —
     // inilah bentuk data yang sudah telanjur ada di produksi.
     foreach ([['2026-12-04', '2026-12-06'], ['2026-12-11', '2026-12-13']] as [$b, $p]) {
-        \Illuminate\Support\Facades\DB::table('tbl_paket_keberangkatan')->insert([
+        DB::table('tbl_paket_keberangkatan')->insert([
             'travel_package_id' => $paket->id, 'tanggal_berangkat' => $b,
             'tanggal_pulang' => $p, 'aktif' => true,
             'created_at' => now(), 'updated_at' => now(),
@@ -423,7 +428,7 @@ test('paket tidak hilang dari katalog saat kolom lamanya lewat', function () {
         'tanggal_berangkat' => '2026-11-27', 'tanggal_pulang' => '2026-11-29',
     ]);
 
-    \Illuminate\Support\Facades\DB::table('tbl_paket_keberangkatan')->insert([
+    DB::table('tbl_paket_keberangkatan')->insert([
         'travel_package_id' => $paket->id, 'tanggal_berangkat' => '2026-12-11',
         'tanggal_pulang' => '2026-12-13', 'aktif' => true,
         'created_at' => now(), 'updated_at' => now(),
@@ -550,7 +555,7 @@ test('ringkasan pendaftaran menyebut tanggal yang dipilih, bukan yang terdekat',
         'tanggal_berangkat' => '2026-12-11', 'tanggal_pulang' => '2026-12-13',
     ]);
 
-    $halaman = \Livewire\Volt\Volt::test('public.open-trip.pendaftaran')
+    $halaman = Volt::test('public.open-trip.pendaftaran')
         ->set('paketId', $paket->uuid)
         ->set('keberangkatanId', (string) $jauh->id);
 
@@ -573,7 +578,7 @@ test('pilihan paket tidak menyebut satu tanggal bila rombongannya banyak', funct
         Keberangkatan::create(['travel_package_id' => $paket->id, 'tanggal_berangkat' => $tgl]);
     }
 
-    \Livewire\Volt\Volt::test('public.open-trip.pendaftaran')
+    Volt::test('public.open-trip.pendaftaran')
         ->assertSee('2 pilihan tanggal')
         ->assertDontSee($paket->name.' · 4 Desember 2026');
 });
@@ -590,7 +595,7 @@ test('paket bertanggal satu tetap menyebut tanggalnya', function () {
         'tanggal_berangkat' => '2026-12-04', 'tanggal_pulang' => '2026-12-06',
     ]);
 
-    \Livewire\Volt\Volt::test('public.open-trip.pendaftaran')
+    Volt::test('public.open-trip.pendaftaran')
         ->assertSee('4 – 6 Desember 2026')
         ->assertDontSee('pilihan tanggal');
 });

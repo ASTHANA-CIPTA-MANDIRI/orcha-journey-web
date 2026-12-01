@@ -171,9 +171,24 @@ class MulaiPembayaranDoku
                 'email' => $pesanan->email,
                 'telepon' => NomorTelepon::angka($pesanan->whatsapp) ?: null,
             ],
+            /*
+             | tautan(), BUKAN route(): alamat kembali harus berbahasa SAMA
+             | dengan halaman yang baru saja ditinggalkan pembeli.
+             |
+             | route() selalu memulangkan alamat Indonesia, jadi pembeli yang
+             | membayar dari /en/pay dikembalikan DOKU ke /pembayaran-selesai —
+             | dan seluruh situs mendadak berbahasa Indonesia tepat di layar
+             | paling menegangkan, saat uangnya sudah berpindah dan ia sedang
+             | menunggu kepastian. Tidak ada galat yang menandainya.
+             |
+             | Aman memakai locale yang sedang berlaku: alamat ini disusun
+             | sekali, di dalam permintaan pembeli itu sendiri (satu-satunya
+             | pemanggilnya adalah halaman bayar), bukan di antrean atau
+             | webhook yang locale-nya selalu bawaan.
+             */
             kembali: [
-                'selesai' => route('pembayaran-selesai', ['invoice' => $bayar->invoice]),
-                'batal' => route('pembayaran-selesai', ['invoice' => $bayar->invoice, 'batal' => 1]),
+                'selesai' => Bahasa::tautan('pembayaran-selesai', ['invoice' => $bayar->invoice]),
+                'batal' => Bahasa::tautan('pembayaran-selesai', ['invoice' => $bayar->invoice, 'batal' => 1]),
             ],
         );
 

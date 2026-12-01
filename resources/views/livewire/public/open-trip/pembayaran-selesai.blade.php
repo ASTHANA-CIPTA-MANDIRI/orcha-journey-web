@@ -197,9 +197,15 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                     <h1 class="mt-4 text-2xl font-bold font-heading text-orcha-navy">
                         {{ __('Pembayaran berhasil') }}
                     </h1>
+                    {{-- SATU kunci, bukan kalimat yang dijahit dari penggalan:
+                         dalam Bahasa Inggris nominal dan kode pesanan duduk di
+                         urutan yang berbeda, dan penggalan memaksa terjemahannya
+                         mengikuti urutan Indonesia. --}}
                     <p class="max-w-md mx-auto mt-2 text-slate-600">
-                        {{ $bayar->nominal_formatted }} untuk pesanan
-                        <strong class="text-orcha-navy">{{ $bayar->kode }}</strong> {{ __('sudah kami terima. Tanda terimanya dikirim ke email Anda.') }}
+                        {!! __(':jumlah untuk pesanan :kode sudah kami terima. Tanda terimanya dikirim ke email Anda.', [
+                            'jumlah' => e($bayar->nominal_formatted),
+                            'kode' => '<strong class="text-orcha-navy">'.e($bayar->kode).'</strong>',
+                        ]) !!}
                     </p>
 
                     @unless (str_starts_with($bayar->kode, 'SK-'))
@@ -314,8 +320,10 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                 </h1>
 
                                 <p class="max-w-md mx-auto mt-2 text-slate-600">
-                                    {{ __('Pembayaran') }} <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
-                                    {{ __('untuk pesanan') }} <strong>{{ $bayar->kode }}</strong> {{ __('sedang kami cocokkan dengan penyedia pembayaran. Biasanya selesai dalam hitungan detik.') }}
+                                    {!! __('Pembayaran :jumlah untuk pesanan :kode sedang kami cocokkan dengan penyedia pembayaran. Biasanya selesai dalam hitungan detik.', [
+                                        'jumlah' => '<strong class="text-orcha-navy">'.e($bayar->nominal_formatted).'</strong>',
+                                        'kode' => '<strong>'.e($bayar->kode).'</strong>',
+                                    ]) !!}
                                 </p>
 
                                 {{-- Kalimat terpenting di seluruh halaman, dan diberi
@@ -352,8 +360,10 @@ new #[Layout('components.layouts.guest')] #[Title('Status Pembayaran — Orcha J
                                 </h1>
 
                                 <p class="max-w-md mx-auto mt-2 text-slate-600">
-                                    {{ __('Tagihan') }} <strong class="text-orcha-navy">{{ $bayar->nominal_formatted }}</strong>
-                                    {{ __('untuk pesanan') }} <strong>{{ $bayar->kode }}</strong> {{ __('belum masuk ke sistem kami.') }}
+                                    {!! __('Tagihan :jumlah untuk pesanan :kode belum masuk ke sistem kami.', [
+                                        'jumlah' => '<strong class="text-orcha-navy">'.e($bayar->nominal_formatted).'</strong>',
+                                        'kode' => '<strong>'.e($bayar->kode).'</strong>',
+                                    ]) !!}
                                 </p>
 
                                 {{-- Yang uangnya sudah terpotong didahulukan, dan

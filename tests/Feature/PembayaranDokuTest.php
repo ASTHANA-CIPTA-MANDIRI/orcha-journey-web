@@ -1711,3 +1711,32 @@ test('tagihan yang cukup besar tetap menampilkan pilihan bayarnya', function () 
         ->assertDontSee('terlalu kecil untuk dibayar online')
         ->assertSee('Bayar Sekarang');
 });
+
+/*
+ | Alamat kembali dari DOKU berbahasa SAMA dengan halaman yang ditinggalkan.
+ |
+ | route('pembayaran-selesai') selalu memulangkan alamat Indonesia, jadi
+ | pembeli yang membayar dari /en/pay dikembalikan ke /pembayaran-selesai dan
+ | seluruh situs mendadak berbahasa Indonesia — tepat di layar paling
+ | menegangkan, saat uangnya sudah berpindah dan ia sedang menunggu kepastian.
+ | Halaman sebelum dan sesudah membayar jadi terasa seperti dua situs berbeda,
+ | dan tidak ada galat yang menandainya.
+ */
+test('alamat kembali DOKU mengikuti bahasa halaman bayar', function (string $bahasa, string $jalur, string $tidakBoleh) {
+    dokuMenjawab();
+    app()->setLocale($bahasa);
+
+    MulaiPembayaranDoku::untuk($this->pendaftaran, 'dp');
+
+    Http::assertSent(function ($permintaan) use ($jalur, $tidakBoleh) {
+        $kembali = $permintaan['order']['callback_url'] ?? '';
+        $batal = $permintaan['order']['callback_url_cancel'] ?? '';
+
+        return str_contains($kembali, $jalur)
+            && ! str_contains($kembali, $tidakBoleh)
+            && str_contains($batal, $jalur);
+    });
+})->with([
+    ['id', '/pembayaran-selesai', '/en/'],
+    ['en', '/en/payment-status', '/pembayaran-selesai'],
+]);

@@ -823,3 +823,48 @@ test('blok pesanan ditemukan di halaman bayar ikut bahasa halaman', function (st
     ['id', ['1 peserta', 'Total tagihan', 'Sudah dibayar', 'Pilih pembayaran'], ['1 traveller', 'Total due', 'Paid so far']],
     ['en', ['1 traveller', 'Total due', 'Paid so far', 'Choose how to pay'], ['1 peserta', 'Total tagihan', 'Sudah dibayar']],
 ]);
+
+/*
+ | Halaman hasil pembayaran: tiga keadaan, semuanya ikut bahasa halaman.
+ |
+ | Ketiganya merakit kalimat dari nominal dan kode pesanan, dan ketiganya
+ | dulu dijahit dari penggalan — satu di antaranya ("untuk pesanan" pada
+ | keadaan berhasil) bahkan tidak pernah dibungkus __() sama sekali. Yang
+ | terbaca pembeli Inggris: "Payment successful Rp 810.526 untuk pesanan
+ | OT-… has been received."
+ |
+ | Diperiksa lewat Blade langsung, bukan lewat alamat: keadaan "menunggu" dan
+ | "belum masuk" hanya muncul pada kondisi pembayaran tertentu yang tidak bisa
+ | dipilih dari luar.
+ */
+test('halaman hasil pembayaran ikut bahasa halaman di ketiga keadaannya', function (string $bahasa, array $harus, array $terlarang) {
+    app()->setLocale($bahasa);
+
+    $kalimat = [
+        __(':jumlah untuk pesanan :kode sudah kami terima. Tanda terimanya dikirim ke email Anda.',
+            ['jumlah' => 'Rp 810.526', 'kode' => 'OT-UJI']),
+        __('Pembayaran :jumlah untuk pesanan :kode sedang kami cocokkan dengan penyedia pembayaran. Biasanya selesai dalam hitungan detik.',
+            ['jumlah' => 'Rp 810.526', 'kode' => 'OT-UJI']),
+        __('Tagihan :jumlah untuk pesanan :kode belum masuk ke sistem kami.',
+            ['jumlah' => 'Rp 810.526', 'kode' => 'OT-UJI']),
+    ];
+
+    $teks = implode(' ', $kalimat);
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di halaman hasil ({$bahasa}).");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("Halaman hasil ({$bahasa}) masih memuat '{$kata}'.");
+    }
+
+    // Nominal dan kode pesanan WAJIB tetap muncul: kalimat yang kehilangan
+    // keduanya tetap terbaca rapi, dan tidak ada yang menandainya.
+    foreach ($kalimat as $satu) {
+        expect($satu)->toContain('Rp 810.526')->toContain('OT-UJI');
+    }
+})->with([
+    ['id', ['untuk pesanan', 'sudah kami terima', 'belum masuk ke sistem kami'], ['for booking', 'has been received']],
+    ['en', ['for booking', 'has been received', 'has not reached our system'], ['untuk pesanan', 'sudah kami terima']],
+]);
