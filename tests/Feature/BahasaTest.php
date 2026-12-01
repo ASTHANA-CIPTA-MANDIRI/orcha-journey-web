@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Blog\Artikel;
+use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\SewaKendaraan\Car;
 use App\Models\Terjemahan;
@@ -9,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Livewire\Volt\Volt;
 use Symfony\Component\Finder\Finder;
 
 /*
@@ -772,3 +774,52 @@ test('diRute mengenali rute Indonesia dan kembaran Inggrisnya', function () {
     expect(Bahasa::diRute('kontak'))->toBeTrue();
     expect(Bahasa::diRute('blog'))->toBeFalse();
 });
+
+/*
+ | Blok "Pesanan ditemukan" di halaman bayar ikut bahasa halaman.
+ |
+ | Isinya baru muncul SETELAH kode pesanan dan empat digit WhatsApp cocok —
+ | jadi ia tidak pernah ikut terperiksa oleh pemindaian halaman biasa, dan
+ | di situlah "1 peserta", "TOTAL TAGIHAN", "SUDAH DIBAYAR", serta kalimat
+ | pilihan uang muka bertahan berbahasa Indonesia di /en.
+ */
+test('blok pesanan ditemukan di halaman bayar ikut bahasa halaman', function (string $bahasa, array $harus, array $terlarang) {
+    /*
+     | Locale disetel langsung: Volt::test() tidak melewati middleware rute,
+     | jadi tanpa ini sisi Inggrisnya tidak pernah benar-benar diuji — ia hanya
+     | mengulang pemeriksaan yang sama dalam Bahasa Indonesia.
+     */
+    app()->setLocale($bahasa);
+
+    $paket = TravelPackage::create([
+        'name' => 'Trip Uji Bayar',
+        'category' => 'open_trip',
+        'price' => 785000,
+        'status' => 'terbit',
+    ]);
+
+    $daftar = PendaftaranOpenTrip::create([
+        'travel_package_id' => $paket->id,
+        'nama' => 'Pembeli Uji',
+        'whatsapp' => '0895-4217-35441',
+        'jumlah_peserta' => 1,
+        'status' => 'baru',
+    ]);
+
+    $komponen = Volt::test('public.open-trip.konfirmasi-pembayaran')
+        ->set('kode', $daftar->kode)
+        ->set('empatDigit', '5441');
+
+    $teks = preg_replace('/\s+/', ' ', strip_tags($komponen->html()));
+
+    foreach ($harus as $kata) {
+        expect(str_contains($teks, $kata))->toBeTrue("'{$kata}' tidak ada di halaman bayar ({$bahasa}).");
+    }
+
+    foreach ($terlarang as $kata) {
+        expect(str_contains($teks, $kata))->toBeFalse("Halaman bayar ({$bahasa}) masih memuat '{$kata}'.");
+    }
+})->with([
+    ['id', ['1 peserta', 'Total tagihan', 'Sudah dibayar', 'Pilih pembayaran'], ['1 traveller', 'Total due', 'Paid so far']],
+    ['en', ['1 traveller', 'Total due', 'Paid so far', 'Choose how to pay'], ['1 peserta', 'Total tagihan', 'Sudah dibayar']],
+]);

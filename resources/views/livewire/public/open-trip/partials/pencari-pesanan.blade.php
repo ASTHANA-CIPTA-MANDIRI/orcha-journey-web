@@ -86,7 +86,8 @@
             <p class="mt-2 font-bold text-orcha-navy">{{ $pesanan->nama }}</p>
             <p class="text-sm text-slate-600">
                 @if ($pesanan instanceof App\Models\OpenTrip\PendaftaranOpenTrip)
-                    {{ $pesanan->nama_paket }} · {{ $pesanan->jumlah_peserta }} peserta
+                    {{ $pesanan->nama_paket }} ·
+                    {{ (int) $pesanan->jumlah_peserta === 1 ? __('1 peserta') : __(':n peserta', ['n' => $pesanan->jumlah_peserta]) }}
                 @else
                     {{ $pesanan->nama_kendaraan }} · {{ $pesanan->durasi_label }}
                 @endif
@@ -101,7 +102,11 @@
                      notifikasi bertanda tangan — dan "dilaporkan" justru terdengar
                      seperti masih diragukan. --}}
                 <dl class="grid grid-cols-3 gap-3 pisah-temuan">
-                    @foreach ([['Total tagihan', $tagihan['total_teks'], 'text-orcha-navy'], ['Sudah dibayar', $tagihan['sudah_teks'], 'text-orcha-toska'], ['Sisa', $tagihan['sisa_teks'], $tagihan['lunas'] ? 'text-emerald-600' : 'text-orcha-navy']] as [$label, $nilai, $warna])
+                    @foreach ([
+                        [__('Total tagihan'), $tagihan['total_teks'], 'text-orcha-navy'],
+                        [__('Sudah dibayar'), $tagihan['sudah_teks'], 'text-orcha-toska'],
+                        [__('Sisa'), $tagihan['sisa_teks'], $tagihan['lunas'] ? 'text-emerald-600' : 'text-orcha-navy'],
+                    ] as [$label, $nilai, $warna])
                         <div>
                             <dt class="label-fakta">{{ $label }}</dt>
                             <dd class="text-sm font-bold {{ $warna }}">{{ $nilai }}</dd>
@@ -111,15 +116,14 @@
 
                 <p class="mt-3 text-sm {{ $tagihan['lunas'] ? 'text-emerald-700' : 'text-slate-600' }}">
                     @if ($tagihan['lunas'])
-                        Seluruh pembayaran Anda sudah tercatat. Tidak ada yang perlu dibayar lagi.
+                        {{ __('Seluruh pembayaran Anda sudah tercatat. Tidak ada yang perlu dibayar lagi.') }}
                     @elseif ($tagihan['sudah'] > 0)
-                        Uang muka Anda sudah tercatat, jadi yang tersisa tinggal pelunasannya.
+                        {{ __('Uang muka Anda sudah tercatat, jadi yang tersisa tinggal pelunasannya.') }}
                     @else
                         {{-- Sebagian pelanggan lebih suka sekali bayar dan selesai. Tanpa
                              keterangan ini mereka mengira DP itu wajib, lalu membayar dua
                              kali untuk sesuatu yang bisa sekali. --}}
-                        Anda boleh membayar uang muka {{ $tagihan['dp_persen'] }}% dulu, atau
-                        langsung lunas sekaligus. Pilih di bawah.
+                        {{ __('Anda boleh membayar uang muka :dp% dulu, atau langsung lunas sekaligus. Pilih di bawah.', ['dp' => $tagihan['dp_persen']]) }}
                     @endif
                 </p>
             @endif

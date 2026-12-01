@@ -709,7 +709,7 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                                             'bg-red-100 text-red-800' => $baris['status'] === 'telat',
                                                             'bg-slate-100 text-slate-600' => $baris['status'] === 'menunggu',
                                                         ])>
-                                                            {{ ['lunas' => 'Sudah dibayar', 'telat' => 'Lewat jatuh tempo', 'menunggu' => 'Belum dibayar'][$baris['status']] }}
+                                                            {{ ['lunas' => __('Sudah dibayar'), 'telat' => __('Lewat jatuh tempo'), 'menunggu' => __('Belum dibayar')][$baris['status']] }}
                                                         </span>
                                                     </div>
                                                 </li>
@@ -810,9 +810,9 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                          telanjang di tengah panel yang kepalanya berlabel membuat
                                          bagian ini terbaca seperti potongan dari halaman lain. --}}
                                     <p class="label-bagian"><span class="w-6 h-px bg-orcha-sun"></span>
-                                        {{ $jadwalAngsuran ? 'Termin' : 'Nominal' }}</p>
+                                        {{ $jadwalAngsuran ? __('Termin') : __('Nominal') }}</p>
                                     <h2 class="mt-3 judul-panel-kecil">
-                                        {{ $jadwalAngsuran ? 'Bayar termin berikutnya.' : 'Pilih pembayaran.' }}
+                                        {{ $jadwalAngsuran ? __('Bayar termin berikutnya.') : __('Pilih pembayaran.') }}
                                     </h2>
 
                                     {{-- Kartu, bukan dropdown.
@@ -939,10 +939,18 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
                                                 {{ __('Sisa tagihannya terlalu kecil untuk dibayar online') }}
                                             </p>
                                             <p class="mt-1 text-sm text-amber-900">
-                                                {{ __('Sisa') }} <strong>{{ $tagihan['sisa_teks'] ?? '-' }}</strong> {{ __('berada di bawah batas terendah yang bisa diproses gerbang pembayaran. Hubungi kami lewat') }}
-                                                <a href="{{ $wa }}" target="_blank" rel="noopener"
-                                                    class="font-semibold underline">{{ __('WhatsApp') }}</a>
-                                                {{ __('dengan menyebut kode') }} <strong>{{ $pesanan->kode }}</strong> {{ __('— tim kami yang menyelesaikannya dari sisi dalam.') }}
+                                                {{-- SATU kunci, bukan lima penggal yang disambung.
+
+                                                     Dijahit per penggal, terjemahannya terpaksa
+                                                     mengikuti urutan kata Indonesia — dan kata
+                                                     "Sisa" di awal kalimat terkunci memakai bentuk
+                                                     yang sama dengan kepala kolom di atas, padahal
+                                                     yang satu kalimat dan yang satu label. --}}
+                                                {!! __('Sisa :jumlah berada di bawah batas terendah yang bisa diproses gerbang pembayaran. Hubungi kami lewat :whatsapp dengan menyebut kode :kode — tim kami yang menyelesaikannya dari sisi dalam.', [
+                                                    'jumlah' => '<strong>'.e($tagihan['sisa_teks'] ?? '-').'</strong>',
+                                                    'whatsapp' => '<a href="'.e($wa).'" target="_blank" rel="noopener" class="font-semibold underline">'.e(__('WhatsApp')).'</a>',
+                                                    'kode' => '<strong>'.e($pesanan->kode).'</strong>',
+                                                ]) !!}
                                             </p>
                                         </div>
                                     </div>
