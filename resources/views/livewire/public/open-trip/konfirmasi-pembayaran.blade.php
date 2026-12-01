@@ -1075,4 +1075,8 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
         </div>
     </div>
 
+    {{-- Perapi isian: kode pesanan diberi tanda hubungnya sambil diketik.
+         Halaman ini memakai isian kode yang sama dengan halaman pembatalan,
+         tetapi skripnya dulu hanya dimuat di sana. --}}
+    <x-skrip-isian />
 </div>

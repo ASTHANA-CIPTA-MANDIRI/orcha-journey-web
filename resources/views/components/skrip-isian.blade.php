@@ -25,26 +25,50 @@
             return bagian.filter(Boolean).join('-');
         };
 
+        /*
+         * Kode pesanan: OT-0112-NK636V — dua huruf, empat angka, lalu sisanya.
+         *
+         * Pengetik hampir selalu menyalin dari surel lalu mengetik ulang tanpa
+         * tanda hubungnya, dan pencocokan di server persis — jadi yang
+         * terbaca hanyalah "kode itu belum cocok", seolah kodenya yang salah.
+         * Servernya kini ikut memaafkan (PemilikPesanan::rapikanKode), tetapi
+         * tanda hubung yang muncul sambil diketik membuat orang melihat
+         * bentuk yang benar SEBELUM menunggu jawaban.
+         */
+        const kodePesanan = (teks) => {
+            const bagian = [teks.slice(0, 2), teks.slice(2, 6), teks.slice(6, 18)];
+
+            return bagian.filter(Boolean).join('-');
+        };
+
         document.addEventListener('input', (e) => {
             const el = e.target;
             if (!el.classList) return;
 
             const uang = el.classList.contains('orcha-uang');
             const telp = el.classList.contains('orcha-telp');
-            if (!uang && !telp) return;
+            const kode = el.classList.contains('orcha-kode');
+            if (!uang && !telp && !kode) return;
 
-            const angka = el.value.replace(/\D/g, '');
-            const baru = angka === '' ? '' : (uang ? titik(angka) : telepon(angka));
+            // Kode memuat huruf; uang dan telepon hanya angka.
+            const sisakan = kode ? /[^A-Za-z0-9]/g : /\D/g;
+            const hitung = kode ? /[A-Za-z0-9]/ : /\d/;
+
+            const isi = kode
+                ? el.value.replace(sisakan, '').toUpperCase()
+                : el.value.replace(sisakan, '');
+
+            const baru = isi === '' ? '' : (uang ? titik(isi) : telp ? telepon(isi) : kodePesanan(isi));
             if (baru === el.value) return;
 
-            // Jaga posisi kursor: hitung digit sebelum kursor, lalu taruh
-            // kursor setelah digit ke-sekian pada teks yang baru.
-            const sebelum = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length;
+            // Jaga posisi kursor: hitung huruf/angka sebelum kursor, lalu taruh
+            // kursor setelah karakter ke-sekian pada teks yang baru.
+            const sebelum = el.value.slice(0, el.selectionStart).replace(sisakan, '').length;
             el.value = baru;
 
             let posisi = 0, terhitung = 0;
             while (posisi < baru.length && terhitung < sebelum) {
-                if (/\d/.test(baru[posisi])) terhitung++;
+                if (hitung.test(baru[posisi])) terhitung++;
                 posisi++;
             }
             el.setSelectionRange(posisi, posisi);

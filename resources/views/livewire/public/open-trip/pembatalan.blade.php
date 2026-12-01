@@ -359,7 +359,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pengajuan Pembatalan — Orch
                                         <label for="pb-kode" class="label-orcha">{{ __('Kode pesanan') }} <x-wajib /></label>
                                         <input id="pb-kode" type="text" wire:model.live.debounce.500ms="kode" required
                                             maxlength="20" placeholder="{{ __('OT-1408-A7K3 atau SK-1608-ZGAN') }}"
-                                            class="uppercase isian-orcha @error('kode') isian-galat @enderror">
+                                            class="uppercase orcha-kode isian-orcha @error('kode') isian-galat @enderror">
                                         @error('kode')
                                             <p class="galat-orcha">{{ $message }}</p>
                                         @enderror

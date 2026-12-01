@@ -104,9 +104,37 @@ class PemilikPesanan
      * Jangan dipakai untuk memutuskan apa yang boleh dilihat di halaman
      * publik; itu justru lubang yang ditutup kelas ini.
      */
+    /**
+     * Kode apa pun yang diketik orang, dikembalikan ke bentuk bakunya.
+     *
+     * Seluruh kode berbentuk AA-9999-<sisa> — dua huruf, empat angka, lalu
+     * sisanya — dan itu dijamin oleh pembuatnya, bukan kebetulan: diperiksa 1
+     * Des 2026 atas seluruh kode di produksi maupun lokal, nol yang menyimpang.
+     *
+     * Karena pencocokannya persis, kode yang diketik tanpa tanda hubung
+     * ("OT0112NK636V"), dengan spasi, atau huruf kecil tidak pernah ketemu —
+     * dan yang dibaca pengguna hanyalah "kode itu belum cocok", seolah
+     * kodenya yang salah. Yang paling sering: menyalin dari surel lalu
+     * mengetik ulang tanpa tanda hubungnya.
+     */
+    public static function rapikanKode(?string $kode): string
+    {
+        $bersih = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $kode));
+
+        if ($bersih === '') {
+            return '';
+        }
+
+        return implode('-', array_filter([
+            substr($bersih, 0, 2),
+            substr($bersih, 2, 4),
+            substr($bersih, 6),
+        ], fn ($bagian) => $bagian !== ''));
+    }
+
     public static function tanpaPeriksa(?string $kode): PendaftaranOpenTrip|PenyewaanKendaraan|null
     {
-        $kode = strtoupper(trim((string) $kode));
+        $kode = self::rapikanKode($kode);
 
         if (blank($kode)) {
             return null;

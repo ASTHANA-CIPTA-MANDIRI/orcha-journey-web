@@ -43,7 +43,7 @@
             </div>
             <input id="kb-kode" type="text" required maxlength="30" wire:model.live.debounce.500ms="kode"
                 placeholder="{{ __('OT-1508-A7K3 atau SK-1508-B2M9') }}"
-                class="isian-orcha uppercase @error('kode') isian-galat @enderror">
+                class="isian-orcha uppercase orcha-kode @error('kode') isian-galat @enderror">
             <p class="catatan-isian">
                 {{ __('Kode yang Anda terima saat mendaftar open trip atau memesan sewa kendaraan.') }}
             </p>
