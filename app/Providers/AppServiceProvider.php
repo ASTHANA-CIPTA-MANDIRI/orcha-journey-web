@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Services\Penerjemah;
 use App\Services\Penerjemah\PenerjemahDeepL;
 use App\Services\Penerjemah\PenerjemahMati;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,5 +41,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        /*
+         | Pembatas laju BERNAMA untuk kiriman peserta Find Your Journey.
+         |
+         | Harus bernama, bukan `throttle:30,1` polos. Pembatas tanpa nama
+         | memakai satu penghitung per IP untuk SELURUH rute yang memakainya,
+         | sehingga lalu lintas di satu halaman bisa mengunci halaman lain
+         | tanpa hubungan apa pun — dan gejalanya cuma 429 yang tidak
+         | menyebut sebabnya.
+         |
+         | Angkanya longgar karena halaman ini dipakai bergantian di booth
+         | pameran: banyak pengunjung, satu jaringan, satu alamat IP. Terlalu
+         | ketat berarti peserta ke sekian ditolak padahal tidak melakukan
+         | apa-apa yang salah.
+         */
+        RateLimiter::for('fyj-simpan', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
     }
 }

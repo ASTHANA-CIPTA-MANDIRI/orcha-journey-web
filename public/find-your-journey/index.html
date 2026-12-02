@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Your Journey · Orcha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Montserrat:wght@400;500;600;700&family=Allura&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ramah, hangat, bebas cemas — seperti staf Orcha yang menyapa di booth
+   IDEA: peta perjalanan keliling Indonesia; tiap jawaban membawa pengunjung ke destinasi berikutnya
+   PICTURE: peta Indonesia penuh layar, kamera zoom out–terbang/berkendara–zoom in, kartu pos muncul di tiap destinasi; akhir: foto Padar utuh
+   COLOUR and TYPE: laut tosca, daratan krem, garis emerald, rute sunset; Instrument Serif italic, Montserrat, Allura
+   LAYOUT: kiosk tablet — panel kiri di atas peta, kartu pos & maskot kanan; di HP panel turun ke bawah agar peta terlihat */
+:root{color-scheme:light dark;
+--bg:light-dark(#EFDCC6,#1c2e27);--card:light-dark(#fbf4ea,#24392f);--ink:light-dark(#2E4A3F,#f3e7d8);
+--soft:light-dark(#5d7268,#c2cfc6);--tosca:#2B9EA0;--sun:#F1A139;--em:#2E4A3F;--line:light-dark(#d9c3a8,#3a5246)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:#8fd0cd;color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;min-height:100vh}
+.stage{position:fixed;inset:0;z-index:-1;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.land{fill:url(#sand);stroke:#2E4A3F;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.shore{fill:#c4f0e8;stroke:#c4f0e8;stroke-width:9;stroke-opacity:.75;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.shore2{fill:none;stroke:#fff;stroke-width:20;stroke-opacity:.18;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.reg{font-family:"Instrument Serif",serif;font-style:italic;fill:#2E4A3F;fill-opacity:.42;text-anchor:middle}
+.sea{font-family:"Instrument Serif",serif;font-style:italic;fill:#fff;fill-opacity:.85;text-anchor:middle;letter-spacing:4px}
+.wave{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:5;stroke-linecap:round}
+.mt path:first-child{fill:#c99a62}.mt path:last-child{fill:#fbf4ea}
+.pulse{fill:none;stroke:#F1A139;animation:pulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(3.2)}}
+.ship{animation:bobs 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes bobs{50%{transform:translateY(6px) rotate(3deg)}}
+.cloud{position:absolute;width:260px;height:90px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.85),rgba(255,255,255,0));filter:blur(2px);animation:drift linear infinite;pointer-events:none}
+.cloud::before,.cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.cloud::before{width:60%;height:120%;left:15%;top:-45%}.cloud::after{width:45%;height:100%;left:48%;top:-25%}
+@keyframes drift{from{transform:translateX(-30vw)}to{transform:translateX(130vw)}}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 60% 50%,transparent 55%,rgba(24,80,82,.35))}
+.compass{position:absolute;left:max(3vw,14px);bottom:56px;width:clamp(70px,9vw,120px);opacity:.9}
+@media(prefers-reduced-motion:reduce){.cloud,.pulse,.ship{animation:none}}
+.trail{fill:none;stroke:#F1A139;stroke-width:3.5;stroke-dasharray:9 8;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.pinlbl{font-family:Montserrat,sans-serif;font-weight:700;fill:#2E4A3F;paint-order:stroke;stroke:#fbf4ea;stroke-linejoin:round}
+#photo{z-index:2;position:absolute;inset:0;background:url(bg.jpg) center/cover no-repeat;opacity:0;transform:scale(1.08);transition:opacity 1.3s ease,transform 6s ease-out}
+#photo.on{opacity:1;transform:scale(1)}
+.postcard{position:fixed;top:clamp(90px,14vh,140px);right:max(3vw,16px);width:clamp(150px,20vw,270px);background:#fffaf2;padding:10px 10px 12px;border-radius:6px;box-shadow:0 18px 40px rgba(20,40,35,.3);transform:rotate(4deg) translateY(-20px) scale(.8);opacity:0;transition:transform .6s cubic-bezier(.3,1.5,.5,1),opacity .4s;z-index:3;pointer-events:none}
+.postcard.on{opacity:1;transform:rotate(4deg)}
+.postcard svg{display:block;width:100%;height:auto;border-radius:3px}
+.postcard b{display:block;font:italic 400 clamp(18px,2vw,24px)/1.1 "Instrument Serif",serif;color:#2E4A3F;margin-top:8px}
+.postcard small{color:#5d7268;font-size:12px}
+.postcard .stamp{position:absolute;top:-14px;left:-14px;background:var(--sun);color:#2E4A3F;font:700 11px Montserrat,sans-serif;border-radius:50%;width:52px;height:52px;display:grid;place-items:center;text-align:center;line-height:1.1;transform:rotate(-12deg);box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.panel{background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:28px;padding:clamp(22px,3.4vw,40px);box-shadow:0 18px 50px rgba(20,40,35,.25)}
+.serif{font-family:"Instrument Serif","Times New Roman",serif;font-style:italic;font-weight:400}
+.script{font-family:Allura,cursive;color:var(--tosca)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(4vw,16px)}
+header img{width:112px;height:auto;background:rgba(251,244,234,.9);border-radius:22px;padding:8px 12px}
+/* Tombol pulang: pil sewarna kartu, seperti logo di sebelahnya.
+   flex:none supaya tidak ikut menyusut saat rel rute memanjang.
+   44px tinggi minimum — sama dengan tombol lain di halaman ini, sebab
+   layar sentuh booth butuh sasaran yang cukup besar. */
+.pulang{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:rgba(251,244,234,.9);color:#2E4A3F;font:600 15px Montserrat,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(20,40,35,.18);transition:background .15s,transform .15s}
+.pulang:hover{background:#fff;transform:translateY(-1px)}
+.pulang:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.route{flex:1;max-width:480px;display:flex;align-items:center;background:rgba(251,244,234,.85);border-radius:999px;padding:10px 14px;margin-right:clamp(0px,22vw,300px)}
+.route i{flex:1;height:0;border-top:3px dashed var(--line)}
+.route b{width:14px;height:14px;border-radius:50%;background:#d9c3a8;flex:none;transition:background .3s,transform .3s}
+.route b.on{background:var(--tosca)}.route b.now{background:var(--sun);transform:scale(1.4)}.route i.on{border-color:var(--tosca)}
+main{flex:1;display:flex;padding:8px max(4vw,16px) 24px}
+.screen{display:none;width:100%;max-width:1240px;margin:auto;gap:clamp(20px,4vw,56px);align-items:end}
+.screen.show{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);animation:in .45s ease both}
+.screen>.panel{max-width:620px;align-self:center}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h1{font-size:clamp(44px,6.5vw,80px);line-height:1;margin:0 0 6px;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 18px;text-wrap:balance}
+.kicker{font-size:clamp(30px,4vw,42px);line-height:1;margin:0}
+.lead{font-size:17px;max-width:34em;color:var(--soft);margin:0 0 24px}
+.mascot{display:flex;justify-content:flex-end;align-items:flex-end;position:relative}
+.mascot img{width:min(100%,280px);height:auto;animation:bob 3.4s ease-in-out infinite;filter:drop-shadow(0 4px 0 #fbf4ea) drop-shadow(0 -2px 0 #fbf4ea) drop-shadow(3px 0 0 #fbf4ea) drop-shadow(-3px 0 0 #fbf4ea) drop-shadow(0 14px 14px rgba(0,0,0,.25))}
+#start .mascot img{width:min(100%,400px)}
+.mascot.flip img{transform:scaleX(-1);animation:none}
+@keyframes bob{50%{translate:0 -10px}}
+@media(prefers-reduced-motion:reduce){.screen.show,.mascot img{animation:none!important}}
+.btn{font:600 18px Montserrat,sans-serif;border:0;border-radius:999px;padding:16px 32px;min-height:56px;cursor:pointer;background:var(--em);color:#fbf4ea;display:inline-flex;align-items:center;gap:10px}
+.btn.sun{background:var(--sun);color:#2E4A3F}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn{background:var(--sun);color:#2E4A3F}}
+:root[data-theme=dark] .btn{background:var(--sun);color:#2E4A3F}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent!important;color:var(--ink)!important;border:2px solid var(--line)}
+button:focus-visible,.chip input:focus-visible+span,.consent input:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{font:500 17px/1.35 Montserrat,sans-serif;text-align:left;color:var(--ink);background:var(--bg);border:2px solid transparent;border-radius:20px;padding:16px 18px;min-height:80px;cursor:pointer;display:flex;gap:14px;align-items:center;box-shadow:0 2px 0 var(--line);transition:transform .15s,border-color .15s}
+.opt:hover{transform:translateY(-2px);border-color:var(--tosca)}
+.opt .dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-weight:700;color:var(--tosca)}
+.qn{font-weight:600;color:var(--tosca);margin:0 0 6px;font-size:15px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.f{display:grid;gap:6px}.full{grid-column:1/-1}
+.f>span,.lbl{font-weight:600;font-size:14px}
+input[type=text],input[type=tel],input[type=email]{font:16px Montserrat,sans-serif;padding:13px 16px;min-height:50px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus{border-color:var(--tosca);outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}.chip input{position:absolute;opacity:0;inset:0}
+.chip span{display:inline-block;padding:10px 15px;min-height:44px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-size:15px;cursor:pointer}
+.chip input:checked+span{background:var(--tosca);border-color:var(--tosca);color:#fff}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--soft)}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--tosca)}
+.err{color:#c0392b;font-size:14px;min-height:1.2em;margin:0}
+.ticket{margin-top:20px;display:flex;border-radius:20px;overflow:hidden;background:var(--em);color:#fbf4ea;max-width:520px}
+.ticket div{padding:16px 20px}.ticket div+div{border-left:3px dashed var(--bg);background:var(--sun);color:var(--em);display:grid;place-items:center;text-align:center;min-width:150px}
+.ticket small{display:block;opacity:.85;font-size:13px}.ticket strong{font-size:22px;letter-spacing:.04em;white-space:nowrap}
+.pill{display:inline-block;background:var(--sun);color:var(--em);font-weight:700;border-radius:999px;padding:6px 14px;font-size:14px;margin-bottom:10px}
+.rec{font-size:16px;margin:0 0 4px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.muted{color:var(--soft);font-size:14px}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px max(4vw,16px) 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+footer button{font:600 13px Montserrat,sans-serif;background:none;border:0;color:#fff;text-decoration:underline;cursor:pointer;min-height:44px;padding:0;text-shadow:inherit}
+#admin.show{grid-template-columns:1fr}#admin>.panel{max-width:none}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}.stats div{background:var(--bg);border-radius:16px;padding:12px 18px}.stats b{display:block;font-size:28px;line-height:1.1}
+.scroll{overflow-x:auto;background:var(--bg);border-radius:18px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--soft);white-space:nowrap}td.n{white-space:nowrap}
+body.admin .postcard{display:none}
+@media(max-width:760px){
+ .screen.show{grid-template-columns:1fr;margin:auto 0 0}
+ #start.show{margin:auto 0}
+ #start .mascot{order:-1;justify-content:center}#start .mascot img{width:min(58vw,240px)}
+ #q .mascot,#form .mascot,#result .mascot{display:none}
+ #q.show,#result.show{margin-top:34vh}
+ .opts,form{grid-template-columns:1fr}
+ header img{width:88px}.route{margin-right:0}
+ /* Di layar sempit tinggal panahnya. Teksnya menggencet rel rute sampai
+    titik-titiknya saling menempel dan tidak lagi terbaca sebagai kemajuan. */
+ .pulang{padding:0 14px}
+ .pulang-teks{display:none}
+ .postcard{top:auto;bottom:auto;top:96px;width:140px;padding:6px 6px 8px}.postcard b{font-size:16px}.postcard .stamp{display:none}
+}
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <svg id="map" preserveAspectRatio="none" viewBox="0 0 5100 2050">
+    <defs>
+      <linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3d0"/><stop offset=".5" stop-color="#4fb3b5"/><stop offset="1" stop-color="#2b8b98"/></linearGradient>
+      <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7ead6"/><stop offset="1" stop-color="#ecd2ae"/></linearGradient>
+      <g id="mtn" class="mt"><path d="M-40 18 L-6 -30 Q0 -36 6 -30 L40 18Z"/><path d="M-12 -18 L-6 -30 Q0 -36 6 -30 L12 -18 L5 -14 L0 -20 L-5 -14Z"/></g>
+      <path id="landgeo" d=""/>
+      <g id="wv"><path class="wave" d="M-40 0 q10 -10 20 0 t20 0 t20 0 t20 0"/></g>
+      <g id="phinisi"><path d="M-46 8 Q0 26 46 8 L40 0 L-40 0Z" fill="#8a5a3a"/><path d="M-8 0 V-58 L-34 -6Z" fill="#fbf4ea"/><path d="M0 0 V-66 L30 -6Z" fill="#fbf4ea"/><path d="M8 -4 V-40 L40 -4Z" fill="#F1A139"/></g>
+      <pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-dasharray="10 10"/></pattern>
+      <g id="plane"><path d="M22 0 L4 -4 L-6 -20 L-11 -20 L-6 -4 L-16 -3 L-21 -9 L-25 -9 L-22 0 L-25 9 L-21 9 L-16 3 L-6 4 L-11 20 L-6 20 L4 4 Z" fill="#fbf4ea" stroke="#2E4A3F" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="0" r="2.5" fill="#2B9EA0"/></g>
+      <g id="car"><rect x="-20" y="-11" width="40" height="22" rx="7" fill="#F1A139" stroke="#2E4A3F" stroke-width="2"/><rect x="-4" y="-8" width="14" height="16" rx="3" fill="#2E4A3F"/><circle cx="-12" cy="-12" r="4" fill="#2E4A3F"/><circle cx="12" cy="-12" r="4" fill="#2E4A3F"/><circle cx="-12" cy="12" r="4" fill="#2E4A3F"/><circle cx="12" cy="12" r="4" fill="#2E4A3F"/></g>
+      <g id="boat"><path d="M24 0 C14 -12 -10 -12 -22 -10 L-22 10 C-10 12 14 12 24 0Z" fill="#fbf4ea" stroke="#2E4A3F" stroke-width="2"/><rect x="-10" y="-6" width="16" height="12" rx="3" fill="#2B9EA0"/><path d="M-30 -6 h-8 M-30 6 h-10 M-28 0 h-14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
+    </defs>
+    <rect x="-6000" y="-6000" width="20000" height="16000" fill="#2b8b98"/><rect x="-200" y="-200" width="5500" height="2450" fill="url(#seaG)"/>
+    <rect x="-6000" y="-6000" width="20000" height="16000" fill="url(#grid)"/>
+    <g id="waves"></g>
+    <use href="#landgeo" class="shore2"/><use href="#landgeo" class="shore"/><use href="#landgeo" class="land"/>
+    <g id="deco"></g>
+    <path id="trail0" d="" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path id="trail" class="trail" d=""/>
+    <g id="pins"></g>
+    <use id="veh" href="#plane"/>
+  </svg>
+  <div class="cloud" style="top:18%;animation-duration:95s;animation-delay:-20s"></div>
+  <div class="cloud" style="top:62%;width:340px;animation-duration:130s;animation-delay:-80s"></div>
+  <div class="cloud" style="top:38%;width:200px;animation-duration:110s;animation-delay:-50s"></div>
+  <div class="vig"></div>
+  <svg class="compass" viewBox="-60 -60 120 120"><circle r="52" fill="#fbf4ea" fill-opacity=".85" stroke="#2E4A3F" stroke-width="2"/><circle r="40" fill="none" stroke="#2E4A3F" stroke-opacity=".3" stroke-dasharray="3 4"/><path d="M0 -46 L8 0 L0 46 L-8 0Z" fill="#2E4A3F"/><path d="M-46 0 L0 8 L46 0 L0 -8Z" fill="#2B9EA0"/><path d="M0 -46 L8 0 L-8 0Z" fill="#F1A139"/><text y="-30" text-anchor="middle" font-size="12" font-weight="700" fill="#2E4A3F" font-family="Montserrat" dy="-22">U</text></svg>
+  <div id="photo"></div>
+</div>
+
+<div class="postcard" id="card" aria-live="polite"><span class="stamp" id="cstamp">Orcha<br>Journey</span><div id="cscene"></div><b id="cname"></b><small id="csub"></small></div>
+
+<header>
+  <img src="logo.png" alt="Orcha Journey">
+  <!-- Jalan pulang ke situs Orcha.
+
+       Halaman ini berdiri sendiri di luar layout situs — tanpa tautan ini,
+       pengunjung yang membukanya dari menu hanya bisa kembali lewat tombol
+       kembali peramban, dan di layar sentuh booth tombol itu tidak selalu
+       ada. -->
+  <a class="pulang" href="/" aria-label="Kembali ke situs Orcha Journey">
+    <span aria-hidden="true">&#8592;</span><span class="pulang-teks">Kembali ke situs</span>
+  </a>
+  <div class="route" id="route" aria-hidden="true"></div>
+</header>
+
+<main>
+  <section class="screen show" id="start">
+    <div class="panel">
+      <p class="kicker script">Your journey starts here</p>
+      <h1 class="serif">Find Your Journey</h1>
+      <p class="lead">Jawab 5 pertanyaan singkat, keliling Indonesia bareng Orcha, temukan gaya liburanmu, dan bawa pulang voucher spesial pameran. Cuma sekitar satu menit!</p>
+      <button class="btn" id="go">Mulai perjalanan →</button>
+      <p class="muted" style="margin-top:14px">Open trip · Private trip · Trip perusahaan &amp; outbound · Study tour · Sewa kendaraan</p>
+    </div>
+    <div class="mascot"><img src="selfie.png" alt="Maskot orca Orcha Journey sedang selfie"></div>
+  </section>
+
+  <section class="screen" id="q">
+    <div class="panel">
+      <p class="qn" id="qn"></p>
+      <h2 class="serif" id="qt"></h2>
+      <div class="opts" id="opts"></div>
+      <div class="row"><button class="btn ghost" id="back">← Kembali</button></div>
+    </div>
+    <div class="mascot"><img src="bingung.png" alt="Maskot orca sedang membaca peta"></div>
+  </section>
+
+  <section class="screen" id="form">
+    <div class="panel">
+      <p class="kicker script">Hampir sampai!</p>
+      <h2 class="serif">Isi data singkat untuk melihat hasil &amp; vouchermu</h2>
+      <form id="lead" novalidate>
+        <label class="f"><span>Nama lengkap *</span><input type="text" id="nama" autocomplete="name" required></label>
+        <label class="f"><span>No. WhatsApp *</span><input type="tel" id="wa" inputmode="tel" autocomplete="tel" placeholder="08xx" required></label>
+        <label class="f"><span>Email</span><input type="email" id="email" autocomplete="email"></label>
+        <label class="f"><span>Instansi / perusahaan</span><input type="text" id="instansi" autocomplete="organization"></label>
+        <label class="f full"><span>Jabatan</span><input type="text" id="jabatan" autocomplete="organization-title"></label>
+        <div class="f full"><span class="lbl">Layanan yang kamu minati</span><div class="chips" id="minat"></div></div>
+        <div class="f full"><span class="lbl">Rencana trip berikutnya</span><div class="chips" id="kapan"></div></div>
+        <div class="f full"><span class="lbl">Kantor/instansimu punya agenda gathering atau outbound tahun depan?</span><div class="chips" id="korporat"></div></div>
+        <p class="err full" id="err" role="alert"></p>
+        <div class="full row" style="margin-top:0"><button class="btn ghost" type="button" id="back2">← Kembali</button><button class="btn" id="kirim" type="submit">Terbang ke destinasi terakhir ✈</button></div>
+      </form>
+    </div>
+    <div class="mascot"><img src="globe.png" alt="Maskot orca memegang bola salju mercusuar"></div>
+  </section>
+
+  <section class="screen" id="result">
+    <div class="panel">
+      <span class="pill" id="rname"></span>
+      <p class="kicker script">Kamu adalah…</p>
+      <h1 class="serif" id="rtitle"></h1>
+      <p class="lead" id="rdesc" style="margin-bottom:12px"></p>
+      <p class="rec"><b>Rekomendasi Orcha:</b> <span id="rrec"></span></p>
+      <div class="ticket">
+        <div><small>Voucher spesial pameran</small><b id="rvname"></b><small style="margin-top:6px">Tunjukkan layar ini ke staf booth</small></div>
+        <div><small>Kode</small><strong id="rcode"></strong></div>
+      </div>
+      <p class="muted" id="rsave" style="margin-top:12px"></p>
+      <div class="row"><button class="btn sun" id="again">Selesai, giliran berikutnya</button><span class="muted" id="timer"></span></div>
+    </div>
+    <div class="mascot" id="rmascot"><img id="rimg" src="selfie.png" alt=""></div>
+  </section>
+
+  <section class="screen" id="admin">
+    <div class="panel">
+      <h2 class="serif">Data peserta booth</h2>
+      <div class="stats" id="stats"></div>
+      <div class="row" style="margin:0 0 16px"><button class="btn" id="dl">Unduh CSV</button><button class="btn ghost" id="cp">Salin CSV</button><button class="btn ghost" id="close">Kembali ke kuis</button><span class="muted" id="amsg"></span></div>
+      <div class="scroll"><table><thead><tr><th>Waktu</th><th>Nama</th><th>WhatsApp</th><th>Email</th><th>Instansi</th><th>Jabatan</th><th>Tipe</th><th>Minat</th><th>Rencana</th><th>Gathering</th><th>Voucher</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span id="credit">Orcha Journey · Tour &amp; Travel Yogyakarta</span>
+  <button id="openAdmin" hidden>Lihat data peserta</button>
+</footer>
+
+<script>
+{
+/* ====== Konten (mudah diubah) ====== */
+const VOUCHER = "Diskon spesial pameran";   // ganti dengan nilai voucher, mis. "Potongan Rp100.000"
+const P = {
+  E:{name:"The Explorer",title:"Si Penjelajah",img:"selfie.png",flip:false,desc:"Kamu suka tantangan, pemandangan baru, dan teman perjalanan baru. Spontan, berani, dan selalu siap berangkat.",rec:"Open Trip: berangkat bareng rombongan seru, semua sudah diatur, kamu tinggal menikmati."},
+  F:{name:"The Taste Hunter",title:"Si Pemburu Rasa",img:"nyam.png",flip:false,desc:"Bagimu perjalanan terbaik diukur dari rasa. Kuliner khas, budaya lokal, dan jadwal santai tanpa terburu-buru.",rec:"Private Trip: rute kuliner dan budaya sesuai seleramu, jadwal fleksibel, bebas cemas."},
+  K:{name:"The Memory Keeper",title:"Si Penjaga Kenangan",img:"globe.png",flip:false,desc:"Yang paling berharga adalah momen bersama orang tersayang. Kamu ingin semuanya nyaman dan aman untuk semua anggota keluarga.",rec:"Trip keluarga all-in: transportasi, penginapan, dan itinerary diurus, kamu fokus bikin kenangan."},
+  T:{name:"The Team Captain",title:"Si Kapten Tim",img:"selfie.png",flip:true,desc:"Kamu memikirkan semua orang. Trip yang ideal punya agenda jelas, kegiatan seru, dan bikin tim makin kompak.",rec:"Trip perusahaan & outbound: paket gathering, team building, dan armada dari Orcha."}
+};
+const Q = [
+  {t:"Liburan idealmu itu seperti apa?",o:[["Pantai dan pulau eksotis","E"],["Kota penuh kuliner dan budaya","F"],["Tempat yang nyaman untuk semua umur","K"],["Lokasi luas untuk kegiatan bersama","T"]]},
+  {t:"Biasanya kamu pergi bareng siapa?",o:[["Sendiri atau teman baru","E"],["Sahabat atau pasangan","F"],["Keluarga","K"],["Rekan kantor atau komunitas","T"]]},
+  {t:"Apa yang bikin sebuah trip berkesan?",o:[["Pemandangan dan petualangannya","E"],["Makanan khas yang dicoba","F"],["Momen bersama orang tersayang","K"],["Kekompakan dan tawa satu tim","T"]]},
+  {t:"Gaya perjalanan yang paling kamu suka?",o:[["Spontan, ikut rombongan seru","E"],["Santai, jadwal bisa diatur sendiri","F"],["Semua diurus, tinggal berangkat","K"],["Ada agenda dan kegiatan terstruktur","T"]]},
+  {t:"Oleh-oleh wajib dari perjalanan?",o:[["Foto dan video keren","E"],["Bakpia dan camilan khas","F"],["Suvenir kenangan","K"],["Foto bareng satu tim","T"]]}
+];
+const MINAT=["Open trip","Private trip","Trip perusahaan / outbound","Study tour","Sewa kendaraan"];
+const KAPAN=["< 3 bulan","3–6 bulan","> 6 bulan","Belum tahu"];
+const KORP=["Ya, sedang direncanakan","Mungkin","Tidak"];
+
+/* ====== Rute perjalanan: satu destinasi per layar ======
+   ll = [bujur, lintang]; via = kendaraan dari destinasi sebelumnya; wp = titik singgah rute darat */
+const DEST=[
+  {name:"Yogyakarta",sub:"Titik berangkat Orcha",ll:[110.37,-7.80],scene:"jogja"},
+  {name:"Karimunjawa",sub:"Jawa Tengah · pulau & laut jernih",ll:[110.43,-5.85],via:"plane",scene:"kjw"},
+  {name:"Baluran, Banyuwangi",sub:"Jawa Timur · savana & gunung",ll:[114.39,-7.85],via:"car",wp:[[110.67,-6.59],[111.6,-7.0],[112.75,-7.3],[113.6,-7.75]],scene:"bwi"},
+  {name:"Nusa Penida",sub:"Bali · tebing & laut biru",ll:[115.53,-8.73],via:"plane",scene:"penida"},
+  {name:"Rinjani, Lombok",sub:"NTB · gunung & danau kawah",ll:[116.46,-8.41],via:"boat",scene:"lombok"},
+  {name:"Banda Neira",sub:"Maluku · pulau rempah",ll:[129.90,-4.52],via:"plane",scene:"banda"},
+  null, /* layar isi data: peta Indonesia utuh */
+  {name:"Pulau Padar",sub:"Labuan Bajo, NTT",ll:[119.58,-8.65],via:"plane",scene:"padar"}
+];
+const SC={
+ jogja:`<rect width="300" height="200" fill="#f6c27a"/><rect y="120" width="300" height="80" fill="#e9a15a"/><circle cx="220" cy="80" r="34" fill="#fbe3b0"/><g fill="#2E4A3F"><path d="M60 150 L78 60 L84 40 L90 60 L108 150Z"/><path d="M120 150 L134 80 L140 62 L146 80 L160 150Z"/><path d="M20 150 L32 96 L36 84 L40 96 L52 150Z"/><path d="M170 150 L180 104 L184 94 L188 104 L198 150Z"/></g><rect y="150" width="300" height="50" fill="#2E4A3F" opacity=".85"/>`,
+ kjw:`<rect width="300" height="200" fill="#bfe8f2"/><rect y="90" width="300" height="110" fill="#2B9EA0"/><path d="M0 120 Q150 100 300 125 V200 H0Z" fill="#7fd6cf"/><path d="M0 160 Q160 135 300 170 V200 H0Z" fill="#fbf1de"/><path d="M215 165 Q205 110 225 70" stroke="#7a5a3a" stroke-width="7" fill="none"/><g fill="#2E4A3F"><path d="M225 70 q-40 -6 -58 18 q30 -14 58 -18z"/><path d="M225 70 q40 -8 58 14 q-30 -10 -58 -14z"/><path d="M225 70 q-10 -30 -40 -36 q26 12 40 36z"/><path d="M225 70 q20 -28 46 -26 q-28 6 -46 26z"/></g><path d="M60 118 h46 l-8 10 h-32z" fill="#F1A139"/><path d="M80 118 v-20 l14 18z" fill="#fbf4ea"/>`,
+ bwi:`<rect width="300" height="200" fill="#cfe7ee"/><path d="M40 130 L150 38 Q160 30 170 38 L290 130Z" fill="#6f8f8a"/><path d="M128 56 L150 38 Q160 30 170 38 L190 56 Q160 48 128 56Z" fill="#8aa8a2"/><rect y="125" width="300" height="75" fill="#e2b864"/><path d="M0 150 Q150 135 300 155 V200 H0Z" fill="#d1a24c"/><g fill="#2E4A3F"><rect x="68" y="120" width="4" height="30"/><ellipse cx="70" cy="118" rx="28" ry="9"/><rect x="208" y="128" width="4" height="26"/><ellipse cx="210" cy="126" rx="22" ry="7"/><rect x="250" y="138" width="3" height="18"/><ellipse cx="251" cy="136" rx="14" ry="5"/></g>`,
+ penida:`<rect width="300" height="200" fill="#1f6f9a"/><rect width="300" height="200" fill="url(#none)"/><path d="M300 0 V200 H190 Q170 170 150 150 Q120 120 110 92 Q104 70 120 60 Q140 50 160 64 Q170 40 200 30 Q240 10 300 0Z" fill="#4f8a3f"/><path d="M110 92 Q104 70 120 60 Q140 50 160 64 Q150 90 140 120 Q120 110 110 92Z" fill="#6aa84f"/><path d="M190 200 Q170 170 150 150 L170 200Z" fill="#c9a56a"/><path d="M0 160 Q60 150 120 172" stroke="#8fd3f0" stroke-width="3" fill="none" opacity=".6"/><path d="M180 196 q30 -6 60 0" stroke="#fff" stroke-width="5" fill="none" opacity=".8"/>`,
+ lombok:`<rect width="300" height="200" fill="#ffd9a8"/><path d="M20 140 L130 40 L150 52 L165 42 L280 140Z" fill="#5e6f8f"/><path d="M118 52 L130 40 L150 52 L165 42 L180 54 Q150 60 118 52Z" fill="#fbf4ea"/><ellipse cx="80" cy="60" rx="34" ry="10" fill="#fff" opacity=".8"/><ellipse cx="230" cy="78" rx="40" ry="10" fill="#fff" opacity=".7"/><path d="M0 140 Q150 115 300 140 V200 H0Z" fill="#5f9a4f"/><g stroke="#7fb86a" stroke-width="3" fill="none"><path d="M0 160 Q150 140 300 162"/><path d="M0 178 Q150 160 300 182"/></g>`,
+ banda:`<rect width="300" height="200" fill="#bfe3f0"/><path d="M90 130 L160 40 Q168 32 176 40 L250 130Z" fill="#2E4A3F"/><path d="M146 58 L160 40 Q168 32 176 40 L190 58 Q168 52 146 58Z" fill="#8a6a4a"/><path d="M166 30 q-6 -10 2 -18 q8 -6 4 -14" stroke="#fff" stroke-width="4" fill="none" opacity=".8"/><rect y="125" width="300" height="75" fill="#2B9EA0"/><path d="M0 150 Q90 138 130 150 V200 H0Z" fill="#3f7a4a"/><rect x="30" y="132" width="40" height="22" fill="#fbf4ea"/><path d="M26 134 L50 118 L74 134Z" fill="#c0522f"/><rect x="45" y="142" width="8" height="12" fill="#2E4A3F"/><path d="M180 160 h40 l-6 8 h-28z" fill="#F1A139"/>`,
+ padar:`<rect width="300" height="200" fill="#cfe7ee"/>`
+};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let step=0,ans=[],resetT=null,db=null,canAdmin=false,leads=[];
+
+/* ====== Peta & kamera ====== */
+const svg=$("map"),K=100,PT=([lo,la])=>[(lo-92)*K,(8-la)*K];
+let fine="",coarse="";
+const lod=f=>{const d=f&&fine?fine:(coarse||fine);if($("landgeo").getAttribute("d")!==d)$("landgeo").setAttribute("d",d)};
+fetch("mapc.txt").then(r=>r.ok?r.text():"").then(d=>{coarse=d;lod(false)}).catch(()=>{});
+fetch("map.txt").then(r=>r.ok?r.text():"").then(d=>{fine=d}).catch(()=>{});
+const mob=()=>innerWidth<=760;
+{const T=(ll,txt,cls,sz,rot=0)=>{const [x,y]=PT(ll);return `<g class="dz" data-x="${x}" data-y="${y}" data-k="${sz/250}" data-r="${rot}"><text class="${cls}" font-size="250">${txt}</text></g>`};
+ const U=(id,ll,sc=1,cls="")=>{const [x,y]=PT(ll);return `<g class="dz" data-x="${x}" data-y="${y}" data-k="${sc*.6}" data-r="0"><use href="#${id}" class="${cls}"/></g>`};
+ $("waves").innerHTML=[[96,-4],[104,-11],[112,-10.5],[118,-11],[124,-9.5],[128,-7],[132,-6.5],[107,-4.5],[113,-5.2],[119,-5.5],[125,-1],[121,3.5],[128,2],[99,4],[134,-1.5],[116,-3.5],[109,-2.5],[138,-9]].map((p,i)=>U("wv",p,1.4+(i%3)*.4)).join("")
+  +[[106.5,-5.6],[121.5,-7.6],[126,-5.2],[117.6,-4.5]].map(p=>U("phinisi",p,1.1,"ship")).join("");
+ $("deco").innerHTML=[[101.26,-1.7],[98.4,2.8],[110.44,-7.54],[112.95,-7.94],[115.51,-8.34],[116.46,-8.41],[119.9,-3.3],[124.8,1.4],[129.88,-4.52],[137.2,-4.1],[114.2,-7.9],[107.6,-7.1],[120.3,-8.6]].map((p,i)=>U("mtn",p,i%3?1.1:1.5)).join("")
+  +T([101.5,-0.2],"Sumatra","reg",120,-42)+T([114,0.6],"Kalimantan","reg",130)+T([121.3,-1.6],"Sulawesi","reg",90,-10)+T([138.5,-4.6],"Papua","reg",130)+T([109.3,-7.15],"Jawa","reg",60,-6)+T([128.2,-3.0],"Maluku","reg",70)+T([121.5,-9.4],"Nusa Tenggara","reg",60,-6)
+  +T([111.5,-5.0],"Laut Jawa","sea",64)+T([106,-10.2],"Samudra Hindia","sea",80)+T([127.5,-6.2],"Laut Banda","sea",64)+T([122.5,3.2],"Laut Sulawesi","sea",58)+T([119.6,-7.2],"Laut Flores","sea",48)+T([118,-2.4],"Selat Makassar","sea",44,-62)+T([131.5,2.2],"Samudra Pasifik","sea",70)}
+let cam={x:2500,y:1050,w:4200,fx:.6,fy:.5},token=0,legs=[],vehPos=PT(DEST[0].ll),vehAng=0,vehType="plane";
+function overview(){return mob()?{x:2550,y:1150,w:3000,fx:.5,fy:.3}:{x:2600,y:1050,w:4400,fx:.6,fy:.47}}
+function focus(ll){const [x,y]=PT(ll);return mob()?{x,y,w:520,fx:.42,fy:.22}:{x,y,w:620,fx:.63,fy:.48}}
+function span(a,b){const vw=innerWidth,vh=innerHeight,dx=Math.abs(a[0]-b[0]),dy=Math.abs(a[1]-b[1]);
+  const w=Math.max(dx*1.7,dy*1.9*vw/vh,1300);return mob()?{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w:Math.max(w,dx*2.2),fx:.5,fy:.25}:{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w,fx:.62,fy:.47}}
+let dz=[];
+function apply(){if(!dz.length)dz=[...document.querySelectorAll('.dz')];const vw=innerWidth,vh=innerHeight,h=cam.w*vh/vw,s=cam.w/vw;
+  svg.setAttribute("viewBox",`${cam.x-cam.w*cam.fx} ${cam.y-h*cam.fy} ${cam.w} ${h}`);
+  $("veh").setAttribute("transform",`translate(${vehPos[0]} ${vehPos[1]}) rotate(${vehAng}) scale(${s*1.25})`);
+  $("veh").setAttribute("href","#"+vehType);
+  for(const g of dz)g.setAttribute("transform",`translate(${g.dataset.x} ${g.dataset.y}) rotate(${g.dataset.r}) scale(${g.dataset.k*s*(g.firstChild.tagName==="text"?.28:1)})`);
+  document.querySelectorAll(".pin").forEach(g=>{const c=g.firstChild,t=g.lastChild,pu=g.querySelector(".pulse");c.setAttribute("r",8*s);c.setAttribute("stroke-width",3*s);if(pu){pu.setAttribute("r",8*s);pu.setAttribute("stroke-width",3*s)}t.style.opacity=(pu||cam.w<2000)?1:0;
+    t.setAttribute("font-size",14*s);t.setAttribute("stroke-width",4*s);t.setAttribute("x",+g.dataset.x+12*s);t.setAttribute("y",+g.dataset.y+5*s)})}
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+function tween(to,ms){const my=token,from={...cam};if(reduce)ms=1;
+  return new Promise(res=>{const t0=performance.now();const f=now=>{if(my!==token)return res(false);
+    const t=Math.min(1,(now-t0)/ms),e=ease(t);
+    cam={x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e,w:Math.exp(Math.log(from.w)+(Math.log(to.w)-Math.log(from.w))*e),fx:from.fx+(to.fx-from.fx)*e,fy:from.fy+(to.fy-from.fy)*e};
+    apply();t<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)})}
+/* titik-titik rute sebuah leg */
+function legPts(i){const d=DEST[i],prev=DEST[i-1]||DEST[i-2],a=PT(prev.ll),b=PT(d.ll);
+  if(d.wp){const pts=[a,...d.wp.map(PT),b],out=[];for(let k=0;k<pts.length-1;k++)for(let j=0;j<20;j++){const t=j/20;out.push([pts[k][0]+(pts[k+1][0]-pts[k][0])*t,pts[k][1]+(pts[k+1][1]-pts[k][1])*t])}out.push(b);return out}
+  const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),bend=d.via==="boat"?.12:.28;let nx=-dy/L,ny=dx/L;if(ny>0){nx=-nx;ny=-ny}const c=[(a[0]+b[0])/2+nx*L*bend,(a[1]+b[1])/2+ny*L*bend];
+  return Array.from({length:61},(_,j)=>{const t=j/60,u=1-t;return[u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]]})}
+const setTrail=d=>{$("trail").setAttribute("d",d);$("trail0").setAttribute("d",d)};
+const pathD=p=>p.length?"M"+p.map(q=>q[0].toFixed(0)+" "+q[1].toFixed(0)).join("L"):"";
+function trailUpTo(n){let d="";for(let i=1;i<=n;i++)if(DEST[i])d+=pathD(legPts(i));return d}
+function pins(n){$("pins").innerHTML=DEST.map((d,i)=>{if(!d||i>n)return"";const [x,y]=PT(d.ll);
+  return `<g class="pin" data-x="${x}" data-y="${y}"><circle cx="${x}" cy="${y}" fill="${i===n?"#F1A139":"#2E4A3F"}" stroke="#fbf4ea"/>${i===n?`<circle class="pulse" cx="${x}" cy="${y}"/>`:""}<text class="pinlbl">${esc(d.name)}</text></g>`}).join("");apply()}
+function card(i){const d=DEST[i];const c=$("card");c.classList.remove("on");if(!d||i===7)return;
+  $("cscene").innerHTML=d.photo?`<img src="${d.photo}" alt="${esc(d.name)}" style="display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px">`:`<svg viewBox="0 0 300 200">${SC[d.scene]}</svg>`;$("cname").textContent=d.name;$("csub").textContent=d.sub;
+  $("cstamp").innerHTML=i?"Stop<br>"+i:"Start";requestAnimationFrame(()=>c.classList.add("on"))}
+function lastDest(n){for(let i=n;i>=0;i--)if(DEST[i])return i;return 0}
+/* pindah ke layar n: zoom out → kendaraan jalan → zoom in → kartu pos */
+let at=0;
+function go(n){lod(false);const p=run(n),my=token;p.then(()=>{if(my===token)lod(true)})}
+async function run(n){const my=++token,from=at;at=n;$("card").classList.remove("on");
+  $("photo").classList.toggle("on",false);
+  const d=DEST[n];
+  if(!d){/* peta utuh */setTrail(trailUpTo(n));pins(lastDest(n));await tween(overview(),1400);return}
+  if(n!==from+1&&!(n===7&&from===6)||n===0){/* lompat langsung (kembali / reset) */
+    const li=lastDest(n);vehPos=PT(DEST[li].ll);vehType=DEST[li].via||"plane";vehAng=0;
+    setTrail(trailUpTo(n));pins(n);await tween(focus(d.ll),1000);if(my===token)card(n);return}
+  const prev=DEST[lastDest(n-1)],pts=legPts(n);
+  setTrail(trailUpTo(n-1));pins(n-1);
+  if(!await tween(span(PT(prev.ll),PT(d.ll)),900))return;
+  vehType=d.via;const base=trailUpTo(n-1);
+  await new Promise(res=>{const t0=performance.now(),ms=reduce?1:(d.via==="plane"?1700:2000);
+    const f=now=>{if(my!==token)return res();const t=Math.min(1,(now-t0)/ms),e=ease(t),k=Math.min(pts.length-1,Math.floor(e*(pts.length-1)));
+      vehPos=pts[k];const q=pts[Math.min(k+1,pts.length-1)],p=pts[Math.max(k-1,0)];vehAng=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;
+      setTrail(base+pathD(pts.slice(0,k+1)));apply();t<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
+  if(my!==token)return;pins(n);
+  if(!await tween(focus(d.ll),1100))return;
+  if(n===7){$("photo").classList.add("on");$("credit").textContent="Foto: Pulau Padar, Labuan Bajo · Orcha Journey"}else card(n);
+}
+addEventListener("resize",()=>{apply()});
+
+/* ====== Progres ====== */
+const STOPS=7;
+$("route").innerHTML=Array.from({length:STOPS},(_,i)=>(i?"<i></i>":"")+"<b></b>").join("");
+function route(n){const b=[...$("route").querySelectorAll("b")],l=[...$("route").querySelectorAll("i")];
+  b.forEach((x,i)=>{x.className=i<n?"on":i===n?"now":""});l.forEach((x,i)=>x.className=i<n?"on":"")}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("show",s.id===id));document.body.classList.toggle("admin",id==="admin");window.scrollTo(0,0)}
+function stage(n){route(n);go(n)}
+
+const chip=(name,type,v)=>`<label class="chip"><input type="${type}" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`;
+$("minat").innerHTML=MINAT.map(v=>chip("minat","checkbox",v)).join("");
+$("kapan").innerHTML=KAPAN.map(v=>chip("kapan","radio",v)).join("");
+$("korporat").innerHTML=KORP.map(v=>chip("korporat","radio",v)).join("");
+
+function renderQ(){const q=Q[step];
+  $("qn").textContent=`Titik singgah ${step+1} dari ${Q.length} · ${DEST[step+1].name}`;$("qt").textContent=q.t;
+  $("opts").innerHTML=q.o.map((o,i)=>`<button class="opt" data-k="${o[1]}"><span class="dot">${"ABCD"[i]}</span>${esc(o[0])}</button>`).join("");
+  show("q");stage(step+1)}
+$("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;ans[step]=b.dataset.k;step++;
+  if(step<Q.length)renderQ();else{show("form");stage(6)}});
+$("go").onclick=()=>{step=0;ans=[];renderQ()};
+$("back").onclick=()=>{if(step>0){step--;renderQ()}else{show("start");stage(0)}};
+$("back2").onclick=()=>{step=Q.length-1;renderQ()};
+
+function persona(){const c={E:0,F:0,K:0,T:0};ans.forEach(k=>c[k]++);
+  if(document.querySelector('[name=korporat]:checked')?.value===KORP[0])c.T+=1;
+  return Object.keys(c).sort((a,b)=>c[b]-c[a]||ans.lastIndexOf(b)-ans.lastIndexOf(a))[0]}
+function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";crypto.getRandomValues(new Uint8Array(5)).forEach(x=>s+=a[x%a.length]);return "ORCHA-"+s}
+
+$("lead").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const nama=$("nama").value.trim(),wa=$("wa").value.replace(/[^\d+]/g,""),email=$("email").value.trim();
+  if(!nama)return err("Nama wajib diisi ya.");
+  if(wa.replace(/\D/g,"").length<9)return err("Nomor WhatsApp sepertinya belum lengkap.");
+  if(email&&!/^\S+@\S+\.\S+$/.test(email))return err("Format email belum benar.");
+  err("");
+  const k=persona(),c=code();
+  const rec={createdAt:new Date().toISOString(),nama,wa,email,instansi:$("instansi").value.trim(),jabatan:$("jabatan").value.trim(),
+    minat:[...document.querySelectorAll('[name=minat]:checked')].map(x=>x.value),
+    rencana:document.querySelector('[name=kapan]:checked')?.value||"",gathering:document.querySelector('[name=korporat]:checked')?.value||"",
+    tipe:P[k].name,jawaban:ans.join(""),voucher:c};
+  $("kirim").disabled=true;let saved=false;
+  try{await kirimKeOrcha(rec);saved=true}
+  catch(x){try{await new Promise(r=>setTimeout(r,600+Math.random()*600));await kirimKeOrcha(rec);saved=true}catch(y){}}
+  if(!saved){try{const q=JSON.parse(localStorage.getItem("orcha_pending")||"[]");q.push(rec);localStorage.setItem("orcha_pending",JSON.stringify(q))}catch(_){}}
+  $("kirim").disabled=false;showResult(k,c,saved);
+});
+function err(m){$("err").textContent=m;return false}
+
+/* ====== Simpan peserta ke basis data Orcha ======
+   SATU-SATUNYA bagian yang berbeda dari halaman aslinya.
+
+   Versi aslinya menyimpan lewat fasilitas basis data claude.ai. Di situs
+   Orcha fasilitas itu tidak ada, jadi seluruh data jatuh ke localStorage
+   peramban pengunjung — tiap orang menyimpan di perangkatnya sendiri dan
+   tidak satu pun bisa dikumpulkan staf.
+
+   Antrean localStorage tetap dipertahankan sebagai jaring pengaman: kalau
+   jaringan booth putus, data tidak hilang, dan dikirim ulang saat halaman
+   dibuka lagi. Kode voucher jadi kunci unik di sisi server, sehingga kiriman
+   ulang memperbarui baris yang sama, bukan menambah peserta baru. */
+async function kirimKeOrcha(rec){
+  const r=await fetch("/api/find-your-journey/peserta",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify({voucher:rec.voucher,nama:rec.nama,wa:rec.wa,email:rec.email,
+      instansi:rec.instansi,jabatan:rec.jabatan,minat:rec.minat,rencana:rec.rencana,
+      gathering:rec.gathering,tipe:rec.tipe,jawaban:rec.jawaban,diisi_pada:rec.createdAt})});
+  /* Status 4xx/5xx TIDAK melempar sendiri pada fetch — tanpa pemeriksaan ini
+     kiriman yang ditolak server akan terbaca sebagai berhasil, dan datanya
+     hilang tanpa masuk antrean. */
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json().catch(()=>({}));
+}
+
+function showResult(k,c,saved){const p=P[k];
+  $("rname").textContent=p.name;$("rtitle").textContent=p.title;$("rdesc").textContent=p.desc;$("rrec").textContent=p.rec;
+  $("rvname").textContent=VOUCHER;$("rcode").textContent=c;
+  $("rimg").src=p.img;$("rimg").alt="Maskot orca, tipe "+p.title;$("rmascot").classList.toggle("flip",p.flip);
+  $("rsave").textContent=saved?"Terima kasih! Tim Orcha akan menghubungimu lewat WhatsApp.":"Data tersimpan sementara di perangkat ini; staf akan menyinkronkannya.";
+  show("result");stage(7);
+  let t=50;clearInterval(resetT);$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;
+  resetT=setInterval(()=>{t--;$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;if(t<=0)reset()},1000)}
+function reset(){clearInterval(resetT);$("lead").reset();step=0;ans=[];$("credit").textContent="Orcha Journey · Tour & Travel Yogyakarta";show("start");stage(0)}
+$("again").onclick=reset;
+
+/* ====== Admin: data peserta ====== */
+const COLS=[["createdAt","Waktu"],["nama","Nama"],["wa","WhatsApp"],["email","Email"],["instansi","Instansi"],["jabatan","Jabatan"],["tipe","Tipe"],["minat","Minat"],["rencana","Rencana trip"],["gathering","Gathering kantor"],["voucher","Voucher"]];
+const fmt=iso=>{try{return new Date(iso).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(_){return iso}};
+const val=(r,k)=>Array.isArray(r[k])?r[k].join("; "):(r[k]??"");
+function renderAdmin(){const n=leads.length,corp=leads.filter(r=>r.gathering===KORP[0]).length,soon=leads.filter(r=>r.rencana===KAPAN[0]).length;
+  $("stats").innerHTML=`<div><b>${n}</b>peserta</div><div><b>${corp}</b>prospek gathering kantor</div><div><b>${soon}</b>mau trip &lt; 3 bulan</div>`;
+  $("rows").innerHTML=n?leads.map(r=>`<tr>${COLS.map(([k])=>`<td class="${k==="createdAt"||k==="wa"||k==="voucher"?"n":""}">${esc(k==="createdAt"?fmt(r[k]):val(r,k))}</td>`).join("")}</tr>`).join("")
+    :`<tr><td colspan="11" class="muted">Belum ada peserta. Data akan muncul di sini begitu kuis pertama selesai.</td></tr>`}
+function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';return [COLS.map(c=>q(c[1])).join(","),...leads.map(r=>COLS.map(([k])=>q(val(r,k))).join(","))].join("\n")}
+let unsub=null;
+$("openAdmin").onclick=()=>{show("admin");
+  if(!unsub&&db){$("amsg").textContent="Memuat data…";const tm=setTimeout(()=>$("amsg").textContent="Data belum bisa dijangkau, coba sebentar lagi.",10000);
+    unsub=db.collection("leads").orderBy("createdAt","desc").onSnapshot(s=>{leads=s.docs.map(d=>d.data());renderAdmin();if(!s.metadata.fromCache){clearTimeout(tm);$("amsg").textContent=""}},
+      e=>{clearTimeout(tm);$("amsg").textContent="Gagal memuat data ("+e.code+")."})}
+  renderAdmin()};
+$("close").onclick=reset;
+$("cp").onclick=async()=>{try{await navigator.clipboard.writeText(csv());$("amsg").textContent="CSV disalin."}catch(_){$("amsg").textContent="Gagal menyalin."}};
+$("dl").onclick=async()=>{try{const d=await claude.use("downloads");if(!d)throw 0;await d.save({filename:"orcha-booth-peserta.csv",data:"﻿"+csv()});$("amsg").textContent="CSV diunduh."}catch(_){$("amsg").textContent="Unduhan tidak tersedia, pakai Salin CSV."}};
+
+(async()=>{
+  /* Kirim ulang antrean yang sempat gagal. Dijalankan LEBIH DULU dan di luar
+     pemeriksaan claude.use(): di situs Orcha fasilitas itu memang tidak ada,
+     dan pada versi aslinya "return" di bawah membuat antrean tidak pernah
+     terkirim sama sekali. */
+  try{const q=JSON.parse(localStorage.getItem("orcha_pending")||"[]"),left=[];
+    for(const r of q){try{await kirimKeOrcha(r)}catch(_){left.push(r)}}
+    localStorage.setItem("orcha_pending",JSON.stringify(left))}catch(_){}
+  try{db=await window.claude?.use("db")}catch(_){db=null}
+  if(!db)return;
+  try{const u=await claude.use("user");canAdmin=!!(u&&(await u.canEdit?.()||await u.isOwner?.()))}catch(_){}
+  if(canAdmin)$("openAdmin").hidden=false;
+})();
+/* awal: dari peta utuh zoom ke Yogyakarta */
+cam=overview();apply();setTimeout(()=>{route(0);go(0)},500);
+}
+</script>
+</body>
+</html>

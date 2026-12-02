@@ -346,6 +346,22 @@
         ['label' => __('Paket Wisata'), 'url' => tautan('paket-wisata'), 'aktif' => \App\Support\Bahasa::diRute('paket-wisata'), 'ikon' => 'heroicon-o-map'],
         ['label' => __('Sewa Kendaraan'), 'url' => tautan('sewa-kendaraan'), 'aktif' => \App\Support\Bahasa::diRute('sewa-kendaraan'), 'ikon' => 'heroicon-o-truck'],
         ['label' => __('Destinasi'), 'url' => tautan('destinasi'), 'aktif' => \App\Support\Bahasa::diRute('destinasi'), 'ikon' => 'heroicon-o-map-pin'],
+
+        /*
+         | Halaman STATIS, bukan rute Laravel — karena itu alamatnya ditulis
+         | apa adanya, bukan lewat tautan(), dan penanda aktifnya memakai
+         | request()->is(), bukan Bahasa::diRute() yang menanyakan NAMA rute.
+         |
+         | Garis miring di ujung WAJIB. Berkasnya memanggil gambar dan peta
+         | dengan jalur relatif (logo.png, map.txt); tanpa garis miring,
+         | peramban mencarinya di akar situs dan halaman terbuka tanpa
+         | maskot, tanpa peta, tanpa satu pun galat yang menyebut sebabnya.
+         |
+         | Isinya tidak diterjemahkan, jadi tautannya sama untuk /id maupun
+         | /en — sesuai aturan situs ini: halaman baru masuk grup /en hanya
+         | setelah teksnya benar-benar diterjemahkan.
+         */
+        ['label' => 'Find Your Journey', 'url' => '/find-your-journey/', 'aktif' => request()->is('find-your-journey*'), 'ikon' => 'heroicon-o-paper-airplane'],
         ['label' => 'Blog', 'url' => tautan('blog'), 'aktif' => \App\Support\Bahasa::diRute('blog', 'blog.*'), 'ikon' => 'heroicon-o-newspaper'],
         ['label' => __('Kontak'), 'url' => tautan('kontak'), 'aktif' => \App\Support\Bahasa::diRute('kontak'), 'ikon' => 'heroicon-o-chat-bubble-left-right'],
     ];

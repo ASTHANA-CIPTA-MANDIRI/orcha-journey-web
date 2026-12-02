@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Blog\ArtikelController;
 use App\Http\Controllers\Api\Blog\KategoriArtikelController;
 use App\Http\Controllers\Api\Etalase\EtalaseController;
 use App\Http\Controllers\Api\Etalase\ProvinsiController;
+use App\Http\Controllers\Api\FindYourJourney\PesertaController;
 use App\Http\Controllers\Api\Kontak\PesanController;
 use App\Http\Controllers\Api\OpenTrip\AngsuranController;
 use App\Http\Controllers\Api\OpenTrip\PembatalanController;
@@ -49,9 +50,27 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+/*
+| SATU-SATUNYA jalur API yang terbuka untuk umum.
+|
+| Halaman "Find Your Journey" adalah berkas HTML statis di public/ — tidak
+| melewati Laravel, jadi tidak punya sesi maupun token CSRF dan tidak bisa
+| memakai jalur berkunci di bawah. Kuncinya pun tidak boleh ditanam di sana:
+| berkasnya terbuka untuk siapa saja yang membuka halaman.
+|
+| Gantinya dijaga berlapis: dibatasi laju per IP lewat pembatas BERNAMA
+| (lihat AppServiceProvider), divalidasi ketat, dan hanya bisa MENULIS satu
+| jenis data. Membacanya tetap lewat jalur berkunci.
+*/
+Route::post('/find-your-journey/peserta', [PesertaController::class, 'simpan'])
+    ->middleware('throttle:fyj-simpan');
+
 Route::prefix('v1')
     ->middleware(['kunci.orcha', 'throttle:120,1'])
     ->group(function () {
+        /* ------------------ FIND YOUR JOURNEY (baca) ------------------ */
+        Route::get('/find-your-journey/peserta', [PesertaController::class, 'index']);
+
         /* ------------------------------- UMUM ------------------------------- */
         Route::get('/ping', [MetaController::class, 'ping']);
         Route::get('/menu', [MetaController::class, 'menu']);
