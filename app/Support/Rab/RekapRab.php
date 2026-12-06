@@ -444,25 +444,54 @@ class RekapRab
     {
         return Rab::query()
             ->where('status', 'selesai')
-            ->with('biaya.realisasi')
+            ->with('biaya.realisasi.bayar')
             ->orderBy('tanggal_mulai')
             ->get()
             ->map(function (Rab $rab) {
                 $total = $rab->biaya->count();
                 $sudah = $rab->biaya->filter(fn (RabBiaya $b) => $b->realisasi?->sudah_direkap)->count();
 
+                /*
+                 | Uang yang masih menggantung ikut dihitung, bukan cuma
+                 | "berapa baris yang belum diisi".
+                 |
+                 | Daftar yang hanya menghitung baris menyamakan trip yang
+                 | kurang satu tiket parkir dengan trip yang belum melunasi
+                 | hotel delapan juta — dan yang dikerjakan lebih dulu selalu
+                 | yang kebetulan berdiri paling atas.
+                 */
+                $kurang = (int) $rab->biaya->sum(fn (RabBiaya $b) => (int) ($b->realisasi?->kurang_bayar ?? 0));
+                $tanpaBukti = (int) $rab->biaya->sum(fn (RabBiaya $b) => (int) ($b->realisasi?->tanpa_bukti ?? 0));
+                $hari = $rab->tanggal_mulai ? (int) $rab->tanggal_mulai->diffInDays(now()) : null;
+
                 return [
                     'id' => $rab->id,
                     'kode' => $rab->kode,
                     'judul' => $rab->judul,
+                    'nama_pelanggan' => $rab->nama_pelanggan,
                     'tanggal_mulai' => $rab->tanggal_mulai?->toDateString(),
                     'tanggal_teks' => $rab->tanggal_mulai?->locale('id')->translatedFormat('j M Y'),
+                    // Berapa lama uangnya sudah menggantung. Angka inilah yang
+                    // membuat daftar ini mendesak, bukan sekadar daftar.
+                    'umur_hari' => $hari,
                     'jumlah_baris' => $total,
                     'sudah_direkap' => $sudah,
+                    'belum_direkap' => max($total - $sudah, 0),
+                    'kurang_bayar' => $kurang,
+                    'kurang_bayar_teks' => RincianBiaya::rupiah(abs($kurang)),
+                    'tanpa_bukti' => $tanpaBukti,
                     'lengkap' => $total > 0 && $sudah === $total,
                 ];
             })
-            ->filter(fn ($r) => ! $r['lengkap'])
+            /*
+             | Yang masuk daftar BUKAN cuma yang barisnya belum diisi.
+             |
+             | Trip yang semua tagihannya sudah dicatat tetapi hotelnya belum
+             | dilunasi adalah trip yang uangnya paling nyata menggantung —
+             | dan dengan saringan lama ia justru hilang dari daftar, persis
+             | pada saat ia paling perlu dilihat.
+             */
+            ->filter(fn ($r) => ! $r['lengkap'] || $r['kurang_bayar'] !== 0 || $r['tanpa_bukti'] > 0)
             ->values();
     }
 }

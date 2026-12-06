@@ -609,9 +609,17 @@ it('menyebut trip selesai yang rekapnya belum beres', function () {
 });
 
 it('tidak menyebut trip yang rekapnya sudah lengkap', function () {
+    /*
+     | "Lengkap" di sini berarti tagihannya terisi SEKALIGUS lunas dan
+     | berbukti. Dulu cukup tagihannya terisi — dan trip yang semua
+     | tagihannya sudah dicatat tetapi hotelnya belum dilunasi justru hilang
+     | dari daftar, persis pada saat uangnya paling nyata menggantung.
+     */
     $rab = rabRekap('selesai');
     $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
-    RabRealisasi::create(['rab_biaya_id' => $b->id, 'tagihan' => 7_000_000]);
+    $r = RabRealisasi::create(['rab_biaya_id' => $b->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create(['realisasi_id' => $r->id, 'jenis' => 'pelunasan',
+        'nominal' => 7_000_000, 'bukti' => '/storage/bukti-bayar/a.webp']);
 
     $daftar = $this->getJson('/api/v1/rab/rekap-tunggakan', kepalaRekap())
         ->assertOk()->json('data');
@@ -1621,4 +1629,52 @@ it('mencetak pemasukan lain di PDF rekap', function () {
         // Disebut di kartu untung juga: tanpa itu, selisih antara untung
         // rencana dan untung nyata terbaca seperti salah hitung.
         ->toContain('termasuk pemasukan lain');
+});
+
+/* ================ DAFTAR TUNGGAKAN ================ */
+
+it('menghitung uang yang menggantung, bukan cuma baris yang belum diisi', function () {
+    /*
+     | Daftar yang hanya menghitung baris menyamakan trip yang kurang satu
+     | tiket parkir dengan trip yang belum melunasi hotel delapan juta.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create(['realisasi_id' => $r->id, 'jenis' => 'dp', 'nominal' => 5_000_000]);
+
+    $t = RekapRab::tunggakan()->firstWhere('kode', $rab->kode);
+
+    expect($t['kurang_bayar'])->toBe(2_000_000)
+        ->and($t['tanpa_bukti'])->toBe(1)
+        ->and($t['belum_direkap'])->toBe(0)
+        ->and($t['umur_hari'])->toBeGreaterThan(0);
+});
+
+it('tetap mendaftar trip yang sudah direkap penuh tetapi belum lunas', function () {
+    /*
+     | Dengan saringan lama, trip yang semua tagihannya sudah dicatat tetapi
+     | hotelnya belum dilunasi justru HILANG dari daftar — persis pada saat
+     | ia paling perlu dilihat.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create(['realisasi_id' => $r->id, 'jenis' => 'dp', 'nominal' => 1_000_000,
+        'bukti' => '/storage/bukti-bayar/a.webp']);
+
+    $daftar = RekapRab::tunggakan();
+
+    expect($daftar->firstWhere('kode', $rab->kode))->not->toBeNull()
+        ->and($daftar->firstWhere('kode', $rab->kode)['lengkap'])->toBeTrue();
+});
+
+it('tidak mendaftar trip yang rekapnya sudah beres sepenuhnya', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create(['realisasi_id' => $r->id, 'jenis' => 'pelunasan',
+        'nominal' => 7_000_000, 'bukti' => '/storage/bukti-bayar/a.webp']);
+
+    expect(RekapRab::tunggakan()->firstWhere('kode', $rab->kode))->toBeNull();
 });
