@@ -199,6 +199,16 @@ class RekapRab
             'sudah_direkap' => (bool) $realisasi?->sudah_direkap,
             'pic' => $realisasi?->pic,
             'catatan' => $realisasi?->catatan,
+            /*
+             | SIAPA yang mengisi tagihannya, dan kapan.
+             |
+             | Pembayaran sudah punya 'oleh' sejak awal; angka tagihan —
+             | yang justru menentukan untung nyata — tidak pernah
+             | menyebutkan siapa pun. Saat angkanya dipersoalkan berminggu
+             | kemudian, tidak ada yang bisa ditanya.
+             */
+            'oleh' => $realisasi?->oleh,
+            'diperbarui_teks' => $realisasi?->updated_at?->locale('id')->translatedFormat('j M Y'),
             'tanpa_bukti' => $realisasi?->tanpa_bukti ?? 0,
             'bayar' => $realisasi
                 ? $realisasi->bayar->map(fn ($p) => [

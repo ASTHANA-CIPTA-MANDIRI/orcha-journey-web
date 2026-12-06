@@ -1423,3 +1423,22 @@ it('tetap menolak berkas yang bukan gambar maupun PDF', function () {
             'bukti' => UploadedFile::fake()->create('rekap.xlsx', 50),
         ])->assertStatus(422);
 });
+
+it('menyebut siapa yang mengisi tagihan dan kapan', function () {
+    /*
+     | Pembayaran sudah punya "oleh" sejak awal; angka TAGIHAN — yang justru
+     | menentukan untung nyata — tidak pernah menyebut siapa pun. Saat
+     | angkanya dipersoalkan berminggu kemudian, tidak ada yang bisa ditanya.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}", ['tagihan' => 7_000_000])
+        ->assertOk();
+
+    $baris = RekapRab::untuk($rab->fresh())['baris'][0];
+
+    expect($baris['oleh'])->not->toBeNull()
+        ->and($baris['diperbarui_teks'])->not->toBeNull();
+});
