@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Rab;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
+use App\Models\Rab\RabPemasukan;
 use App\Models\Rab\RabRealisasi;
 use App\Models\Rab\RabRealisasiBayar;
 use App\Support\GambarWebp;
@@ -632,6 +633,152 @@ class RealisasiController extends ApiController
 
         $this->catat($request, 'lepas lembar bukti bayar vendor', [
             'kode' => $rab->kode, 'bayar_id' => $bayar->id,
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Lembar dilepas. Berkasnya tetap tersimpan di arsip.',
+        ]);
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | Pemasukan lain: fee, komisi, cashback
+     |--------------------------------------------------------------------------
+     |
+     | Uang yang MASUK karena trip ini berjalan — fee booking dari kolam
+     | renang, komisi resto. Sebelum jalur ini ada, satu-satunya cara
+     | mencatatnya adalah menurunkan tagihan vendor sebesar fee-nya: angkanya
+     | memang jadi benar, tetapi tagihan di layar lalu tidak sama lagi dengan
+     | angka di invoice vendor. Dan untuk fee dari pihak yang TIDAK punya
+     | baris di RAB sama sekali, cara itu pun tidak ada — uangnya hilang dari
+     | laporan.
+     |
+     */
+
+    /**
+     * Aturan satu baris pemasukan.
+     *
+     * @return array<string, mixed>
+     */
+    private function aturanPemasukan(): array
+    {
+        return [
+            'nama' => ['required', 'string', 'max:150'],
+            // Vendor BOLEH kosong: fee sering datang dari pihak yang tidak
+            // punya baris di RAB — justru itu sebabnya jalur ini ada.
+            'vendor_id' => ['sometimes', 'nullable', 'integer', 'exists:tbl_vendor,id'],
+            // SELALU positif. Arahnya ditentukan tabelnya, bukan tanda
+            // angkanya — alasan yang sama dengan nominal pembayaran.
+            'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'tanggal' => ['sometimes', 'nullable', 'date'],
+            'catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'bukti' => array_merge(['sometimes', 'nullable'], self::aturanBukti()),
+            'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
+            'bukti_lain.*' => self::aturanBukti(),
+        ];
+    }
+
+    public function tambahPemasukan(Rab $rab, Request $request): JsonResponse
+    {
+        $data = $request->validate($this->aturanPemasukan(), [
+            'bukti_lain.max' => 'Satu pemasukan paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
+        ], ['nama' => 'nama pemasukan', 'nominal' => 'nominal', 'bukti' => 'bukti terima']);
+
+        $pemasukan = RabPemasukan::create([
+            'rab_id' => $rab->id,
+            'nama' => trim($data['nama']),
+            'vendor_id' => $data['vendor_id'] ?? null,
+            'nominal' => (int) $data['nominal'],
+            'tanggal' => $data['tanggal'] ?? now()->toDateString(),
+            'catatan' => $data['catatan'] ?? null,
+            'oleh' => $request->attributes->get('admin_pemanggil'),
+        ]);
+
+        $pemasukan->tambahBukti($this->simpanLembar($request));
+
+        $this->catat($request, 'tambah pemasukan lain rab', [
+            'kode' => $rab->kode, 'nama' => $pemasukan->nama, 'nominal' => $pemasukan->nominal,
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pemasukan "'.$pemasukan->nama.'" dicatat. Ia menaikkan untung nyata, '
+                .'bukan mengubah tagihan vendor.',
+        ], 201);
+    }
+
+    /**
+     * Mengubah pemasukan yang sudah tercatat.
+     *
+     * Berkas yang ikut terkirim DITAMBAHKAN, bukan mengganti yang lama —
+     * sama seperti di pembayaran, "perbaiki nominal" tidak boleh diam-diam
+     * juga berarti "buang bukti".
+     */
+    public function ubahPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
+    {
+        abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
+
+        $data = $request->validate($this->aturanPemasukan(), [], [
+            'nama' => 'nama pemasukan', 'nominal' => 'nominal',
+        ]);
+
+        $sebelum = $pemasukan->nama.' '.RincianBiaya::rupiah($pemasukan->nominal);
+
+        $pemasukan->update([
+            'nama' => trim($data['nama']),
+            'vendor_id' => $data['vendor_id'] ?? null,
+            'nominal' => (int) $data['nominal'],
+            'tanggal' => $data['tanggal'] ?? $pemasukan->tanggal?->toDateString(),
+            'catatan' => array_key_exists('catatan', $data) ? $data['catatan'] : $pemasukan->catatan,
+        ]);
+
+        $pemasukan->tambahBukti($this->simpanLembar($request));
+
+        $this->catat($request, 'ubah pemasukan lain rab', [
+            'kode' => $rab->kode, 'dari' => $sebelum,
+            'ke' => $pemasukan->nama.' '.RincianBiaya::rupiah($pemasukan->nominal),
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pemasukan "'.$pemasukan->nama.'" diperbarui.',
+        ]);
+    }
+
+    public function hapusPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
+    {
+        abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
+
+        $this->catat($request, 'hapus pemasukan lain rab', [
+            'kode' => $rab->kode, 'nama' => $pemasukan->nama, 'nominal' => $pemasukan->nominal,
+        ]);
+
+        $pemasukan->delete();
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            // Berkasnya TIDAK ikut dihapus dari cakram, sama seperti
+            // hapusBayar: bukti uang yang pernah dicatat tidak boleh hilang
+            // karena satu baris salah ketik.
+            'pesan' => 'Pemasukan dihapus. Berkas buktinya tetap tersimpan di arsip.',
+        ]);
+    }
+
+    public function lepasLembarPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
+    {
+        abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
+
+        $data = $request->validate(['jalur' => ['required', 'string', 'max:255']], [],
+            ['jalur' => 'lembar bukti']);
+
+        abort_unless(
+            $pemasukan->buangBukti($data['jalur'], $request->attributes->get('admin_pemanggil')),
+            404,
+        );
+
+        $this->catat($request, 'lepas lembar bukti pemasukan rab', [
+            'kode' => $rab->kode, 'pemasukan_id' => $pemasukan->id,
         ]);
 
         return response()->json([

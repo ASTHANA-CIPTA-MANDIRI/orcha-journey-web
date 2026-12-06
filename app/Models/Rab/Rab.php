@@ -148,6 +148,12 @@ class Rab extends Model
         return $this->hasMany(RabBiaya::class)->orderBy('urutan')->orderBy('id');
     }
 
+    /** Fee, komisi, cashback — uang yang MASUK karena trip ini berjalan. */
+    public function pemasukan()
+    {
+        return $this->hasMany(RabPemasukan::class, 'rab_id')->orderBy('tanggal')->orderBy('id');
+    }
+
     /**
      * Paket wisata yang dirakit dari RAB ini — ada hanya bila pernah
      * dijadikan pendaftaran.

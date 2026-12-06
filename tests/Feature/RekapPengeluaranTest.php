@@ -2,6 +2,7 @@
 
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
+use App\Models\Rab\RabPemasukan;
 use App\Models\Rab\RabRealisasi;
 use App\Models\Rab\RabRealisasiBayar;
 use App\Models\Rab\Vendor;
@@ -1441,4 +1442,183 @@ it('menyebut siapa yang mengisi tagihan dan kapan', function () {
 
     expect($baris['oleh'])->not->toBeNull()
         ->and($baris['diperbarui_teks'])->not->toBeNull();
+});
+
+/* ================ PEMASUKAN LAIN: FEE, KOMISI, CASHBACK ================ */
+
+it('mencatat fee vendor sebagai pemasukan, bukan sebagai potongan tagihan', function () {
+    /*
+     | Fee booking 300rb dari kolam renang. Godaannya menurunkan tagihan
+     | vendor sebesar itu — angkanya jadi benar, tetapi tagihan di layar
+     | lalu tidak sama lagi dengan angka di invoice, dan selisih itulah yang
+     | paling menyulitkan saat catatannya dipersoalkan berbulan kemudian.
+     */
+    $rab = rabRekap();
+    $kolam = biayaRekap($rab, 'BJ Pool', 2_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $kolam->id, 'tagihan' => 2_000_000]);
+    RabRealisasiBayar::create(['realisasi_id' => $r->id, 'jenis' => 'pelunasan', 'nominal' => 2_000_000]);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/pemasukan", [
+            'nama' => 'Fee booking BJ Pool', 'nominal' => 300_000, 'tanggal' => '2026-11-03',
+        ])->assertCreated();
+
+    $rekap = RekapRab::untuk($rab->fresh());
+    $baris = $rekap['baris'][0];
+
+    expect($rekap['pemasukan_total'])->toBe(300_000)
+        // Tagihan vendor TIDAK tersentuh: invoice tetap tercatat apa adanya.
+        ->and($baris['tagihan'])->toBe(2_000_000)
+        ->and($baris['dibayar'])->toBe(2_000_000)
+        // Dan barisnya tetap LUNAS. Dicatat sebagai refund, baris ini akan
+        // berteriak "kurang Rp 300.000" pada vendor yang justru memberi
+        // kita uang.
+        ->and($baris['lunas'])->toBeTrue()
+        ->and($baris['kurang_bayar'])->toBe(0);
+});
+
+it('pemasukan lain menaikkan untung nyata tanpa menyentuh hemat atau penawaran', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 8_000_000]);
+
+    $sebelum = RekapRab::untuk($rab->fresh());
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/pemasukan", [
+            'nama' => 'Komisi resto', 'nominal' => 500_000,
+        ])->assertCreated();
+
+    $sesudah = RekapRab::untuk($rab->fresh());
+
+    expect($sesudah['untung_nyata'])->toBe($sebelum['untung_nyata'] + 500_000)
+        /*
+         | Yang TIDAK boleh bergerak. "Hemat" berarti vendor menagih lebih
+         | murah daripada rencana — bukan kita menerima uang; dan harga jual
+         | serta untung rencana adalah isi penawaran yang sudah
+         | ditandatangani pelanggan.
+         */
+        ->and($sesudah['hemat'])->toBe($sebelum['hemat'])
+        ->and($sesudah['rab_total'])->toBe($sebelum['rab_total'])
+        ->and($sesudah['harga_jual'])->toBe($sebelum['harga_jual'])
+        ->and($sesudah['untung_rencana'])->toBe($sebelum['untung_rencana'])
+        ->and($sesudah['tagihan_total'])->toBe($sebelum['tagihan_total'])
+        ->and($sesudah['kurang_bayar'])->toBe($sebelum['kurang_bayar']);
+});
+
+it('menerima fee dari pihak yang tidak punya baris di RAB sama sekali', function () {
+    /*
+     | Justru ini sebabnya jalur ini ada: resto yang memberi komisi padahal
+     | makan siangnya bukan baris tersendiri. Tidak ada tagihan yang bisa
+     | diturunkan, jadi sebelum ini uangnya hilang dari laporan.
+     */
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/pemasukan", [
+            'nama' => 'Komisi Resto Pawon', 'nominal' => 150_000,
+        ])->assertCreated();
+
+    expect(RabPemasukan::where('rab_id', $rab->id)->first()->vendor_id)->toBeNull();
+});
+
+it('menyimpan bukti terima berlembar-lembar di cakram rahasia', function () {
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/pemasukan", [
+            'nama' => 'Fee booking BJ Pool', 'nominal' => 300_000,
+            'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+            'bukti_lain' => [UploadedFile::fake()->create('invoice.pdf', 80, 'application/pdf')],
+        ])->assertCreated();
+
+    $p = RabPemasukan::firstOrFail();
+
+    expect($p->semua_bukti)->toHaveCount(2)
+        ->and($p->bukti_lain[0])->toEndWith('.pdf');
+
+    $muatan = RekapRab::untuk($rab->fresh())['pemasukan'][0];
+    expect($muatan['bukti_jumlah'])->toBe(2)
+        ->and($muatan['bukti_lain'][0]['jenis'])->toBe('pdf')
+        // Alamatnya bertanda tangan: kwitansi fee memuat nama dan nominal.
+        ->and($muatan['bukti'])->toContain('signature');
+});
+
+it('mengubah pemasukan menambah lembar, tidak membuang yang lama', function () {
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    $p = RabPemasukan::create([
+        'rab_id' => $rab->id, 'nama' => 'Fee booking', 'nominal' => 300_000,
+        'bukti' => '/storage/bukti-bayar/a.webp',
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/pemasukan/{$p->id}", [
+            '_method' => 'PATCH', 'nama' => 'Fee booking BJ Pool', 'nominal' => 350_000,
+            'bukti_lain' => [UploadedFile::fake()->image('nota.jpg')],
+        ])->assertOk();
+
+    $p->refresh();
+    expect($p->nama)->toBe('Fee booking BJ Pool')
+        ->and($p->nominal)->toBe(350_000)
+        // Lembar lama tetap jadi lembar utama.
+        ->and($p->bukti)->toBe('/storage/bukti-bayar/a.webp')
+        ->and($p->semua_bukti)->toHaveCount(2);
+});
+
+it('menolak pemasukan milik RAB lain', function () {
+    $rab = rabRekap();
+    $p = RabPemasukan::create([
+        'rab_id' => rabRekap()->id, 'nama' => 'Fee RAB lain', 'nominal' => 100_000,
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->deleteJson("/api/v1/rab/{$rab->id}/rekap/pemasukan/{$p->id}")
+        ->assertNotFound();
+
+    expect(RabPemasukan::find($p->id))->not->toBeNull();
+});
+
+it('melepas satu lembar bukti pemasukan tanpa menghapus berkasnya', function () {
+    $rab = rabRekap();
+    $p = RabPemasukan::create([
+        'rab_id' => $rab->id, 'nama' => 'Fee booking', 'nominal' => 300_000,
+        'bukti' => '/storage/bukti-bayar/a.webp',
+        'bukti_lain' => ['/storage/bukti-bayar/b.webp'],
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->deleteJson("/api/v1/rab/{$rab->id}/rekap/pemasukan/{$p->id}/lembar",
+            ['jalur' => '/storage/bukti-bayar/b.webp'])
+        ->assertOk();
+
+    $p->refresh();
+    expect($p->semua_bukti)->toHaveCount(1)
+        ->and(collect($p->bukti_riwayat)->first()['aksi'])->toBe('buang');
+});
+
+it('mencetak pemasukan lain di PDF rekap', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 8_000_000]);
+    RabPemasukan::create([
+        'rab_id' => $rab->id, 'nama' => 'Fee booking BJ Pool',
+        'nominal' => 300_000, 'tanggal' => '2026-11-03',
+    ]);
+
+    [$view, $data] = BerkasRab::bahan($rab->fresh(), 'rekap');
+    $html = view($view, $data)->render();
+
+    expect($html)
+        ->toContain('Pemasukan lain')
+        ->toContain('Fee booking BJ Pool')
+        ->toContain('Rp 300.000')
+        // Disebut di kartu untung juga: tanpa itu, selisih antara untung
+        // rencana dan untung nyata terbaca seperti salah hitung.
+        ->toContain('termasuk pemasukan lain');
 });

@@ -4,10 +4,12 @@ namespace App\Support\Rab;
 
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
+use App\Models\Rab\RabPemasukan;
 use App\Models\Rab\RabRealisasiBayar;
 use App\Support\BerkasRahasia;
 use App\Support\RincianBiaya;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Rekap pengeluaran sesudah trip jalan: RAB vs tagihan vs yang dibayar.
@@ -41,7 +43,7 @@ class RekapRab
      */
     public static function untuk(Rab $rab): array
     {
-        $rab->loadMissing('biaya.realisasi.bayar', 'biaya.vendor');
+        $rab->loadMissing('biaya.realisasi.bayar', 'biaya.vendor', 'pemasukan.vendor');
 
         $hitung = HitungRab::ringkas($rab);
         $baris = $rab->biaya->map(fn (RabBiaya $b) => self::baris($b, $rab))->values();
@@ -64,6 +66,14 @@ class RekapRab
 
         $hargaJual = (int) ($hitung['harga_total'] ?? 0);
 
+        /*
+         | Pemasukan lain: fee booking, komisi, cashback vendor. Uang yang
+         | MASUK karena trip ini berjalan, dan satu-satunya angka di rekap
+         | ini yang arahnya ke dalam.
+         */
+        $pemasukan = $rab->pemasukan->map(fn (RabPemasukan $p) => self::pemasukan($p));
+        $pemasukanTotal = (int) $pemasukan->sum('nominal');
+
         return [
             'baris' => $baris->all(),
             'per_kategori' => self::perKategori($baris),
@@ -82,14 +92,25 @@ class RekapRab
             'harga_jual' => $hargaJual,
             // Untung menurut RENCANA — angka yang dipakai saat menawar.
             'untung_rencana' => $hargaJual - $rabTotal,
+            'pemasukan' => $pemasukan->all(),
+            'pemasukan_total' => $pemasukanTotal,
             /*
-             | Untung NYATA: harga jual dikurangi tagihan yang sebenarnya.
+             | Untung NYATA: harga jual DITAMBAH pemasukan lain, dikurangi
+             | tagihan yang sebenarnya.
              |
              | Dihitung dari TAGIHAN, bukan dari yang sudah dibayar. Trip
              | yang belum melunasi hotelnya belum untung lebih banyak — ia
              | cuma belum mengeluarkan uangnya.
+             |
+             | Pemasukan lain ditambahkan DI SINI saja, tidak dikurangkan
+             | dari tagihan. Menurunkan tagihan sebesar fee memang
+             | menghasilkan untung yang sama, tetapi membuat angka di layar
+             | berbeda dari angka di invoice vendor — dan selisih itulah
+             | yang paling menyulitkan saat catatannya dipersoalkan. 'hemat'
+             | pun sengaja tidak tersentuh: hemat berarti vendor menagih
+             | lebih murah daripada rencana, bukan kita menerima uang.
              */
-            'untung_nyata' => $hargaJual - $tagihanLengkap,
+            'untung_nyata' => $hargaJual + $pemasukanTotal - $tagihanLengkap,
             'jumlah_baris' => $baris->count(),
             'belum_direkap' => $belum->pluck('nama')->values()->all(),
             // Pembayaran yang tidak punya bukti sama sekali — baris yang
@@ -122,6 +143,50 @@ class RekapRab
             $p->tanggal?->toDateString(),
             'lembar',
             $lembar,
+        ])).'.'.$akhiran;
+    }
+
+    /**
+     * Satu baris pemasukan lain.
+     *
+     * @return array<string, mixed>
+     */
+    private static function pemasukan(RabPemasukan $p): array
+    {
+        return [
+            'id' => $p->id,
+            'nama' => $p->nama,
+            'vendor_id' => $p->vendor_id,
+            'vendor' => $p->vendor?->nama,
+            'nominal' => (int) $p->nominal,
+            'nominal_teks' => RincianBiaya::rupiah($p->nominal),
+            'tanggal' => $p->tanggal?->toDateString(),
+            'tanggal_teks' => $p->tanggal_teks,
+            'catatan' => $p->catatan,
+            'oleh' => $p->oleh,
+            'bukti' => BerkasRahasia::tautan($p->bukti),
+            'bukti_unduh' => BerkasRahasia::unduhan($p->bukti, self::namaBuktiPemasukan($p, 1)),
+            'bukti_jenis' => self::jenisBerkas($p->bukti),
+            'bukti_lain' => collect($p->bukti_lain ?? [])
+                ->values()
+                ->map(fn ($jalur, $i) => [
+                    'jalur' => $jalur,
+                    'tautan' => BerkasRahasia::tautan($jalur),
+                    'unduh' => BerkasRahasia::unduhan($jalur, self::namaBuktiPemasukan($p, $i + 2, $jalur)),
+                    'jenis' => self::jenisBerkas($jalur),
+                    'urutan' => $i + 2,
+                ])->all(),
+            'bukti_jumlah' => count($p->semua_bukti),
+        ];
+    }
+
+    /** Nama berkas yang dilihat admin di folder unduhannya. */
+    private static function namaBuktiPemasukan(RabPemasukan $p, int $lembar, ?string $jalur = null): string
+    {
+        $akhiran = pathinfo((string) ($jalur ?? $p->bukti), PATHINFO_EXTENSION) ?: 'webp';
+
+        return implode('-', array_filter([
+            'pemasukan', Str::slug($p->nama), $p->tanggal?->toDateString(), 'lembar', $lembar,
         ])).'.'.$akhiran;
     }
 

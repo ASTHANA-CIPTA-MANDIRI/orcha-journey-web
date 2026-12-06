@@ -25,6 +25,7 @@
     $hemat = (int) $rekap['hemat'];
     $untung = (int) $rekap['untung_nyata'];
     $luar = collect($rekap['baris'])->where('di_luar_rab', true);
+    $masuk = collect($rekap['pemasukan'] ?? []);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -166,7 +167,10 @@
             <td class="ubin-sel {{ $untung < 0 ? 'ubin-rugi' : 'ubin-untung' }}">
                 <div class="ubin-label">{{ $untung < 0 ? 'Rugi nyata' : 'Untung nyata' }}</div>
                 <div class="ubin-nilai">{{ $rp(abs($untung)) }}</div>
-                <div class="ubin-ket">dari tagihan sebenarnya, bukan dari RAB</div>
+                <div class="ubin-ket">
+                    dari tagihan sebenarnya, bukan dari RAB
+                    @if ($masuk->isNotEmpty()) · termasuk pemasukan lain {{ $rp($rekap['pemasukan_total']) }} @endif
+                </div>
             </td>
         </tr></table>
     </div>
@@ -326,6 +330,55 @@
                             </td>
                         </tr>
                     @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    @if ($masuk->isNotEmpty())
+        {{-- Pemasukan lain berdiri SENDIRI, tidak dikurangkan dari tagihan
+             vendor. Menurunkan tagihan sebesar fee memang menghasilkan untung
+             yang sama, tetapi membuat angka di dokumen ini berbeda dari angka
+             di invoice vendor — dan selisih itulah yang paling menyulitkan
+             saat catatannya dipersoalkan berbulan kemudian. --}}
+        <div class="bagian">
+            <div class="bagian-judul">Pemasukan lain — fee, komisi, cashback</div>
+            <div class="bagian-garis"></div>
+            <div class="bagian-ket">
+                Uang yang masuk karena trip ini berjalan. Menaikkan untung nyata;
+                tagihan vendor dan harga jual ke pelanggan tidak tersentuh.
+            </div>
+            <table class="biaya">
+                <thead><tr>
+                    <th style="width:46%">Pemasukan</th>
+                    <th style="width:18%">Tanggal</th>
+                    <th style="width:18%">Dicatat</th>
+                    <th class="kanan" style="width:18%">Nominal</th>
+                </tr></thead>
+                <tbody>
+                    @foreach ($masuk as $m)
+                        <tr>
+                            <td>
+                                <div class="nama">{{ $aman($m['nama']) }}</div>
+                                @if ($m['vendor'])
+                                    <div class="vendor">{{ $aman($m['vendor']) }}</div>
+                                @endif
+                                @if ($m['catatan'])
+                                    <div class="vendor" style="color:#92400e">{{ $aman($m['catatan']) }}</div>
+                                @endif
+                                @if (($m['bukti_jumlah'] ?? 0) < 1)
+                                    <div class="bayar"><span class="tanpa-bukti">belum ada bukti terima</span></div>
+                                @endif
+                            </td>
+                            <td class="jelas">{{ $m['tanggal_teks'] ?? '-' }}</td>
+                            <td class="jelas">{{ $aman($m['oleh'] ?? '-') }}</td>
+                            <td class="kanan jelas">{{ $m['nominal_teks'] }}</td>
+                        </tr>
+                    @endforeach
+                    <tr class="total">
+                        <td colspan="3">Total {{ $masuk->count() }} pemasukan</td>
+                        <td class="kanan">{{ $rp($rekap['pemasukan_total']) }}</td>
+                    </tr>
                 </tbody>
             </table>
         </div>

@@ -394,6 +394,16 @@ Route::prefix('v1')
         Route::patch('/rab/{rab}/rekap/bayar/{bayar}', [RealisasiController::class, 'ubahBayar']);
         Route::delete('/rab/{rab}/rekap/bayar/{bayar}', [RealisasiController::class, 'hapusBayar']);
         // Pengeluaran tak terduga yang tidak pernah ada di RAB.
+        /*
+         | Pemasukan lain: fee booking, komisi resto, cashback vendor. Uang
+         | yang MASUK karena trip berjalan — satu-satunya angka di rekap yang
+         | arahnya ke dalam.
+         */
+        Route::post('/rab/{rab}/rekap/pemasukan', [RealisasiController::class, 'tambahPemasukan']);
+        Route::patch('/rab/{rab}/rekap/pemasukan/{pemasukan}', [RealisasiController::class, 'ubahPemasukan']);
+        Route::delete('/rab/{rab}/rekap/pemasukan/{pemasukan}/lembar', [RealisasiController::class, 'lepasLembarPemasukan']);
+        Route::delete('/rab/{rab}/rekap/pemasukan/{pemasukan}', [RealisasiController::class, 'hapusPemasukan']);
+
         Route::post('/rab/{rab}/rekap/luar', [RealisasiController::class, 'tambahLuar']);
         Route::patch('/rab/{rab}/rekap/luar/{biaya}', [RealisasiController::class, 'ubahLuar']);
         Route::delete('/rab/{rab}/rekap/luar/{biaya}', [RealisasiController::class, 'hapusLuar']);
