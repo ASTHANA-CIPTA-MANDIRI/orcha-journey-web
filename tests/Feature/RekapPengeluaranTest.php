@@ -5,6 +5,7 @@ use App\Models\Rab\RabBiaya;
 use App\Models\Rab\RabRealisasi;
 use App\Models\Rab\RabRealisasiBayar;
 use App\Models\Rab\Vendor;
+use App\Support\BerkasRahasia;
 use App\Support\Rab\BerkasRab;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\RekapRab;
@@ -1357,4 +1358,68 @@ it('melayani jenis=rekap di jalur pdf yang sama', function () {
 
     $balasan->assertOk()->assertHeader('content-type', 'application/pdf');
     expect($balasan->headers->get('content-disposition'))->toContain('rekap-pengeluaran');
+});
+
+/* ================ KWITANSI BERUPA PDF ================ */
+
+it('menerima kwitansi PDF dan menyimpannya apa adanya', function () {
+    /*
+     | Vendor besar — hotel berjaringan, bus PO — mengirim invoice sebagai
+     | PDF. Ditolak dengan "harus berupa gambar", yang terjadi kemudian:
+     | admin memotret layar laptopnya sendiri, dan yang tersimpan sebagai
+     | bukti adalah foto miring sebuah monitor.
+     */
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}/bayar", [
+            'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+            'bukti' => UploadedFile::fake()->create('invoice.pdf', 120, 'application/pdf'),
+        ])->assertCreated();
+
+    $bayar = RabRealisasiBayar::firstOrFail();
+
+    // Bukan .webp: kwitansi PDF yang dinamai .webp adalah berkas yang tidak
+    // mau dibuka aplikasi mana pun di komputer admin.
+    expect($bayar->bukti)->toEndWith('.pdf');
+    Storage::disk('rahasia')->assertExists(BerkasRahasia::relatif($bayar->bukti));
+});
+
+it('menyebut jenis tiap lembar supaya lemon tidak menebaknya dari alamat', function () {
+    /*
+     | Alamat bertanda tangan tidak berakhiran nama berkas, jadi tebakan
+     | apa pun di lemon salah — dan <img> yang menunjuk PDF cuma
+     | menghasilkan ikon gambar rusak.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $realisasi = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    $bayar = RabRealisasiBayar::create([
+        'realisasi_id' => $realisasi->id, 'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => '/storage/bukti-bayar/a.webp',
+        'bukti_lain' => ['/storage/bukti-bayar/invoice.pdf'],
+    ]);
+
+    $p = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0];
+
+    expect($p['bukti_jenis'])->toBe('gambar')
+        ->and($p['bukti_lain'][0]['jenis'])->toBe('pdf')
+        // Akhiran nama unduhannya ikut lembar ITU, bukan lembar utama.
+        ->and($p['bukti_lain'][0]['unduh'])->toContain('.pdf');
+});
+
+it('tetap menolak berkas yang bukan gambar maupun PDF', function () {
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}/bayar", [
+            'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+            'bukti' => UploadedFile::fake()->create('rekap.xlsx', 50),
+        ])->assertStatus(422);
 });

@@ -106,9 +106,15 @@ class RekapRab
      * pun — dan folder unduhan yang berisi lima UUID.webp adalah folder yang
      * isinya harus dibuka satu per satu untuk tahu mana yang mana.
      */
-    private static function namaUnduhan(RabRealisasiBayar $p, int $lembar): string
+    private static function namaUnduhan(RabRealisasiBayar $p, int $lembar, ?string $jalur = null): string
     {
-        $akhiran = pathinfo((string) $p->bukti, PATHINFO_EXTENSION) ?: 'webp';
+        /*
+         | Akhiran diambil dari lembar ITU, bukan dari lembar utama. Sejak
+         | kwitansi boleh berupa PDF, satu pembayaran bisa memuat .webp dan
+         | .pdf sekaligus — dan PDF yang terunduh bernama ".webp" tidak mau
+         | dibuka aplikasi mana pun.
+         */
+        $akhiran = pathinfo((string) ($jalur ?? $p->bukti), PATHINFO_EXTENSION) ?: 'webp';
 
         return implode('-', array_filter([
             'bukti',
@@ -117,6 +123,16 @@ class RekapRab
             'lembar',
             $lembar,
         ])).'.'.$akhiran;
+    }
+
+    /** 'pdf' atau 'gambar' — dipakai lemon untuk memilih rupa ubinnya. */
+    private static function jenisBerkas(?string $jalur): ?string
+    {
+        if (blank($jalur)) {
+            return null;
+        }
+
+        return strtolower(pathinfo($jalur, PATHINFO_EXTENSION)) === 'pdf' ? 'pdf' : 'gambar';
     }
 
     /**
@@ -211,6 +227,15 @@ class RekapRab
                     'bukti' => BerkasRahasia::tautan($p->bukti),
                     'bukti_unduh' => BerkasRahasia::unduhan($p->bukti, self::namaUnduhan($p, 1)),
                     /*
+                     | Jenisnya ikut dikirim, bukan ditebak lemon dari
+                     | alamatnya: alamat bertanda tangan tidak berakhiran
+                     | nama berkas, jadi tebakan apa pun di sana salah.
+                     | Lembar PDF digambar sebagai ubin dokumen — <img>
+                     | yang menunjuk PDF cuma menghasilkan ikon gambar
+                     | rusak.
+                     */
+                    'bukti_jenis' => self::jenisBerkas($p->bukti),
+                    /*
                      | Lembar TAMBAHAN: kwitansi + nota + bukti transfer untuk
                      | satu kali uang keluar. Jalurnya ikut dikirim karena itu
                      | yang dipakai lemon saat melepas satu lembar; tanpa
@@ -222,7 +247,8 @@ class RekapRab
                         ->map(fn ($jalur, $i) => [
                             'jalur' => $jalur,
                             'tautan' => BerkasRahasia::tautan($jalur),
-                            'unduh' => BerkasRahasia::unduhan($jalur, self::namaUnduhan($p, $i + 2)),
+                            'unduh' => BerkasRahasia::unduhan($jalur, self::namaUnduhan($p, $i + 2, $jalur)),
+                            'jenis' => self::jenisBerkas($jalur),
                             // Lembar utama sudah nomor 1.
                             'urutan' => $i + 2,
                         ])->all(),

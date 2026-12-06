@@ -12,6 +12,7 @@ use App\Support\Rab\RekapRab;
 use App\Support\RincianBiaya;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -37,6 +38,22 @@ class RealisasiController extends ApiController
      * tanpa pesan yang bisa dibaca admin.
      */
     private const BATAS_BUKTI = 5;
+
+    /**
+     * Aturan satu lembar bukti.
+     *
+     * BUKAN 'image'. Vendor besar — hotel berjaringan, bus PO — mengirim
+     * invoice dan kwitansi sebagai PDF, dan 'image' menolaknya mentah
+     * mentah dengan kalimat "harus berupa gambar". Yang terjadi kemudian:
+     * admin memotret layar laptopnya sendiri, dan yang tersimpan sebagai
+     * bukti adalah foto miring sebuah monitor.
+     *
+     * @return array<int, string>
+     */
+    private static function aturanBukti(): array
+    {
+        return ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'];
+    }
 
     /** Rekap lengkap sebuah RAB. */
     public function index(Rab $rab): JsonResponse
@@ -174,9 +191,9 @@ class RealisasiController extends ApiController
             'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
             'tanggal' => ['sometimes', 'nullable', 'date'],
             'catatan' => ['sometimes', 'nullable', 'string', 'max:300'],
-            'bukti' => ['sometimes', 'nullable', 'image', 'max:4096'],
+            'bukti' => array_merge(['sometimes', 'nullable'], self::aturanBukti()),
             'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
-            'bukti_lain.*' => ['image', 'max:4096'],
+            'bukti_lain.*' => self::aturanBukti(),
         ], [
             'bukti_lain.max' => 'Satu pembayaran paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
         ], ['bukti' => 'bukti transfer', 'bukti_lain' => 'lembar bukti tambahan']);
@@ -327,11 +344,11 @@ class RealisasiController extends ApiController
         $request->validate([
             // Wajib: jalur ini tidak punya guna lain selain melampirkan
             // berkasnya.
-            'bukti' => ['required', 'image', 'max:4096'],
+            'bukti' => array_merge(['required'], self::aturanBukti()),
         ], [], ['bukti' => 'bukti transfer']);
 
         $bayar->gantiBukti(
-            GambarWebp::simpan($request->file('bukti'), 'bukti-bayar'),
+            self::simpanSatu($request->file('bukti')),
             $request->attributes->get('admin_pemanggil'),
         );
 
@@ -416,11 +433,11 @@ class RealisasiController extends ApiController
             'bayar_nominal' => ['nullable', 'required_with:bayar_jenis,bukti,bukti_lain',
                 'integer', 'min:1', 'max:100000000000'],
             'bayar_tanggal' => ['sometimes', 'nullable', 'date'],
-            'bukti' => ['sometimes', 'nullable', 'image', 'max:4096'],
+            'bukti' => array_merge(['sometimes', 'nullable'], self::aturanBukti()),
             // Satu kali uang keluar sering punya beberapa lembar: kwitansi
             // vendor, nota, bukti transfer.
             'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
-            'bukti_lain.*' => ['image', 'max:4096'],
+            'bukti_lain.*' => self::aturanBukti(),
         ], [
             'bayar_nominal.required_with' => 'Sebutkan berapa yang dibayar — kwitansi '
                 .'menempel pada pembayaran, bukan pada pengeluarannya.',
@@ -561,7 +578,7 @@ class RealisasiController extends ApiController
             // Wajib: jalur ini tidak punya guna lain selain melampirkan
             // berkasnya.
             'bukti_lain' => ['required', 'array', 'min:1', 'max:'.max($sisa, 0)],
-            'bukti_lain.*' => ['image', 'max:4096'],
+            'bukti_lain.*' => self::aturanBukti(),
         ], [
             'bukti_lain.required' => 'Pilih berkas lembarnya dulu.',
             'bukti_lain.max' => $sisa < 1
@@ -644,7 +661,24 @@ class RealisasiController extends ApiController
             $lembar[] = $berkas;
         }
 
-        return array_map(fn ($b) => GambarWebp::simpan($b, 'bukti-bayar'), $lembar);
+        return array_map(fn ($b) => self::simpanSatu($b), $lembar);
+    }
+
+    /**
+     * Menyimpan satu lembar ke cakram rahasia.
+     *
+     * PDF disimpan APA ADANYA. GambarWebp memang punya jalur cadangan untuk
+     * berkas yang tidak terbaca sebagai gambar, tetapi ia menamainya
+     * ".webp" lebih dulu — dan kwitansi PDF bernama .webp adalah berkas
+     * yang tidak mau dibuka aplikasi mana pun di komputer admin.
+     */
+    private static function simpanSatu(UploadedFile $berkas): string
+    {
+        if (strtolower((string) $berkas->getClientOriginalExtension()) === 'pdf') {
+            return '/storage/'.$berkas->store('bukti-bayar', 'rahasia');
+        }
+
+        return GambarWebp::simpan($berkas, 'bukti-bayar');
     }
 
     /** Potongan pesan tentang buktinya, tunggal atau jamak. */
