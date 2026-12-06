@@ -233,6 +233,77 @@ it('mencatat pembayaran lewat API beserta buktinya', function () {
     expect($bayar->bukti)->not->toBeNull();
 });
 
+it('mengirim bukti sebagai alamat bertanda tangan, bukan jalur cakram', function () {
+    /*
+     | Bukti transfer disimpan di cakram `rahasia` — DI LUAR public. Jalur
+     | mentah "/storage/bukti-bayar/x.webp" karena itu tidak menunjuk apa pun
+     | yang bisa dibuka peramban, dan tautan "bukti" di layar rekap mati sejak
+     | hari pertama: tidak ada galat, tidak ada 404 yang terlihat dari lemon,
+     | cuma tab baru yang kosong.
+     |
+     | Jalur pelanggan dan jaminan sewa sudah lewat BerkasRahasia sejak awal;
+     | rekap vendor satu-satunya yang terlewat.
+     */
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'dp',
+        'nominal' => 500_000,
+        'tanggal' => '2026-10-20',
+        'bukti' => UploadedFile::fake()->image('transfer.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $tautan = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0]['bukti'];
+
+    expect($tautan)->toStartWith('http');
+    expect($tautan)->toContain('berkas-rahasia');
+    // Tanda tangan + kedaluwarsa: alamat yang bocor tidak berlaku selamanya.
+    expect($tautan)->toContain('signature=');
+    expect($tautan)->toContain('expires=');
+
+    // Dan alamat itu memang membuka berkasnya.
+    $this->get($tautan)->assertOk();
+});
+
+it('biaya lain-lain ikut terbaca di rekap seperti biaya lain', function () {
+    /*
+     | Biaya yang ditambahkan manual dari jendela "Biaya lain-lain" bukan
+     | catatan tempelan: ia baris di tbl_rab_biaya yang sama, jadi ia ikut
+     | punya tagihan, PIC, pembayaran, dan ikut dihitung hemat / kurang bayar.
+     |
+     | Yang membedakannya dari baris tarikan master cuma kategorinya, dan
+     | kategori tidak pernah dipakai menyaring rekap.
+     */
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $lain = biayaRekap($rab, 'Dokumentasi drone', 750_000, ['kategori' => 'lainnya', 'urutan' => 2]);
+
+    RabRealisasi::create([
+        'rab_biaya_id' => $lain->id,
+        'tagihan' => 700_000,
+        'pic' => 'Hanifah',
+    ]);
+
+    $rekap = RekapRab::untuk($rab->fresh());
+    $baris = collect($rekap['baris'])->firstWhere('biaya_id', $lain->id);
+
+    expect($baris)->not->toBeNull('Biaya lain-lain hilang dari rekap.');
+    expect($baris['rab'])->toBe(750_000);
+    expect($baris['tagihan'])->toBe(700_000);
+    expect($baris['sudah_direkap'])->toBeTrue();
+
+    // Ikut dijumlah, bukan cuma ditampilkan.
+    expect($rekap['rab_total'])->toBe(8_750_000);
+    // Hotel belum direkap -> tagihannya dianggap sebesar RAB-nya.
+    expect($rekap['tagihan_total'])->toBe(700_000);
+    expect($rekap['hemat'])->toBe(50_000);
+
+    // Dan ia ikut muncul di kelompoknya sendiri.
+    expect(collect($rekap['per_kategori'])->pluck('kategori'))->toContain('lainnya');
+});
+
 it('menerima pembayaran tanpa bukti dan menyebutnya', function () {
     $rab = rabRekap();
     $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);

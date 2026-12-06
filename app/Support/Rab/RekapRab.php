@@ -4,6 +4,7 @@ namespace App\Support\Rab;
 
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
+use App\Support\BerkasRahasia;
 use App\Support\RincianBiaya;
 use Illuminate\Support\Collection;
 
@@ -147,7 +148,21 @@ class RekapRab
                     'arah' => $p->arah,
                     'tanggal' => $p->tanggal?->toDateString(),
                     'tanggal_teks' => $p->tanggal_teks,
-                    'bukti' => $p->bukti,
+                    /*
+                     | Alamat BERTANDA TANGAN, bukan jalurnya apa adanya.
+                     |
+                     | Bukti transfer disimpan di cakram `rahasia` — di luar
+                     | public, jadi "/storage/bukti-bayar/x.webp" tidak
+                     | menunjuk apa pun yang bisa dibuka peramban. Tautannya
+                     | di layar rekap karena itu MATI sejak hari pertama:
+                     | tidak ada galat, tidak ada 404 yang kelihatan dari
+                     | lemon, cuma tab baru yang tidak menampilkan apa-apa.
+                     |
+                     | Jalur pelanggan (PembayaranResource, PembatalanResource)
+                     | dan jaminan sewa sudah lewat sini sejak awal; rekap
+                     | vendor satu-satunya yang terlewat.
+                     */
+                    'bukti' => BerkasRahasia::tautan($p->bukti),
                     // Berapa kali buktinya pernah diganti — pertanyaan yang
                     // selalu muncul saat catatan uang dipersoalkan.
                     'bukti_diganti' => count($p->bukti_riwayat ?? []),
