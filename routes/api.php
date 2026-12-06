@@ -396,6 +396,9 @@ Route::prefix('v1')
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/dokumen', [RealisasiController::class, 'tambahDokumen']);
         Route::delete('/rab/{rab}/rekap/biaya/{biaya}/dokumen', [RealisasiController::class, 'hapusDokumen']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/bayar', [RealisasiController::class, 'tambahBayar']);
+        // Satu transfer untuk beberapa tagihan sekaligus; buktinya disimpan
+        // sekali lalu ditempelkan ke tiap pembayaran.
+        Route::post('/rab/{rab}/rekap/bayar-massal', [RealisasiController::class, 'bayarMassal']);
         Route::post('/rab/{rab}/rekap/bayar/{bayar}/bukti', [RealisasiController::class, 'gantiBukti']);
         // Lembar TAMBAHAN, bukan pengganti: satu kali uang keluar bisa punya
         // kwitansi, nota, dan bukti transfer sekaligus.

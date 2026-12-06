@@ -486,6 +486,80 @@ class RealisasiController extends ApiController
         ]);
     }
 
+    /**
+     * SATU transfer yang melunasi beberapa tagihan sekaligus.
+     *
+     * Membayar hotel dan bus dalam satu transfer adalah kejadian biasa, dan
+     * tanpa jalur ini ia harus dicatat sebagai dua pembayaran dengan bukti
+     * yang SAMA diunggah dua kali. Yang terjadi kemudian: buktinya hanya
+     * ditempel di salah satu, dan yang satunya tercatat tanpa bukti.
+     *
+     * Berkasnya disimpan SEKALI lalu jalurnya ditempelkan ke setiap
+     * pembayaran. Menyimpannya berulang membuat satu bukti transfer berdiri
+     * sebagai tiga berkas berbeda di cakram, dan melepas salah satunya
+     * terasa seperti melepas bukti yang lain.
+     */
+    public function bayarMassal(Rab $rab, Request $request): JsonResponse
+    {
+        $this->tolakKalauTerkunci($rab);
+
+        $data = $request->validate([
+            'jenis' => ['required', Rule::in(array_keys(config('orcha.rab.realisasi_jenis')))],
+            'tanggal' => ['sometimes', 'nullable', 'date'],
+            'catatan' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'baris' => ['required', 'array', 'min:1', 'max:50'],
+            'baris.*.biaya_id' => ['required', 'integer'],
+            'baris.*.nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'bukti' => array_merge(['sometimes', 'nullable'], self::aturanBukti()),
+            'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
+            'bukti_lain.*' => self::aturanBukti(),
+        ], [], ['baris' => 'daftar tagihan']);
+
+        $milik = $rab->biaya()->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        // Diperiksa SELURUHNYA dulu: satu baris asing tidak boleh membuat
+        // separuh pembayaran tercatat dan separuhnya hilang.
+        foreach ($data['baris'] as $b) {
+            abort_unless(in_array((int) $b['biaya_id'], $milik, true), 404);
+        }
+
+        $oleh = $request->attributes->get('admin_pemanggil');
+        $lembar = $this->simpanLembar($request);
+        $tanggal = $data['tanggal'] ?? now()->toDateString();
+        $dibuat = 0;
+
+        foreach ($data['baris'] as $b) {
+            $realisasi = RabRealisasi::firstOrCreate(
+                ['rab_biaya_id' => (int) $b['biaya_id']],
+                ['oleh' => $oleh],
+            );
+
+            $bayar = RabRealisasiBayar::create([
+                'realisasi_id' => $realisasi->id,
+                'jenis' => $data['jenis'],
+                'nominal' => (int) $b['nominal'],
+                'tanggal' => $tanggal,
+                'catatan' => $data['catatan'] ?? null,
+                'oleh' => $oleh,
+            ]);
+
+            $bayar->tambahBukti($lembar);
+            $dibuat++;
+        }
+
+        $total = (int) collect($data['baris'])->sum('nominal');
+
+        $this->catat($request, 'bayar vendor rab sekaligus', [
+            'kode' => $rab->kode, 'jumlah' => $dibuat, 'nominal' => $total,
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => $dibuat.' tagihan dibayar '.RincianBiaya::rupiah($total)
+                .($lembar === [] ? ' — buktinya belum diunggah.' : ' beserta buktinya.'),
+        ], 201);
+    }
+
     /** Mengganti bukti sebuah pembayaran; yang lama diarsipkan. */
     public function gantiBukti(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {

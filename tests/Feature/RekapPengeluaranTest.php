@@ -1872,3 +1872,79 @@ it('membuka kunci diizinkan, tetapi selalu berjejak', function () {
 
     expect(JejakAudit::where('ringkasan', 'like', '%buka kunci rekap%')->exists())->toBeTrue();
 });
+
+/* ============ SATU TRANSFER UNTUK BEBERAPA TAGIHAN ============ */
+
+it('membayar beberapa tagihan sekali jalan dengan satu bukti', function () {
+    /*
+     | Tanpa jalur ini, satu transfer untuk hotel dan bus harus dicatat
+     | sebagai dua pembayaran dengan bukti yang SAMA diunggah dua kali. Yang
+     | terjadi kemudian: buktinya hanya ditempel di salah satu, dan yang
+     | satunya tercatat tanpa bukti.
+     */
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $bus = biayaRekap($rab, 'Bus', 3_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/bayar-massal", [
+            'jenis' => 'pelunasan', 'tanggal' => '2026-11-05',
+            'catatan' => 'satu transfer BCA',
+            'baris' => [
+                ['biaya_id' => $hotel->id, 'nominal' => 7_000_000],
+                ['biaya_id' => $bus->id, 'nominal' => 3_000_000],
+            ],
+            'bukti' => UploadedFile::fake()->image('transfer.jpg'),
+        ])->assertCreated()
+        ->assertJsonPath('pesan', '2 tagihan dibayar Rp 10.000.000 beserta buktinya.');
+
+    $bayar = RabRealisasiBayar::all();
+
+    expect($bayar)->toHaveCount(2)
+        ->and($bayar->pluck('nominal')->sort()->values()->all())->toBe([3_000_000, 7_000_000]);
+
+    /*
+     | Satu berkas, DUA pembayaran menunjuk jalur yang sama. Menyimpannya
+     | berulang membuat satu bukti transfer berdiri sebagai dua berkas
+     | berbeda di cakram, dan melepas salah satunya terasa seperti melepas
+     | bukti yang lain.
+     */
+    expect($bayar->pluck('bukti')->unique())->toHaveCount(1)
+        ->and(Storage::disk('rahasia')->allFiles())->toHaveCount(1);
+});
+
+it('menolak seluruh pembayaran massal kalau satu barisnya bukan milik RAB ini', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $lain = biayaRekap(rabRekap(), 'Hotel RAB lain', 5_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/bayar-massal", [
+            'jenis' => 'pelunasan',
+            'baris' => [
+                ['biaya_id' => $hotel->id, 'nominal' => 7_000_000],
+                ['biaya_id' => $lain->id, 'nominal' => 1],
+            ],
+        ])->assertNotFound();
+
+    // Separuh pembayaran yang tercatat lebih buruk daripada tidak sama
+    // sekali: yang hilang tidak kelihatan dari mana pun.
+    expect(RabRealisasiBayar::count())->toBe(0);
+});
+
+it('menolak pembayaran massal pada rekap yang sudah ditutup', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())->postJson("/api/v1/rab/{$rab->id}/rekap/kunci")->assertOk();
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/bayar-massal", [
+            'jenis' => 'pelunasan',
+            'baris' => [['biaya_id' => $hotel->id, 'nominal' => 1_000_000]],
+        ])->assertStatus(423);
+
+    expect(RabRealisasiBayar::count())->toBe(0);
+});
