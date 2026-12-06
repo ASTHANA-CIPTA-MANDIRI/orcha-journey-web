@@ -187,9 +187,31 @@ class RekapRab
                      | vendor satu-satunya yang terlewat.
                      */
                     'bukti' => BerkasRahasia::tautan($p->bukti),
-                    // Berapa kali buktinya pernah diganti — pertanyaan yang
-                    // selalu muncul saat catatan uang dipersoalkan.
-                    'bukti_diganti' => count($p->bukti_riwayat ?? []),
+                    /*
+                     | Lembar TAMBAHAN: kwitansi + nota + bukti transfer untuk
+                     | satu kali uang keluar. Jalurnya ikut dikirim karena itu
+                     | yang dipakai lemon saat melepas satu lembar; tanpa
+                     | tautan bertanda tangan jalur itu sendiri tidak membuka
+                     | apa pun (cakram rahasia, di luar public).
+                     */
+                    'bukti_lain' => collect($p->bukti_lain ?? [])
+                        ->values()
+                        ->map(fn ($jalur, $i) => [
+                            'jalur' => $jalur,
+                            'tautan' => BerkasRahasia::tautan($jalur),
+                            // Lembar utama sudah nomor 1.
+                            'urutan' => $i + 2,
+                        ])->all(),
+                    'bukti_jumlah' => count($p->semua_bukti),
+                    /*
+                     | Berapa kali buktinya pernah DIGANTI — pertanyaan yang
+                     | selalu muncul saat catatan uang dipersoalkan. Lembar
+                     | yang cuma dilepas tidak dihitung di sini; entri lama
+                     | belum bertanda aksi, dan itu memang penggantian.
+                     */
+                    'bukti_diganti' => collect($p->bukti_riwayat ?? [])
+                        ->filter(fn ($e) => ($e['aksi'] ?? 'ganti') === 'ganti')
+                        ->count(),
                     'oleh' => $p->oleh,
                     'catatan' => $p->catatan,
                 ])->all()

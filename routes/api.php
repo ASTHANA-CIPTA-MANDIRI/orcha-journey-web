@@ -385,6 +385,10 @@ Route::prefix('v1')
         Route::post('/rab/{rab}/rekap/biaya/{biaya}', [RealisasiController::class, 'simpan']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/bayar', [RealisasiController::class, 'tambahBayar']);
         Route::post('/rab/{rab}/rekap/bayar/{bayar}/bukti', [RealisasiController::class, 'gantiBukti']);
+        // Lembar TAMBAHAN, bukan pengganti: satu kali uang keluar bisa punya
+        // kwitansi, nota, dan bukti transfer sekaligus.
+        Route::post('/rab/{rab}/rekap/bayar/{bayar}/lampiran', [RealisasiController::class, 'tambahLampiran']);
+        Route::delete('/rab/{rab}/rekap/bayar/{bayar}/lampiran', [RealisasiController::class, 'hapusLampiran']);
         Route::delete('/rab/{rab}/rekap/bayar/{bayar}', [RealisasiController::class, 'hapusBayar']);
         // Pengeluaran tak terduga yang tidak pernah ada di RAB.
         Route::post('/rab/{rab}/rekap/luar', [RealisasiController::class, 'tambahLuar']);

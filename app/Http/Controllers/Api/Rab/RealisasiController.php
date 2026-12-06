@@ -27,6 +27,17 @@ use Illuminate\Validation\Rule;
  */
 class RealisasiController extends ApiController
 {
+    /**
+     * Banyaknya lembar bukti yang boleh menempel pada SATU pembayaran.
+     *
+     * Bukan batas yang dicari-cari: satu kali uang keluar realistisnya
+     * kwitansi vendor, nota, bukti transfer, dan satu-dua halaman lanjutan.
+     * Yang dijaga batas ini bukan kerapian melainkan unggahannya — lima
+     * gambar 4 MB sudah 20 MB dalam satu permintaan, dan hosting memutusnya
+     * tanpa pesan yang bisa dibaca admin.
+     */
+    private const BATAS_BUKTI = 5;
+
     /** Rekap lengkap sebuah RAB. */
     public function index(Rab $rab): JsonResponse
     {
@@ -116,7 +127,11 @@ class RealisasiController extends ApiController
             'tanggal' => ['sometimes', 'nullable', 'date'],
             'catatan' => ['sometimes', 'nullable', 'string', 'max:300'],
             'bukti' => ['sometimes', 'nullable', 'image', 'max:4096'],
-        ], [], ['bukti' => 'bukti transfer']);
+            'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
+            'bukti_lain.*' => ['image', 'max:4096'],
+        ], [
+            'bukti_lain.max' => 'Satu pembayaran paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
+        ], ['bukti' => 'bukti transfer', 'bukti_lain' => 'lembar bukti tambahan']);
 
         /*
          | Baris rekapnya dibuat kalau belum ada, dengan tagihan KOSONG.
@@ -139,11 +154,9 @@ class RealisasiController extends ApiController
             'oleh' => $request->attributes->get('admin_pemanggil'),
         ]);
 
-        if ($request->hasFile('bukti')) {
-            // Jalur yang sama dengan bukti pelanggan: cakram rahasia, di luar
-            // disk publik. Bukti transfer memuat nomor rekening dan nama.
-            $bayar->update(['bukti' => GambarWebp::simpan($request->file('bukti'), 'bukti-bayar')]);
-        }
+        // Jalur yang sama dengan bukti pelanggan: cakram rahasia, di luar
+        // disk publik. Bukti transfer memuat nomor rekening dan nama.
+        $bayar->tambahBukti($this->simpanLembar($request));
 
         $this->catat($request, 'bayar vendor rab', [
             'kode' => $rab->kode, 'biaya' => $biaya->nama,
@@ -153,7 +166,7 @@ class RealisasiController extends ApiController
         return response()->json([
             'data' => RekapRab::untuk($rab->fresh()),
             'pesan' => $bayar->jenis_label.' '.RincianBiaya::rupiah($bayar->nominal)
-                .' dicatat'.($bayar->bukti ? ' beserta buktinya.' : ' — buktinya belum diunggah.'),
+                .' dicatat'.$this->sebutBukti($bayar),
         ], 201);
     }
 
@@ -251,19 +264,25 @@ class RealisasiController extends ApiController
              | pembayaran yang dibuktikannya tidak punya tempat tinggal, dan
              | tidak akan pernah terlihat lagi di layar mana pun.
              */
-            'bayar_nominal' => ['nullable', 'required_with:bayar_jenis,bukti',
+            'bayar_nominal' => ['nullable', 'required_with:bayar_jenis,bukti,bukti_lain',
                 'integer', 'min:1', 'max:100000000000'],
             'bayar_tanggal' => ['sometimes', 'nullable', 'date'],
             'bukti' => ['sometimes', 'nullable', 'image', 'max:4096'],
+            // Satu kali uang keluar sering punya beberapa lembar: kwitansi
+            // vendor, nota, bukti transfer.
+            'bukti_lain' => ['sometimes', 'nullable', 'array', 'max:'.(self::BATAS_BUKTI - 1)],
+            'bukti_lain.*' => ['image', 'max:4096'],
         ], [
             'bayar_nominal.required_with' => 'Sebutkan berapa yang dibayar — kwitansi '
                 .'menempel pada pembayaran, bukan pada pengeluarannya.',
+            'bukti_lain.max' => 'Satu pembayaran paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
         ], [
             'nama' => 'nama pengeluaran',
             'nominal' => 'nominal',
             'bayar_jenis' => 'jenis pembayaran',
             'bayar_nominal' => 'nominal yang dibayar',
             'bukti' => 'kwitansi',
+            'bukti_lain' => 'lembar kwitansi tambahan',
         ]);
 
         $biaya = RabBiaya::create([
@@ -297,11 +316,9 @@ class RealisasiController extends ApiController
                 'oleh' => $request->attributes->get('admin_pemanggil'),
             ]);
 
-            if ($request->hasFile('bukti')) {
-                // Jalur yang sama dengan bukti pelanggan: cakram rahasia, di
-                // luar disk publik. Kwitansi memuat nama dan sering nominal.
-                $bayar->update(['bukti' => GambarWebp::simpan($request->file('bukti'), 'bukti-bayar')]);
-            }
+            // Jalur yang sama dengan bukti pelanggan: cakram rahasia, di
+            // luar disk publik. Kwitansi memuat nama dan sering nominal.
+            $bayar->tambahBukti($this->simpanLembar($request));
         }
 
         $this->catat($request, 'tambah pengeluaran luar rab', [
@@ -375,6 +392,122 @@ class RealisasiController extends ApiController
             // folder bukti-bayar.
             'pesan' => 'Pembayaran dihapus. Berkas buktinya tetap tersimpan di arsip.',
         ]);
+    }
+
+    /**
+     * Menambahkan lembar bukti pada pembayaran yang SUDAH ada.
+     *
+     * Dipisahkan dari gantiBukti(): mengganti berarti "yang tadi salah",
+     * menambahkan berarti "ada lembar lain untuk uang keluar yang sama".
+     * Dulu cuma ada yang pertama, jadi lembar kedua hanya bisa masuk dengan
+     * cara mengarsipkan lembar pertama — yang terbaca seperti bukti hilang.
+     */
+    public function tambahLampiran(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
+    {
+        abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
+
+        $sisa = self::BATAS_BUKTI - count($bayar->semua_bukti);
+
+        $request->validate([
+            // Wajib: jalur ini tidak punya guna lain selain melampirkan
+            // berkasnya.
+            'bukti_lain' => ['required', 'array', 'min:1', 'max:'.max($sisa, 0)],
+            'bukti_lain.*' => ['image', 'max:4096'],
+        ], [
+            'bukti_lain.required' => 'Pilih berkas lembarnya dulu.',
+            'bukti_lain.max' => $sisa < 1
+                ? 'Pembayaran ini sudah memuat '.self::BATAS_BUKTI.' lembar bukti — '
+                    .'lepas salah satu dulu kalau mau menggantinya.'
+                : 'Sisa tempatnya '.$sisa.' lembar lagi.',
+        ], ['bukti_lain' => 'lembar bukti']);
+
+        $bayar->tambahBukti($this->simpanLembar($request));
+
+        $this->catat($request, 'tambah lembar bukti bayar vendor', [
+            'kode' => $rab->kode, 'bayar_id' => $bayar->id,
+            'jumlah' => count($bayar->fresh()->semua_bukti),
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Lembar bukti ditambahkan. Sekarang '
+                .count($bayar->fresh()->semua_bukti).' lembar.',
+        ], 201);
+    }
+
+    /**
+     * Melepas satu lembar bukti.
+     *
+     * Berkasnya TIDAK dihapus dari cakram — ia pindah ke bukti_riwayat.
+     * Bukti uang keluar yang pernah dicatat tidak pernah benar-benar
+     * dibuang; yang berubah cuma lembar mana yang masih diakui.
+     */
+    public function hapusLampiran(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
+    {
+        abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
+
+        $data = $request->validate([
+            /*
+             | Dilepas berdasarkan JALUR, bukan nomor urut.
+             |
+             | Nomor urut pada daftar yang baru saja digambar lemon bisa sudah
+             | bergeser kalau ada lembar lain yang dilepas di sela-selanya, dan
+             | yang terlepas bukan yang ditunjuk — tanpa satu pun galat.
+             | Jalurnya dicocokkan ke daftar yang tersimpan, jadi jalur asing
+             | tidak pernah menyentuh cakram.
+             */
+            'jalur' => ['required', 'string', 'max:255'],
+        ], [], ['jalur' => 'lembar bukti']);
+
+        abort_unless(
+            $bayar->buangBukti($data['jalur'], $request->attributes->get('admin_pemanggil')),
+            404,
+        );
+
+        $this->catat($request, 'lepas lembar bukti bayar vendor', [
+            'kode' => $rab->kode, 'bayar_id' => $bayar->id,
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Lembar dilepas. Berkasnya tetap tersimpan di arsip.',
+        ]);
+    }
+
+    /**
+     * Menyimpan lembar bukti dari permintaan — yang utama dan yang tambahan.
+     *
+     * Urutannya dijaga: `bukti` lebih dulu, lalu `bukti_lain` sesuai urutan
+     * kirimnya, supaya lembar yang dipilih admin pertama tetap jadi lembar
+     * utama dan tautan yang sudah dibagikan tidak berpindah arti.
+     *
+     * @return list<string>
+     */
+    private function simpanLembar(Request $request): array
+    {
+        $lembar = [];
+
+        if ($request->hasFile('bukti')) {
+            $lembar[] = $request->file('bukti');
+        }
+
+        foreach ((array) $request->file('bukti_lain', []) as $berkas) {
+            $lembar[] = $berkas;
+        }
+
+        return array_map(fn ($b) => GambarWebp::simpan($b, 'bukti-bayar'), $lembar);
+    }
+
+    /** Potongan pesan tentang buktinya, tunggal atau jamak. */
+    private function sebutBukti(RabRealisasiBayar $bayar): string
+    {
+        $jumlah = count($bayar->fresh()->semua_bukti);
+
+        return match (true) {
+            $jumlah === 0 => ' — buktinya belum diunggah.',
+            $jumlah === 1 => ' beserta buktinya.',
+            default => ' beserta '.$jumlah.' lembar buktinya.',
+        };
     }
 
     /**

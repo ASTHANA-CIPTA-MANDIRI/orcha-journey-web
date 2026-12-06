@@ -807,3 +807,255 @@ it('pengeluaran berikut pembayarannya TETAP tidak menggeser satu angka pun di re
 
     expect(HitungRab::ringkas($rab->fresh()))->toEqual($sebelum);
 });
+
+/* ============== BEBERAPA LEMBAR BUKTI UNTUK SATU PEMBAYARAN ============== */
+
+/*
+ | Satu kali uang keluar sering punya lebih dari selembar kertas: kwitansi
+ | vendor, nota, dan bukti transfer bank — atau satu kwitansi yang difoto dua
+ | halaman. Sebelum ini slotnya satu, jadi lembar kedua hanya bisa masuk lewat
+ | "Ganti bukti", yang MENGARSIPKAN lembar pertama: berkasnya tetap di cakram,
+ | tetapi hilang dari layar, dan itu terbaca persis seperti bukti hilang.
+ */
+
+it('menempelkan beberapa lembar bukti pada satu pembayaran', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+        'bukti_lain' => [
+            UploadedFile::fake()->image('nota.jpg'),
+            UploadedFile::fake()->image('transfer.jpg'),
+        ],
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+
+    expect($bayar->semua_bukti)->toHaveCount(3)
+        ->and($bayar->bukti_lain)->toHaveCount(2)
+        // Tidak ada yang diarsipkan: menambah lembar BUKAN mengganti.
+        ->and($bayar->bukti_riwayat)->toBeNull();
+
+    $p = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0];
+
+    expect($p['bukti_jumlah'])->toBe(3)
+        ->and($p['bukti_diganti'])->toBe(0)
+        ->and($p['bukti_lain'])->toHaveCount(2)
+        // Tautannya BERTANDA TANGAN, sama seperti lembar utama — jalur
+        // mentahnya menunjuk cakram rahasia yang tidak bisa dibuka peramban.
+        ->and($p['bukti_lain'][0]['tautan'])->toContain('signature=')
+        ->and($p['bukti_lain'][0]['urutan'])->toBe(2);
+});
+
+it('memakai lembar pertama sebagai bukti utama kalau slotnya masih kosong', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    // Hanya bukti_lain yang dikirim, tanpa 'bukti'.
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'dp', 'nominal' => 500_000,
+        'bukti_lain' => [UploadedFile::fake()->image('satu.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+
+    /*
+     | Pembayaran berbukti satu lembar harus tersimpan PERSIS seperti sebelum
+     | kolom bukti_lain ada. Kalau lembar tunggal mendarat di daftar tambahan
+     | sementara slot utamanya kosong, setiap pembacaan `bukti` di seluruh
+     | laporan — termasuk hitungan "bayar tanpa bukti" — berubah artinya.
+     */
+    expect($bayar->bukti)->not->toBeNull()
+        ->and($bayar->bukti_lain)->toBeNull()
+        ->and(RekapRab::untuk($rab->fresh())['bayar_tanpa_bukti'])->toBe(0);
+});
+
+it('menambahkan lembar pada pembayaran lama tanpa mengarsipkan yang sudah ada', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'dp', 'nominal' => 500_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+    $utama = $bayar->bukti;
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/bayar/'.$bayar->id.'/lampiran', [
+        'bukti_lain' => [UploadedFile::fake()->image('nota.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = $bayar->fresh();
+
+    // Inilah seluruh guna jalur ini: lembar utamanya TIDAK bergeser dan tidak
+    // masuk riwayat, sehingga tidak ada bukti yang menghilang dari layar.
+    expect($bayar->bukti)->toBe($utama)
+        ->and($bayar->semua_bukti)->toHaveCount(2)
+        ->and(RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0]['bukti_diganti'])->toBe(0);
+});
+
+it('melepas satu lembar tanpa membuang berkasnya dari cakram', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+        'bukti_lain' => [UploadedFile::fake()->image('nota.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+    $nota = $bayar->bukti_lain[0];
+
+    $this->deleteJson('/api/v1/rab/'.$rab->id.'/rekap/bayar/'.$bayar->id.'/lampiran',
+        ['jalur' => $nota], kepalaRekap())->assertOk();
+
+    $bayar = $bayar->fresh();
+
+    expect($bayar->bukti_lain)->toBeNull()
+        ->and(collect($bayar->bukti_riwayat)->pluck('jalur'))->toContain($nota);
+
+    // Berkasnya tetap ada, sama seperti saat pembayarannya dihapus.
+    Storage::disk('rahasia')->assertExists(str_replace('/storage/', '', $nota));
+
+    /*
+     | Dan hitungan "pernah diganti n×" TIDAK naik. Angka itu dipakai saat
+     | catatan uang dipersoalkan — melepas lampiran yang salah foto bukan
+     | penggantian bukti, dan menaikkannya membuat pembayaran yang bersih
+     | terbaca seperti pernah diutak-atik.
+     */
+    expect(RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0]['bukti_diganti'])->toBe(0);
+});
+
+it('menaikkan lembar berikutnya saat lembar utama yang dilepas', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('salah.jpg'),
+        'bukti_lain' => [UploadedFile::fake()->image('benar.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+    $nota = $bayar->bukti_lain[0];
+
+    $this->deleteJson('/api/v1/rab/'.$rab->id.'/rekap/bayar/'.$bayar->id.'/lampiran',
+        ['jalur' => $bayar->bukti], kepalaRekap())->assertOk();
+
+    $bayar = $bayar->fresh();
+
+    /*
+     | Pembayaran yang masih punya kertas tidak boleh terbaca sebagai "belum
+     | ada bukti" — itu angka yang dibaca sebagai "tidak bisa
+     | dipertanggungjawabkan saat ditanya".
+     */
+    expect($bayar->bukti)->toBe($nota)
+        ->and($bayar->bukti_lain)->toBeNull()
+        ->and(RekapRab::untuk($rab->fresh())['bayar_tanpa_bukti'])->toBe(0);
+});
+
+it('menolak melepas jalur yang bukan lembar pembayaran itu', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'dp', 'nominal' => 500_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+
+    // Jalur asing — termasuk yang mencoba keluar dari foldernya.
+    $this->deleteJson('/api/v1/rab/'.$rab->id.'/rekap/bayar/'.$bayar->id.'/lampiran',
+        ['jalur' => '/storage/bukti-bayar/../../.env'], kepalaRekap())->assertNotFound();
+
+    expect($bayar->fresh()->bukti)->not->toBeNull()
+        ->and($bayar->fresh()->bukti_riwayat)->toBeNull();
+});
+
+it('menolak lembar yang melewati batas satu pembayaran', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    /*
+     | Yang dijaga batas ini bukan kerapian melainkan unggahannya: lima gambar
+     | 4 MB sudah 20 MB dalam satu permintaan, dan hosting memutusnya tanpa
+     | pesan yang bisa dibaca admin.
+     */
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('1.jpg'),
+        'bukti_lain' => collect(range(2, 6))
+            ->map(fn ($n) => UploadedFile::fake()->image($n.'.jpg'))->all(),
+    ], array_merge(kepalaRekap(), ['Accept' => 'application/json']))
+        ->assertStatus(422)->assertJsonValidationErrors('bukti_lain');
+
+    expect(RabRealisasiBayar::count())->toBe(0);
+});
+
+it('menghitung sisa tempat dari lembar yang sudah menempel', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('1.jpg'),
+        'bukti_lain' => collect(range(2, 5))
+            ->map(fn ($n) => UploadedFile::fake()->image($n.'.jpg'))->all(),
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+
+    // Sudah lima lembar: jalur lampiran harus menolak, bukan menyimpan
+    // diam-diam lembar keenam.
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/bayar/'.$bayar->id.'/lampiran', [
+        'bukti_lain' => [UploadedFile::fake()->image('6.jpg')],
+    ], array_merge(kepalaRekap(), ['Accept' => 'application/json']))
+        ->assertStatus(422)->assertJsonValidationErrors('bukti_lain');
+
+    expect($bayar->fresh()->semua_bukti)->toHaveCount(5);
+});
+
+it('mencatat pengeluaran luar RAB dengan beberapa lembar kwitansi sekali jalan', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ganti ban bocor', 'kategori' => 'lainnya', 'nominal' => 350_000,
+        'bayar_jenis' => 'pelunasan', 'bayar_nominal' => 350_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+        'bukti_lain' => [UploadedFile::fake()->image('nota-bengkel.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    expect(RabRealisasiBayar::first()->semua_bukti)->toHaveCount(2);
+});
+
+it('menolak lembar kwitansi tambahan tanpa pembayaran yang dibuktikannya', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+
+    /*
+     | Aturannya sama dengan kwitansi tunggal: pembayaran boleh tanpa bukti,
+     | bukti tidak boleh tanpa pembayaran. Selembar kertas tanpa pembayaran
+     | yang dibuktikannya tidak punya tempat tinggal di layar mana pun.
+     */
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ganti ban bocor', 'kategori' => 'lainnya', 'nominal' => 350_000,
+        'bukti_lain' => [UploadedFile::fake()->image('nota-bengkel.jpg')],
+    ], array_merge(kepalaRekap(), ['Accept' => 'application/json']))
+        ->assertStatus(422)->assertJsonValidationErrors('bayar_nominal');
+
+    expect(RabBiaya::count())->toBe(0);
+});
