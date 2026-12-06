@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\JejakAudit;
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\RabPemasukan;
@@ -1782,4 +1783,92 @@ it('menyimpan jatuh tempo lewat jalur simpan baris maupun massal', function () {
         ->toBe('2026-12-20')
         ->and(RabRealisasi::where('rab_biaya_id', $bus->id)->first()->jatuh_tempo->toDateString())
         ->toBe('2026-12-25');
+});
+
+/* ================ KUNCI REKAP: TUTUP BUKU ================ */
+
+it('menolak perubahan apa pun pada rekap yang sudah ditutup', function () {
+    /*
+     | Status RAB berhenti di "Selesai", dan sesudah itu angka rekapnya
+     | tetap bisa diubah siapa saja kapan saja — berbulan sesudah
+     | laporannya dibacakan. Jejak auditnya ada, penguncinya tidak.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    $bayar = RabRealisasiBayar::create([
+        'realisasi_id' => $r->id, 'jenis' => 'dp', 'nominal' => 2_000_000,
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/kunci")->assertOk();
+
+    // 423 Locked, bukan 403: yang menolak bukan izin orangnya melainkan
+    // keadaan datanya.
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}", ['tagihan' => 1])
+        ->assertStatus(423);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}/bayar",
+            ['jenis' => 'pelunasan', 'nominal' => 5_000_000])
+        ->assertStatus(423);
+
+    $this->withHeaders(kepalaRekap())
+        ->patchJson("/api/v1/rab/{$rab->id}/rekap/bayar/{$bayar->id}",
+            ['jenis' => 'dp', 'nominal' => 9_000_000])
+        ->assertStatus(423);
+
+    $this->withHeaders(kepalaRekap())
+        ->deleteJson("/api/v1/rab/{$rab->id}/rekap/bayar/{$bayar->id}")
+        ->assertStatus(423);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/pemasukan", ['nama' => 'Fee', 'nominal' => 1000])
+        ->assertStatus(423);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/luar", ['nama' => 'Ban', 'kategori' => 'lainnya', 'nominal' => 1000])
+        ->assertStatus(423);
+
+    // Tidak satu pun berubah.
+    expect($r->fresh()->tagihan)->toBe(7_000_000)
+        ->and($bayar->fresh()->nominal)->toBe(2_000_000)
+        ->and(RabPemasukan::count())->toBe(0);
+});
+
+it('tetap boleh DIBACA dan dicetak saat terkunci', function () {
+    /*
+     | Yang dikunci perubahannya, bukan laporannya. Rekap yang ditutup
+     | justru rekap yang paling sering dibuka orang lain.
+     */
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())->postJson("/api/v1/rab/{$rab->id}/rekap/kunci")->assertOk();
+
+    $this->withHeaders(kepalaRekap())->getJson("/api/v1/rab/{$rab->id}/rekap")
+        ->assertOk()->assertJsonPath('data.terkunci', true);
+
+    $this->withHeaders(kepalaRekap())->get("/api/v1/rab/{$rab->id}/pdf?jenis=rekap")->assertOk();
+});
+
+it('membuka kunci diizinkan, tetapi selalu berjejak', function () {
+    /*
+     | Larangan yang tidak bisa ditembus pada akhirnya ditembus lewat basis
+     | data, dan di sana tidak ada jejak sama sekali.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())->postJson("/api/v1/rab/{$rab->id}/rekap/kunci")->assertOk();
+    $this->withHeaders(kepalaRekap())->deleteJson("/api/v1/rab/{$rab->id}/rekap/kunci")->assertOk();
+
+    expect($rab->fresh()->rekap_terkunci)->toBeFalse();
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}", ['tagihan' => 7_000_000])
+        ->assertOk();
+
+    expect(JejakAudit::where('ringkasan', 'like', '%buka kunci rekap%')->exists())->toBeTrue();
 });

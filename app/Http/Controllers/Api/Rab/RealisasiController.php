@@ -56,6 +56,75 @@ class RealisasiController extends ApiController
         return ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'];
     }
 
+    /**
+     * Menolak perubahan pada rekap yang sudah ditutup.
+     *
+     * 423 Locked, bukan 403: yang menolak bukan izin orangnya melainkan
+     * keadaan datanya, dan pesan "tidak punya akses" akan membuat admin
+     * mencari siapa yang harus memberi izin alih-alih membuka kuncinya.
+     */
+    private function tolakKalauTerkunci(Rab $rab): void
+    {
+        /*
+         | Pesannya dirakit DI DALAM cabang, bukan sebagai argumen abort_if.
+         | Argumen dihitung lebih dulu apa pun syaratnya — dan pada rekap
+         | yang tidak terkunci, tanggalnya null: setiap penyimpanan jadi 500.
+         */
+        if (! $rab->rekap_terkunci) {
+            return;
+        }
+
+        abort(423, 'Rekap trip ini sudah ditutup pada '
+            .$rab->rekap_dikunci_pada->locale('id')->translatedFormat('j M Y')
+            .'. Buka kuncinya dulu kalau angkanya memang harus diperbaiki.');
+    }
+
+    /** Menutup buku rekap: angkanya tidak boleh berubah lagi. */
+    public function kunciRekap(Rab $rab, Request $request): JsonResponse
+    {
+        /*
+         | Disetel langsung, bukan lewat update() bermuatan larik: kedua
+         | kolom ini sengaja TIDAK fillable — sama seperti `versi` — supaya
+         | kunci rekap tidak pernah bisa ikut terbawa muatan borang mana
+         | pun. update() dengan kunci yang tidak fillable tidak menolak
+         | apa-apa, ia cuma membuangnya diam-diam dan berkata berhasil.
+         */
+        $rab->rekap_dikunci_pada = now();
+        $rab->rekap_dikunci_oleh = $request->attributes->get('admin_pemanggil');
+        $rab->save();
+
+        $this->catat($request, 'kunci rekap rab', ['kode' => $rab->kode]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Rekap ditutup. Angkanya tidak bisa diubah sampai kuncinya dibuka.',
+        ]);
+    }
+
+    /**
+     * Membuka kunci — DIIZINKAN, tetapi selalu berjejak.
+     *
+     * Larangan yang tidak bisa ditembus pada akhirnya ditembus lewat basis
+     * data, dan di sana tidak ada jejak sama sekali.
+     */
+    public function bukaKunciRekap(Rab $rab, Request $request): JsonResponse
+    {
+        $sebelum = $rab->rekap_dikunci_oleh;
+
+        $rab->rekap_dikunci_pada = null;
+        $rab->rekap_dikunci_oleh = null;
+        $rab->save();
+
+        $this->catat($request, 'buka kunci rekap rab', [
+            'kode' => $rab->kode, 'dari' => 'dikunci oleh '.($sebelum ?: 'tidak tercatat'), 'ke' => 'terbuka',
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Kunci dibuka. Perubahan sesudah ini tercatat di jejak audit.',
+        ]);
+    }
+
     /** Rekap lengkap sebuah RAB. */
     public function index(Rab $rab): JsonResponse
     {
@@ -93,6 +162,7 @@ class RealisasiController extends ApiController
      */
     public function simpan(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate([
@@ -138,6 +208,7 @@ class RealisasiController extends ApiController
      */
     public function simpanMassal(Rab $rab, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         $data = $request->validate([
             'baris' => ['required', 'array', 'min:1', 'max:200'],
             'baris.*.biaya_id' => ['required', 'integer'],
@@ -186,6 +257,7 @@ class RealisasiController extends ApiController
      */
     public function tambahDokumen(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
 
         $realisasi = RabRealisasi::firstOrCreate(
@@ -223,6 +295,7 @@ class RealisasiController extends ApiController
     /** Melepas satu lembar dokumen tagihan; berkasnya tetap di arsip. */
     public function hapusDokumen(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
         abort_unless($biaya->realisasi !== null, 404);
 
@@ -253,6 +326,7 @@ class RealisasiController extends ApiController
      */
     public function tambahBayar(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate([
@@ -324,6 +398,7 @@ class RealisasiController extends ApiController
      */
     public function ubahBayar(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate([
@@ -374,6 +449,7 @@ class RealisasiController extends ApiController
      */
     public function ubahLuar(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
         // Baris RAB yang sebenarnya diubah di layar penyusun: mengubahnya
         // dari rekap berarti menggeser penawaran dari tempat yang tidak
@@ -413,6 +489,7 @@ class RealisasiController extends ApiController
     /** Mengganti bukti sebuah pembayaran; yang lama diarsipkan. */
     public function gantiBukti(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
 
         $request->validate([
@@ -452,6 +529,7 @@ class RealisasiController extends ApiController
      */
     public function tambahLuar(Rab $rab, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
             'kategori' => ['required', Rule::in(array_keys(config('orcha.rab.kategori', [])))],
@@ -597,6 +675,7 @@ class RealisasiController extends ApiController
      */
     public function hapusLuar(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
         abort_unless((bool) $biaya->di_luar_rab, 404);
 
@@ -616,6 +695,7 @@ class RealisasiController extends ApiController
 
     public function hapusBayar(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
 
         $this->catat($request, 'hapus bayar vendor rab', [
@@ -644,6 +724,7 @@ class RealisasiController extends ApiController
      */
     public function tambahLampiran(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
 
         $sisa = self::BATAS_BUKTI - count($bayar->semua_bukti);
@@ -684,6 +765,7 @@ class RealisasiController extends ApiController
      */
     public function hapusLampiran(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate([
@@ -754,6 +836,7 @@ class RealisasiController extends ApiController
 
     public function tambahPemasukan(Rab $rab, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         $data = $request->validate($this->aturanPemasukan(), [
             'bukti_lain.max' => 'Satu pemasukan paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
         ], ['nama' => 'nama pemasukan', 'nominal' => 'nominal', 'bukti' => 'bukti terima']);
@@ -790,6 +873,7 @@ class RealisasiController extends ApiController
      */
     public function ubahPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate($this->aturanPemasukan(), [], [
@@ -821,6 +905,7 @@ class RealisasiController extends ApiController
 
     public function hapusPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
 
         $this->catat($request, 'hapus pemasukan lain rab', [
@@ -840,6 +925,7 @@ class RealisasiController extends ApiController
 
     public function lepasLembarPemasukan(Rab $rab, RabPemasukan $pemasukan, Request $request): JsonResponse
     {
+        $this->tolakKalauTerkunci($rab);
         abort_unless((int) $pemasukan->rab_id === (int) $rab->id, 404);
 
         $data = $request->validate(['jalur' => ['required', 'string', 'max:255']], [],

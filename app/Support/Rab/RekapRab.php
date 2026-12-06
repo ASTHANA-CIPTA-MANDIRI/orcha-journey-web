@@ -117,6 +117,11 @@ class RekapRab
             // tidak bisa dipertanggungjawabkan saat ditanya.
             'bayar_tanpa_bukti' => (int) $baris->sum('tanpa_bukti'),
             'lengkap' => $belum->isEmpty(),
+            // Rekap yang sudah ditutup. Disebut di muatan, bukan ditebak
+            // lemon dari status: status trip tidak tahu apa-apa tentang ini.
+            'terkunci' => $rab->rekap_terkunci,
+            'dikunci_oleh' => $rab->rekap_dikunci_oleh,
+            'dikunci_pada_teks' => $rab->rekap_dikunci_pada?->locale('id')->translatedFormat('j M Y, H:i'),
         ];
     }
 

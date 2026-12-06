@@ -382,6 +382,11 @@ Route::prefix('v1')
          | sudah pernah kena dua kali di aplikasi ini.
          */
         Route::get('/rab/{rab}/rekap', [RealisasiController::class, 'index']);
+        // Tutup buku rekap. Membuka kuncinya DIIZINKAN tetapi selalu
+        // berjejak: larangan yang tidak bisa ditembus pada akhirnya
+        // ditembus lewat basis data, dan di sana tidak ada jejak.
+        Route::post('/rab/{rab}/rekap/kunci', [RealisasiController::class, 'kunciRekap']);
+        Route::delete('/rab/{rab}/rekap/kunci', [RealisasiController::class, 'bukaKunciRekap']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}', [RealisasiController::class, 'simpan']);
         // Banyak baris sekali jalan — "Simpan semua" di layar rekap.
         Route::post('/rab/{rab}/rekap/biaya-massal', [RealisasiController::class, 'simpanMassal']);

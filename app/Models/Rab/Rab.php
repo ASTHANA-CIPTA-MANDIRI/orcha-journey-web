@@ -95,7 +95,20 @@ class Rab extends Model
         'harga_nego' => 'integer',
         'versi' => 'integer',
         'versi_pada' => 'datetime',
+        'rekap_dikunci_pada' => 'datetime',
     ];
+
+    /**
+     * Rekapnya sudah ditutup — angkanya tidak boleh berubah lagi.
+     *
+     * Bukan status baru pada kolom status: status menggambarkan perjalanan
+     * trip, dan "terkunci" di sana membuat trip yang rekapnya ditutup
+     * berhenti terbaca sebagai trip yang selesai.
+     */
+    public function getRekapTerkunciAttribute(): bool
+    {
+        return $this->rekap_dikunci_pada !== null;
+    }
 
     protected static function booted(): void
     {
