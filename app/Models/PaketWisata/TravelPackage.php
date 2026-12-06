@@ -643,6 +643,26 @@ class TravelPackage extends Model
          | 4–6 dan 11–13 Desember. Tanpa pertanyaan terakhir ini, paket itu
          | menghilang dari katalog sepuluh hari sebelum trip pertamanya.
          */
+        /*
+         | Keberangkatannya SUDAH dimuat dan kosong: paket ini tidak punya
+         | rombongan mana pun, jadi jawabannya pasti tidak. Bertanya ke basis
+         | data di sini cuma mengulang yang sudah di tangan — satu query untuk
+         | setiap baris daftar.
+         |
+         | Keadaannya nyata dan tidak langka: kolom tanggal_berangkat adalah
+         | peninggalan yang tidak diselaraskan, jadi paket lama yang kolomnya
+         | sudah lewat dan belum punya keberangkatan jatuh ke sini. Pada daftar
+         | RAB itu satu query per baris, dan dijaga oleh penjaga N+1 di
+         | DaftarRabPenandaTest.
+         |
+         | keberangkatanTersedia() adalah HIMPUNAN BAGIAN keberangkatan()
+         | (aktif, tanggalnya belum lewat) — kosongnya yang satu menjamin
+         | kosongnya yang lain.
+         */
+        if ($this->relationLoaded('keberangkatan')) {
+            return false;
+        }
+
         return $this->keberangkatanTersedia()->exists();
     }
 

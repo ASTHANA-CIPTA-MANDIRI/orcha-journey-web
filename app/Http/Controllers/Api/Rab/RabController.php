@@ -68,7 +68,14 @@ class RabController extends ApiController
         $daftar = Rab::query()
             // Dimuat sekaligus untuk seluruh halaman: tiap baris daftar
             // menampilkan totalnya, dan total diturunkan dari baris biaya.
-            ->with('biaya.master')
+            //
+            // Ikut dimuat: realisasi (keadaan rekap per baris) dan paket
+            // wisatanya berikut keberangkatan — keduanya dibaca tiap baris,
+            // dan tanpa dimuat di sini masing-masing jadi satu query sendiri.
+            // sedang_tayang punya jalur cepat yang hanya aktif kalau
+            // keberangkatannya SUDAH dimuat; tanpa itu ia bertanya lagi ke
+            // basis data per baris.
+            ->with('biaya.master', 'biaya.realisasi', 'paketWisata.keberangkatan')
             ->when($request->string('cari')->toString(), fn ($q, $cari) => $q->where(
                 function ($s) use ($cari) {
                     $s->where('kode', 'like', "%{$cari}%")
@@ -97,6 +104,59 @@ class RabController extends ApiController
             ->when($request->string('status')->toString(), fn ($q, $st) => $q->where('status', $st))
             ->when($request->string('provinsi')->toString(), fn ($q, $p) => $q->where('provinsi', $p))
             ->when($request->string('jenis')->toString(), fn ($q, $j) => $q->where('jenis', $j))
+            /*
+             | Mana yang sudah benar-benar DIJUAL di halaman publik.
+             |
+             | Punya travel_package_id bukan jawabannya — dan ini bukan
+             | kehati-hatian teori. RAB-2611-MZBF di produksi adalah private
+             | trip yang punya paket berstatus draf: paketnya cuma wadah
+             | supaya pendaftarannya punya tempat, bukan barang yang dipajang.
+             | Menyaring dari kolom id akan memasukkannya ke daftar "sudah
+             | dijual", dan menghitungnya sebagai penjualan yang tidak pernah
+             | ada.
+             |
+             | Yang menentukan aturan tayangnya satu: scopeTayang() milik
+             | paket — status, jendela tayang, dan keberangkatan yang masih
+             | menerima pendaftar.
+             */
+            ->when(
+                in_array($request->string('jualan')->toString(), ['tayang', 'draf', 'belum'], true),
+                fn ($q) => match ($request->string('jualan')->toString()) {
+                    'tayang' => $q->whereHas('paketWisata', fn ($p) => $p->tayang()),
+                    // Paketnya ada tetapi belum/tidak dipajang.
+                    'draf' => $q->whereHas('paketWisata')->whereDoesntHave('paketWisata', fn ($p) => $p->tayang()),
+                    default => $q->whereDoesntHave('paketWisata'),
+                }
+            )
+            /*
+             | Mana yang keuangannya belum direkap.
+             |
+             | Disaring di BASIS DATA, bukan sesudah halamannya dipotong:
+             | menyaring koleksi hasil paginate hanya memeriksa sepuluh baris
+             | yang kebetulan terbawa, lalu memulangkan "tidak ada yang belum
+             | direkap" sementara halaman tiga penuh dengannya.
+             |
+             | Tagihan NULL berarti belum diperiksa sama sekali; tagihan nol
+             | adalah angka yang sah (destinasi yang ternyata gratis).
+             | Menyamakan keduanya menghilangkan baris yang terlupa dari
+             | daftar ini — lihat RabBiaya::realisasi().
+             */
+            ->when(
+                in_array($request->string('rekap')->toString(), ['belum', 'sebagian', 'lengkap'], true),
+                function ($q) use ($request) {
+                    $ada = fn ($b) => $b->whereHas('realisasi', fn ($r) => $r->whereNotNull('tagihan'));
+                    $kosong = fn ($b) => $b->whereDoesntHave('realisasi', fn ($r) => $r->whereNotNull('tagihan'));
+
+                    return match ($request->string('rekap')->toString()) {
+                        'belum' => $q->whereDoesntHave('biaya', $ada),
+                        'sebagian' => $q->whereHas('biaya', $ada)->whereHas('biaya', $kosong),
+                        // has('biaya') wajib: RAB tanpa satu pun baris biaya
+                        // lolos whereDoesntHave dan terbaca "rekapnya
+                        // lengkap", padahal tidak ada apa pun yang direkap.
+                        default => $q->has('biaya')->whereDoesntHave('biaya', $kosong),
+                    };
+                }
+            )
             // Penawaran yang masa berlakunya lewat: angkanya sudah dihitung
             // dan ditampilkan per baris, tetapi selama ini tidak bisa dipakai
             // menyaring — jadi "mana yang sudah basi" tetap dipelototi.
@@ -481,6 +541,25 @@ class RabController extends ApiController
             'kedaluwarsa' => Rab::whereNotNull('berlaku_sampai')
                 ->whereDate('berlaku_sampai', '<', now()->toDateString())
                 ->whereNotIn('status', ['batal', 'deal'])
+                ->count(),
+            /*
+             | Trip yang uangnya masih menggantung.
+             |
+             | Dihitung dari SELURUH tabel, bukan halaman yang terlihat —
+             | sebab yang terlupa selalu yang paling lama menggantung, dan
+             | justru itu yang tidak pernah ada di halaman pertama.
+             |
+             | Dibatasi ke status yang uangnya memang sudah bergerak: draf
+             | dan penawaran yang baru dikirim belum punya apa pun untuk
+             | direkap, dan menghitungnya di sini membuat angkanya sama
+             | dengan jumlah seluruh RAB — angka yang tidak menunjuk
+             | pekerjaan apa pun, dan karena itu diabaikan.
+             */
+            'belum_direkap' => Rab::whereIn('status', self::STATUS_UANG_BERGERAK)
+                ->where(fn ($q) => $q
+                    ->whereDoesntHave('biaya')
+                    ->orWhereHas('biaya', fn ($b) => $b
+                        ->whereDoesntHave('realisasi', fn ($r) => $r->whereNotNull('tagihan'))))
                 ->count(),
         ];
     }
@@ -2022,6 +2101,55 @@ class RabController extends ApiController
         return $data;
     }
 
+    /**
+     * Status yang berarti uangnya SUDAH bergerak.
+     *
+     * Disetujui: pelanggan sepakat, DP ke vendor mulai keluar. Selesai: trip
+     * sudah jalan. Keduanya menuntut rekap. Draf dan "dikirim" belum punya
+     * apa pun untuk direkap, dan batal tidak akan pernah punya — menandainya
+     * "belum direkap" cuma menempelkan peringatan pada semua baris sekaligus,
+     * dan peringatan yang menyala di mana-mana sama dengan tidak ada.
+     */
+    private const STATUS_UANG_BERGERAK = ['disetujui', 'selesai'];
+
+    /**
+     * Keadaan rekap pengeluaran sebuah RAB, dalam bentuk yang bisa digambar
+     * jadi satu lencana.
+     *
+     * Sebelum ini daftar RAB tidak membawa apa pun soal realisasi: satu-satunya
+     * cara mengetahui "mana yang belum direkap" adalah membuka tiap RAB satu
+     * per satu dan melihat layar rekapnya. Pada tujuh belas RAB itu tujuh belas
+     * kali, dan karena itu tidak pernah dikerjakan.
+     *
+     * Angkanya sengaja dipulangkan utuh (berapa dari berapa), bukan cuma kata
+     * keadaannya: "3 dari 9" memberi tahu seberapa jauh pekerjaannya, dan itu
+     * yang menentukan apakah ia dikerjakan sekarang atau nanti.
+     *
+     * @return array<string, mixed>
+     */
+    private function keadaanRekap(Rab $rab): array
+    {
+        $rab->loadMissing('biaya.realisasi');
+
+        $jumlah = $rab->biaya->count();
+        $sudah = $rab->biaya->filter(fn (RabBiaya $b) => $b->realisasi?->sudah_direkap)->count();
+
+        return [
+            'jumlah_biaya' => $jumlah,
+            'sudah_direkap' => $sudah,
+            'keadaan' => match (true) {
+                // Belum punya baris biaya sama sekali: bukan "lengkap".
+                // Rekap kosong yang terbaca lengkap adalah kabar baik palsu.
+                $jumlah === 0 => 'tanpa_biaya',
+                $sudah === 0 => 'belum',
+                $sudah < $jumlah => 'sebagian',
+                default => 'lengkap',
+            },
+            // Apakah pada tahap ini rekapnya memang sudah dituntut.
+            'perlu' => in_array($rab->status, self::STATUS_UANG_BERGERAK, true),
+        ];
+    }
+
     /** @return array<string, mixed> */
     private function kepala(Rab $rab): array
     {
@@ -2072,9 +2200,10 @@ class RabController extends ApiController
              | daripada membiarkan admin mengira trip-nya sudah terbuka.
              */
             'paket' => (function () use ($rab) {
-                $paket = $rab->travel_package_id
-                    ? TravelPackage::find($rab->travel_package_id)
-                    : null;
+                // Lewat relasi: pada daftar ia sudah dimuat sekaligus untuk
+                // seluruh halaman. find() di sini berarti satu query per
+                // baris.
+                $paket = $rab->travel_package_id ? $rab->paketWisata : null;
 
                 return $paket ? [
                     'id' => $paket->id,
@@ -2084,6 +2213,7 @@ class RabController extends ApiController
                     'tayang' => $paket->sedang_tayang,
                 ] : null;
             })(),
+            'rekap' => $this->keadaanRekap($rab),
             'dibuat_oleh' => $rab->dibuat_oleh,
             'dibuat_pada' => $rab->created_at?->toIso8601String(),
         ];

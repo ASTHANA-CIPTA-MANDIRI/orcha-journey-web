@@ -2,8 +2,10 @@
 
 namespace App\Models\Rab;
 
+use App\Models\PaketWisata\TravelPackage;
 use App\Support\Rab\PaketDariRab;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -144,6 +146,26 @@ class Rab extends Model
     public function biaya()
     {
         return $this->hasMany(RabBiaya::class)->orderBy('urutan')->orderBy('id');
+    }
+
+    /**
+     * Paket wisata yang dirakit dari RAB ini — ada hanya bila pernah
+     * dijadikan pendaftaran.
+     *
+     * Dibuat sebagai RELASI, bukan TravelPackage::find() di tempat
+     * pemakaiannya. Dua alasan, dan keduanya nyata:
+     *
+     * - Daftar RAB membaca keadaan paket untuk SETIAP baris. Satu find() per
+     *   baris adalah N+1 yang tidak terasa pada tujuh belas RAB dan terasa
+     *   sekali pada dua ratus.
+     * - Hanya relasi yang bisa dipakai menyaring. "Mana yang sudah tayang di
+     *   publik" tidak bisa dijawab lewat find(): pertanyaannya harus sampai
+     *   ke basis data sebelum halamannya dipotong, kalau tidak jawabannya
+     *   cuma berlaku untuk sepuluh baris yang kebetulan terlihat.
+     */
+    public function paketWisata(): BelongsTo
+    {
+        return $this->belongsTo(TravelPackage::class, 'travel_package_id');
     }
 
     /**
