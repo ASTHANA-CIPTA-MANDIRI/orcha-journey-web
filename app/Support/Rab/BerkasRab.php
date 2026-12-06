@@ -59,6 +59,22 @@ class BerkasRab
 
         $data['hari'] = self::berjudul($data['hari']);
 
+        /*
+         | REKAP PENGELUARAN: realisasi, bukan rencana.
+         |
+         | Dokumen ketiga, bukan bagian dari RAB internal. Yang dibawa ke
+         | rapat keuangan bukan rencana belanja melainkan apa yang benar
+         | benar ditagih dan dibayar — dan selama satu-satunya cetakan
+         | adalah RAB internal, angka rencana yang dibacakan sebagai
+         | realisasi.
+         */
+        if ($jenis === 'rekap') {
+            $data['r'] = $r;
+            $data['rekap'] = RekapRab::untuk($rab);
+
+            return ['pdf.rab-rekap', $data];
+        }
+
         if ($jenis === 'internal') {
             $data['r'] = $r;
             $data['rekap_vendor'] = self::rekapVendor($r);

@@ -4,6 +4,8 @@ use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\RabRealisasi;
 use App\Models\Rab\RabRealisasiBayar;
+use App\Models\Rab\Vendor;
+use App\Support\Rab\BerkasRab;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\RekapRab;
 use Illuminate\Http\UploadedFile;
@@ -1276,4 +1278,83 @@ it('menolak mengubah baris RAB biasa lewat jalur pengeluaran luar RAB', function
         ])->assertNotFound();
 
     expect($hotel->fresh()->nama)->toBe('Hotel Fave');
+});
+
+/* ================ PER VENDOR & CETAKANNYA ================ */
+
+it('menjumlahkan utang per vendor, bukan cuma per kategori', function () {
+    /*
+     | Per kategori menjawab "uangnya habis ke mana"; itu pertanyaan laporan.
+     | Pertanyaan hariannya lain: "siapa yang belum dilunasi". Vendor yang
+     | sama bisa muncul di dua kategori, dan selama rekapnya hanya per
+     | kategori, utang ke satu orang tidak pernah berdiri sebagai satu angka.
+     */
+    $rab = rabRekap();
+    $vendor = Vendor::create(['nama' => 'PO Sumber Alam', 'jenis' => 'transportasi']);
+
+    $bus = biayaRekap($rab, 'Bus besar', 5_000_000, ['vendor_id' => $vendor->id, 'kategori' => 'transportasi']);
+    $elf = biayaRekap($rab, 'Elf tambahan', 2_000_000, ['vendor_id' => $vendor->id, 'kategori' => 'lainnya']);
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    foreach ([[$bus, 5_000_000, 3_000_000], [$elf, 2_000_000, 0], [$hotel, 8_000_000, 8_000_000]] as [$b, $tagihan, $bayar]) {
+        $r = RabRealisasi::create(['rab_biaya_id' => $b->id, 'tagihan' => $tagihan]);
+
+        if ($bayar > 0) {
+            RabRealisasiBayar::create([
+                'realisasi_id' => $r->id, 'jenis' => 'dp', 'nominal' => $bayar,
+            ]);
+        }
+    }
+
+    $vendorRekap = collect(RekapRab::untuk($rab->fresh())['per_vendor']);
+    $po = $vendorRekap->firstWhere('vendor', 'PO Sumber Alam');
+
+    expect($po['tagihan'])->toBe(7_000_000)
+        ->and($po['dibayar'])->toBe(3_000_000)
+        ->and($po['kurang_bayar'])->toBe(4_000_000)
+        ->and($po['jumlah_baris'])->toBe(2)
+        ->and($po['lunas'])->toBeFalse()
+        // Yang utangnya paling besar berdiri paling atas: daftar menurut
+        // abjad cuma indeks, bukan urutan kerja.
+        ->and($vendorRekap->first()['vendor'])->toBe('PO Sumber Alam')
+        ->and($vendorRekap->firstWhere('label', 'Tanpa vendor')['lunas'])->toBeTrue();
+});
+
+it('mencetak rekap pengeluaran sebagai dokumen tersendiri, bukan RAB rencana', function () {
+    /*
+     | Yang dibawa ke rapat keuangan adalah realisasi. Selama satu-satunya
+     | cetakan adalah RAB internal, angka RENCANA yang dibacakan sebagai
+     | realisasi — dan selisihnya adalah uang.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $realisasi = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create([
+        'realisasi_id' => $realisasi->id, 'jenis' => 'dp', 'nominal' => 5_000_000,
+    ]);
+
+    [$view, $data] = BerkasRab::bahan($rab->fresh(), 'rekap');
+    $html = view($view, $data)->render();
+
+    expect($view)->toBe('pdf.rab-rekap')
+        ->and($html)->toContain('REKAP PENGELUARAN')
+        ->and($html)->toContain('Rp 7.000.000')
+        ->and($html)->toContain('Rp 5.000.000')
+        ->and($html)->toContain('KURANG Rp 2.000.000')
+        // Dokumen internal: tandanya ikut tercetak supaya tidak terkirim ke
+        // pelanggan karena salah pilih lampiran.
+        ->and($html)->toContain('DOKUMEN INTERNAL')
+        // Rekap per vendor ikut tercetak: itu halaman yang dibawa saat
+        // menagih dan membayar, bukan rekap per kategori.
+        ->and($html)->toContain('siapa yang masih harus dibayar');
+});
+
+it('melayani jenis=rekap di jalur pdf yang sama', function () {
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $balasan = $this->withHeaders(kepalaRekap())->get("/api/v1/rab/{$rab->id}/pdf?jenis=rekap");
+
+    $balasan->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($balasan->headers->get('content-disposition'))->toContain('rekap-pengeluaran');
 });

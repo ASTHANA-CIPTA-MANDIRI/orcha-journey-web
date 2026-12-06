@@ -67,6 +67,7 @@ class RekapRab
         return [
             'baris' => $baris->all(),
             'per_kategori' => self::perKategori($baris),
+            'per_vendor' => self::perVendor($baris),
             'rab_total' => $rabTotal,
             'tagihan_total' => $tagihan,
             'dibayar_total' => $dibayar,
@@ -272,6 +273,59 @@ class RekapRab
                  */
                 'di_luar_rab' => $grup->where('di_luar_rab', true)->count(),
             ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Rekap menurut VENDOR — siapa yang masih harus dibayar.
+     *
+     * Per kategori menjawab "uangnya habis ke mana"; itu pertanyaan laporan.
+     * Pertanyaan hariannya lain sama sekali: "siapa yang belum dilunasi, dan
+     * berapa". Vendor yang sama bisa muncul di dua kategori (bus dan
+     * tambahan armada), dan selama rekapnya hanya per kategori, utang ke
+     * satu orang tidak pernah berdiri sebagai satu angka.
+     *
+     * Baris tanpa vendor TIDAK dibuang, melainkan dikumpulkan jadi satu
+     * kelompok bernama sendiri: uang yang keluar tanpa nama penerima justru
+     * yang paling perlu kelihatan.
+     *
+     * @param  Collection<int, array<string, mixed>>  $baris
+     * @return array<int, array<string, mixed>>
+     */
+    private static function perVendor($baris): array
+    {
+        return $baris
+            ->groupBy(fn ($r) => $r['vendor'] ?: '')
+            ->map(function ($grup, $vendor) {
+                // Baris yang belum direkap dihitung sebesar RAB-nya, sama
+                // seperti di total — kalau tidak, vendor yang tagihannya
+                // belum diisi tampil "lunas Rp 0".
+                $tagihan = (int) $grup->sum(fn ($r) => $r['tagihan'] ?? $r['rab']);
+                $dibayar = (int) $grup->sum('dibayar');
+
+                return [
+                    'vendor' => $vendor !== '' ? $vendor : null,
+                    'label' => $vendor !== '' ? $vendor : 'Tanpa vendor',
+                    'jumlah_baris' => $grup->count(),
+                    'tagihan' => $tagihan,
+                    'tagihan_teks' => RincianBiaya::rupiah($tagihan),
+                    'dibayar' => $dibayar,
+                    'dibayar_teks' => RincianBiaya::rupiah($dibayar),
+                    'kurang_bayar' => $tagihan - $dibayar,
+                    'kurang_bayar_teks' => RincianBiaya::rupiah(abs($tagihan - $dibayar)),
+                    'lunas' => $tagihan - $dibayar === 0,
+                    'belum_direkap' => $grup->where('sudah_direkap', false)->count(),
+                    'kontak' => $grup->pluck('vendor_kontak')->filter()->first(),
+                ];
+            })
+            /*
+             | Yang paling besar utangnya berdiri paling atas.
+             |
+             | Diurutkan abjad, daftar ini cuma indeks; yang dicari saat
+             | membukanya adalah "siapa dulu yang harus dibayar".
+             */
+            ->sortByDesc('kurang_bayar')
             ->values()
             ->all();
     }

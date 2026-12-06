@@ -1686,13 +1686,20 @@ class RabController extends ApiController
 
     public function pdf(Rab $rab, Request $request)
     {
-        $jenis = $request->string('jenis')->toString() === 'internal' ? 'internal' : 'penawaran';
+        $diminta = $request->string('jenis')->toString();
+        $jenis = in_array($diminta, ['internal', 'rekap'], true) ? $diminta : 'penawaran';
 
         $isi = BerkasRab::buat($rab, $jenis);
 
+        $nama = match ($jenis) {
+            'internal' => 'rab-internal',
+            'rekap' => 'rekap-pengeluaran',
+            default => 'penawaran',
+        };
+
         return response($isi, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$rab->namaBerkas($jenis === 'internal' ? 'rab-internal' : 'penawaran').'"',
+            'Content-Disposition' => 'attachment; filename="'.$rab->namaBerkas($nama).'"',
         ]);
     }
 
