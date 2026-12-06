@@ -383,6 +383,8 @@ Route::prefix('v1')
          */
         Route::get('/rab/{rab}/rekap', [RealisasiController::class, 'index']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}', [RealisasiController::class, 'simpan']);
+        // Banyak baris sekali jalan — "Simpan semua" di layar rekap.
+        Route::post('/rab/{rab}/rekap/biaya-massal', [RealisasiController::class, 'simpanMassal']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/bayar', [RealisasiController::class, 'tambahBayar']);
         Route::post('/rab/{rab}/rekap/bayar/{bayar}/bukti', [RealisasiController::class, 'gantiBukti']);
         // Lembar TAMBAHAN, bukan pengganti: satu kali uang keluar bisa punya

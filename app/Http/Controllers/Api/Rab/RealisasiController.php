@@ -106,6 +106,54 @@ class RealisasiController extends ApiController
     }
 
     /**
+     * Menyimpan tagihan, PIC, dan catatan BANYAK baris sekaligus.
+     *
+     * Bukan kenyamanan: mengisi dua puluh baris lalu menekan Simpan dua
+     * puluh kali berarti dua puluh perjalanan jaringan, dan yang gagal di
+     * tengah meninggalkan separuh terisi tanpa ada yang tahu separuh mana.
+     *
+     * Barisnya diperiksa SELURUHNYA sebelum satu pun disimpan. Melewati
+     * diam-diam baris yang bukan milik RAB ini akan membuat "tersimpan"
+     * berkata benar untuk pekerjaan yang separuhnya hilang.
+     */
+    public function simpanMassal(Rab $rab, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'baris' => ['required', 'array', 'min:1', 'max:200'],
+            'baris.*.biaya_id' => ['required', 'integer'],
+            // present, bukan required: null mengembalikan baris itu ke
+            // "belum direkap", dan nol adalah tagihan yang sah.
+            'baris.*.tagihan' => ['present', 'nullable', 'integer', 'min:0', 'max:100000000000'],
+            'baris.*.pic' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'baris.*.catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ], [], ['baris' => 'daftar baris']);
+
+        $milik = $rab->biaya()->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        foreach ($data['baris'] as $b) {
+            abort_unless(in_array((int) $b['biaya_id'], $milik, true), 404);
+        }
+
+        $oleh = $request->attributes->get('admin_pemanggil');
+
+        foreach ($data['baris'] as $b) {
+            RabRealisasi::updateOrCreate(
+                ['rab_biaya_id' => (int) $b['biaya_id']],
+                array_intersect_key($b, array_flip(['tagihan', 'pic', 'catatan'])) + ['oleh' => $oleh],
+            );
+        }
+
+        $this->catat($request, 'rekap biaya rab massal', [
+            'kode' => $rab->kode, 'jumlah' => count($data['baris']),
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => count($data['baris']).' baris disimpan.',
+        ]);
+    }
+
+    /**
      * Mencatat satu pembayaran ke vendor, beserta buktinya.
      *
      * Buktinya opsional di sini — pembayaran yang sudah terjadi tetap harus

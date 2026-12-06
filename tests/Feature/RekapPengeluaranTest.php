@@ -1128,3 +1128,56 @@ it('menolak alamat unduh yang parameternya ditempel sesudah ditandatangani', fun
     // dirakit di lemon.
     $this->get($p['bukti'].'&unduh=1')->assertForbidden();
 });
+
+/* ================ SIMPAN BANYAK BARIS SEKALI JALAN ================ */
+
+it('menyimpan tagihan banyak baris dalam satu permintaan', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $bus = biayaRekap($rab, 'Bus Pariwisata', 3_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya-massal", ['baris' => [
+            ['biaya_id' => $hotel->id, 'tagihan' => 7_000_000, 'pic' => 'Berto'],
+            ['biaya_id' => $bus->id, 'tagihan' => 3_200_000, 'catatan' => 'naik karena tol'],
+        ]])
+        ->assertOk()
+        ->assertJsonPath('pesan', '2 baris disimpan.');
+
+    expect(RabRealisasi::where('rab_biaya_id', $hotel->id)->first()->tagihan)->toBe(7_000_000)
+        ->and(RabRealisasi::where('rab_biaya_id', $bus->id)->first()->catatan)->toBe('naik karena tol');
+});
+
+it('menolak seluruh kiriman kalau satu barisnya bukan milik RAB ini', function () {
+    /*
+     | Melewati diam-diam baris asing membuat "2 baris disimpan" berkata
+     | benar untuk pekerjaan yang separuhnya hilang — dan yang hilang adalah
+     | angka yang menentukan untung.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $lain = biayaRekap(rabRekap(), 'Hotel RAB lain', 5_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya-massal", ['baris' => [
+            ['biaya_id' => $hotel->id, 'tagihan' => 7_000_000],
+            ['biaya_id' => $lain->id, 'tagihan' => 1],
+        ]])
+        ->assertNotFound();
+
+    // Tidak satu pun tersimpan: pemeriksaannya selesai sebelum penyimpanan.
+    expect(RabRealisasi::where('rab_biaya_id', $hotel->id)->exists())->toBeFalse();
+});
+
+it('mengosongkan tagihan lewat jalur massal mengembalikan baris ke belum direkap', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya-massal", ['baris' => [
+            ['biaya_id' => $hotel->id, 'tagihan' => null],
+        ]])->assertOk();
+
+    expect(RabRealisasi::where('rab_biaya_id', $hotel->id)->first()->tagihan)->toBeNull();
+});
