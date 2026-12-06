@@ -2,6 +2,7 @@
 
 namespace App\Models\Rab;
 
+use App\Models\Concerns\PunyaLembarBukti;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,14 +15,40 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class RabRealisasi extends Model
 {
+    /** Dokumen tagihannya berlembar-lembar, sama seperti bukti pembayaran. */
+    use PunyaLembarBukti;
+
     protected $table = 'tbl_rab_realisasi';
 
-    protected $fillable = ['rab_biaya_id', 'tagihan', 'pic', 'catatan', 'oleh'];
+    protected $fillable = [
+        'rab_biaya_id', 'tagihan', 'pic', 'catatan', 'oleh',
+        'bukti', 'bukti_lain', 'bukti_riwayat', 'jatuh_tempo',
+    ];
 
     protected $casts = [
         'rab_biaya_id' => 'integer',
         'tagihan' => 'integer',
+        'jatuh_tempo' => 'date',
+        'bukti_lain' => 'array',
+        'bukti_riwayat' => 'array',
     ];
+
+    /**
+     * Berapa hari lagi jatuh temponya; negatif berarti SUDAH LEWAT.
+     *
+     * Null kalau tidak ada tanggalnya, atau kalau tagihannya sudah lunas —
+     * tanggal jatuh tempo pada tagihan yang sudah dibayar bukan peringatan,
+     * cuma catatan sejarah, dan menandainya merah membuat layar penuh merah
+     * yang tidak menuntut apa-apa.
+     */
+    public function getSisaTempoAttribute(): ?int
+    {
+        if ($this->jatuh_tempo === null || $this->kurang_bayar === null || $this->kurang_bayar <= 0) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays($this->jatuh_tempo->startOfDay(), false);
+    }
 
     public function biaya(): BelongsTo
     {

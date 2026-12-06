@@ -385,6 +385,11 @@ Route::prefix('v1')
         Route::post('/rab/{rab}/rekap/biaya/{biaya}', [RealisasiController::class, 'simpan']);
         // Banyak baris sekali jalan — "Simpan semua" di layar rekap.
         Route::post('/rab/{rab}/rekap/biaya-massal', [RealisasiController::class, 'simpanMassal']);
+        // Dokumen TAGIHAN vendor — invoice/penawaran. Beda arti dari bukti
+        // pembayaran: yang satu membuktikan uangnya keluar, yang satu
+        // membuktikan kenapa segitu.
+        Route::post('/rab/{rab}/rekap/biaya/{biaya}/dokumen', [RealisasiController::class, 'tambahDokumen']);
+        Route::delete('/rab/{rab}/rekap/biaya/{biaya}/dokumen', [RealisasiController::class, 'hapusDokumen']);
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/bayar', [RealisasiController::class, 'tambahBayar']);
         Route::post('/rab/{rab}/rekap/bayar/{bayar}/bukti', [RealisasiController::class, 'gantiBukti']);
         // Lembar TAMBAHAN, bukan pengganti: satu kali uang keluar bisa punya

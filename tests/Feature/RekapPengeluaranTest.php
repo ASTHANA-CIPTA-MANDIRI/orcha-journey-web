@@ -1678,3 +1678,108 @@ it('tidak mendaftar trip yang rekapnya sudah beres sepenuhnya', function () {
 
     expect(RekapRab::tunggakan()->firstWhere('kode', $rab->kode))->toBeNull();
 });
+
+/* ============ DOKUMEN TAGIHAN & JATUH TEMPO ============ */
+
+it('melampirkan invoice vendor pada tagihannya, terpisah dari bukti bayar', function () {
+    /*
+     | Bukti pembayaran membuktikan uangnya KELUAR; dokumen ini membuktikan
+     | kenapa segitu. Selama hanya ada yang pertama, angka tagihan di rekap
+     | tidak punya apa pun di belakangnya selain ingatan orang yang
+     | mengetiknya.
+     */
+    Storage::fake('rahasia');
+
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $r = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    RabRealisasiBayar::create([
+        'realisasi_id' => $r->id, 'jenis' => 'dp', 'nominal' => 2_000_000,
+        'bukti' => '/storage/bukti-bayar/transfer.webp',
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->post("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}/dokumen", [
+            'bukti_lain' => [UploadedFile::fake()->create('invoice.pdf', 90, 'application/pdf')],
+        ])->assertCreated();
+
+    $baris = RekapRab::untuk($rab->fresh())['baris'][0];
+
+    expect($baris['dokumen_jumlah'])->toBe(1)
+        ->and($baris['dokumen_jenis'])->toBe('pdf')
+        // Bukti pembayarannya TIDAK tersentuh: dua jalur, dua arti.
+        ->and($baris['bayar'][0]['bukti_jumlah'])->toBe(1)
+        ->and($baris['tanpa_bukti'])->toBe(0);
+});
+
+it('melepas lembar dokumen tanpa menghapus berkasnya', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    RabRealisasi::create([
+        'rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000,
+        'bukti' => '/storage/bukti-bayar/inv1.webp',
+        'bukti_lain' => ['/storage/bukti-bayar/inv2.webp'],
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->deleteJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}/dokumen",
+            ['jalur' => '/storage/bukti-bayar/inv2.webp'])
+        ->assertOk();
+
+    $r = RabRealisasi::firstOrFail();
+    expect($r->semua_bukti)->toHaveCount(1)
+        ->and(collect($r->bukti_riwayat)->first()['aksi'])->toBe('buang');
+});
+
+it('menghitung sisa hari jatuh tempo, dan diam kalau sudah lunas', function () {
+    /*
+     | Tanggal sendirian harus dihitung dulu di kepala sebelum artinya
+     | terasa. Dan tanggal pada tagihan yang SUDAH lunas bukan peringatan,
+     | cuma catatan sejarah — menandainya merah membuat layar penuh merah
+     | yang tidak menuntut apa-apa.
+     */
+    $rab = rabRekap();
+
+    $belum = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    RabRealisasi::create([
+        'rab_biaya_id' => $belum->id, 'tagihan' => 7_000_000,
+        'jatuh_tempo' => now()->subDays(3)->toDateString(),
+    ]);
+
+    $lunas = biayaRekap($rab, 'Bus', 3_000_000);
+    $rl = RabRealisasi::create([
+        'rab_biaya_id' => $lunas->id, 'tagihan' => 3_000_000,
+        'jatuh_tempo' => now()->subDays(10)->toDateString(),
+    ]);
+    RabRealisasiBayar::create(['realisasi_id' => $rl->id, 'jenis' => 'pelunasan', 'nominal' => 3_000_000]);
+
+    $baris = collect(RekapRab::untuk($rab->fresh())['baris']);
+
+    expect($baris->firstWhere('nama', 'Hotel Fave')['sisa_tempo'])->toBe(-3)
+        ->and($baris->firstWhere('nama', 'Bus')['sisa_tempo'])->toBeNull();
+
+    // Dan daftar tunggakan menghitungnya: satu-satunya hal di sana yang
+    // punya tenggat dari luar.
+    expect(RekapRab::tunggakan()->firstWhere('kode', $rab->kode)['lewat_tempo'])->toBe(1);
+});
+
+it('menyimpan jatuh tempo lewat jalur simpan baris maupun massal', function () {
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $bus = biayaRekap($rab, 'Bus', 3_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya/{$hotel->id}",
+            ['tagihan' => 7_000_000, 'jatuh_tempo' => '2026-12-20'])
+        ->assertOk();
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/biaya-massal", ['baris' => [
+            ['biaya_id' => $bus->id, 'tagihan' => 3_000_000, 'jatuh_tempo' => '2026-12-25'],
+        ]])->assertOk();
+
+    expect(RabRealisasi::where('rab_biaya_id', $hotel->id)->first()->jatuh_tempo->toDateString())
+        ->toBe('2026-12-20')
+        ->and(RabRealisasi::where('rab_biaya_id', $bus->id)->first()->jatuh_tempo->toDateString())
+        ->toBe('2026-12-25');
+});

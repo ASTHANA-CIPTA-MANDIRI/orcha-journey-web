@@ -104,6 +104,8 @@ class RealisasiController extends ApiController
             'tagihan' => ['present', 'nullable', 'integer', 'min:0', 'max:100000000000'],
             'pic' => ['sometimes', 'nullable', 'string', 'max:120'],
             'catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // Boleh kosong: sebagian vendor memang dibayar di tempat.
+            'jatuh_tempo' => ['sometimes', 'nullable', 'date'],
         ]);
 
         $realisasi = RabRealisasi::updateOrCreate(
@@ -144,6 +146,7 @@ class RealisasiController extends ApiController
             'baris.*.tagihan' => ['present', 'nullable', 'integer', 'min:0', 'max:100000000000'],
             'baris.*.pic' => ['sometimes', 'nullable', 'string', 'max:120'],
             'baris.*.catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'baris.*.jatuh_tempo' => ['sometimes', 'nullable', 'date'],
         ], [], ['baris' => 'daftar baris']);
 
         $milik = $rab->biaya()->pluck('id')->map(fn ($i) => (int) $i)->all();
@@ -157,7 +160,8 @@ class RealisasiController extends ApiController
         foreach ($data['baris'] as $b) {
             RabRealisasi::updateOrCreate(
                 ['rab_biaya_id' => (int) $b['biaya_id']],
-                array_intersect_key($b, array_flip(['tagihan', 'pic', 'catatan'])) + ['oleh' => $oleh],
+                array_intersect_key($b, array_flip(['tagihan', 'pic', 'catatan', 'jatuh_tempo']))
+                    + ['oleh' => $oleh],
             );
         }
 
@@ -168,6 +172,75 @@ class RealisasiController extends ApiController
         return response()->json([
             'data' => RekapRab::untuk($rab->fresh()),
             'pesan' => count($data['baris']).' baris disimpan.',
+        ]);
+    }
+
+    /**
+     * Melampirkan dokumen TAGIHAN vendor — invoice, penawaran, revisinya.
+     *
+     * Berbeda arti dari bukti pembayaran, dan karena itu jalurnya sendiri:
+     * bukti pembayaran membuktikan uangnya keluar, dokumen ini membuktikan
+     * kenapa segitu. Selama hanya ada yang pertama, angka tagihan di rekap
+     * tidak punya apa pun di belakangnya selain ingatan orang yang
+     * mengetiknya.
+     */
+    public function tambahDokumen(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
+    {
+        abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
+
+        $realisasi = RabRealisasi::firstOrCreate(
+            ['rab_biaya_id' => $biaya->id],
+            ['oleh' => $request->attributes->get('admin_pemanggil')],
+        );
+
+        $sisa = self::BATAS_BUKTI - count($realisasi->semua_bukti);
+
+        $request->validate([
+            'bukti_lain' => ['required', 'array', 'min:1', 'max:'.max($sisa, 0)],
+            'bukti_lain.*' => self::aturanBukti(),
+        ], [
+            'bukti_lain.required' => 'Pilih berkas dokumennya dulu.',
+            'bukti_lain.max' => $sisa < 1
+                ? 'Tagihan ini sudah memuat '.self::BATAS_BUKTI.' lembar dokumen — '
+                    .'lepas salah satu dulu.'
+                : 'Sisa tempatnya '.$sisa.' lembar lagi.',
+        ], ['bukti_lain' => 'dokumen tagihan']);
+
+        $realisasi->tambahBukti($this->simpanLembar($request));
+
+        $this->catat($request, 'tambah dokumen tagihan rab', [
+            'kode' => $rab->kode, 'biaya' => $biaya->nama,
+            'jumlah' => count($realisasi->fresh()->semua_bukti),
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Dokumen tagihan ditambahkan. Sekarang '
+                .count($realisasi->fresh()->semua_bukti).' lembar.',
+        ], 201);
+    }
+
+    /** Melepas satu lembar dokumen tagihan; berkasnya tetap di arsip. */
+    public function hapusDokumen(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
+    {
+        abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
+        abort_unless($biaya->realisasi !== null, 404);
+
+        $data = $request->validate(['jalur' => ['required', 'string', 'max:255']], [],
+            ['jalur' => 'lembar dokumen']);
+
+        abort_unless(
+            $biaya->realisasi->buangBukti($data['jalur'], $request->attributes->get('admin_pemanggil')),
+            404,
+        );
+
+        $this->catat($request, 'lepas dokumen tagihan rab', [
+            'kode' => $rab->kode, 'biaya' => $biaya->nama,
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Lembar dilepas. Berkasnya tetap tersimpan di arsip.',
         ]);
     }
 

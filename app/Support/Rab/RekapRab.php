@@ -190,6 +190,14 @@ class RekapRab
         ])).'.'.$akhiran;
     }
 
+    /** Nama berkas dokumen tagihan di folder unduhan admin. */
+    private static function namaDokumen(RabBiaya $b, int $lembar, string $jalur): string
+    {
+        $akhiran = pathinfo($jalur, PATHINFO_EXTENSION) ?: 'webp';
+
+        return implode('-', array_filter(['tagihan', Str::slug($b->nama), 'lembar', $lembar])).'.'.$akhiran;
+    }
+
     /** 'pdf' atau 'gambar' — dipakai lemon untuk memilih rupa ubinnya. */
     private static function jenisBerkas(?string $jalur): ?string
     {
@@ -274,6 +282,35 @@ class RekapRab
              */
             'oleh' => $realisasi?->oleh,
             'diperbarui_teks' => $realisasi?->updated_at?->locale('id')->translatedFormat('j M Y'),
+            /*
+             | DOKUMEN tagihannya — invoice atau penawaran vendor. Bukti
+             | pembayaran membuktikan uangnya keluar; dokumen inilah yang
+             | membuktikan KENAPA segitu. Tanpa ia, yang tersisa cuma angka
+             | yang diketik orang.
+             */
+            'dokumen' => BerkasRahasia::tautan($realisasi?->bukti),
+            'dokumen_unduh' => $realisasi?->bukti
+                ? BerkasRahasia::unduhan($realisasi->bukti, self::namaDokumen($b, 1, $realisasi->bukti))
+                : null,
+            'dokumen_jenis' => self::jenisBerkas($realisasi?->bukti),
+            'dokumen_lain' => collect($realisasi?->bukti_lain ?? [])
+                ->values()
+                ->map(fn ($jalur, $i) => [
+                    'jalur' => $jalur,
+                    'tautan' => BerkasRahasia::tautan($jalur),
+                    'unduh' => BerkasRahasia::unduhan($jalur, self::namaDokumen($b, $i + 2, $jalur)),
+                    'jenis' => self::jenisBerkas($jalur),
+                    'urutan' => $i + 2,
+                ])->all(),
+            'dokumen_jumlah' => count($realisasi?->semua_bukti ?? []),
+            /*
+             | Jatuh tempo, dan SISA HARINYA. Tanggal sendirian harus
+             | dihitung dulu di kepala sebelum artinya terasa; sisa hari
+             | menuntut tindakan. Negatif berarti sudah lewat.
+             */
+            'jatuh_tempo' => $realisasi?->jatuh_tempo?->toDateString(),
+            'jatuh_tempo_teks' => $realisasi?->jatuh_tempo?->locale('id')->translatedFormat('j M Y'),
+            'sisa_tempo' => $realisasi?->sisa_tempo,
             'tanpa_bukti' => $realisasi?->tanpa_bukti ?? 0,
             'bayar' => $realisasi
                 ? $realisasi->bayar->map(fn ($p) => [
@@ -462,6 +499,12 @@ class RekapRab
                  */
                 $kurang = (int) $rab->biaya->sum(fn (RabBiaya $b) => (int) ($b->realisasi?->kurang_bayar ?? 0));
                 $tanpaBukti = (int) $rab->biaya->sum(fn (RabBiaya $b) => (int) ($b->realisasi?->tanpa_bukti ?? 0));
+                // Tagihan yang jatuh temponya SUDAH lewat dan belum lunas.
+                // Yang paling mendesak di daftar ini, dan satu-satunya yang
+                // punya tenggat dari luar.
+                $lewatTempo = $rab->biaya->filter(
+                    fn (RabBiaya $b) => ($b->realisasi?->sisa_tempo ?? 1) < 0,
+                )->count();
                 $hari = $rab->tanggal_mulai ? (int) $rab->tanggal_mulai->diffInDays(now()) : null;
 
                 return [
@@ -480,6 +523,7 @@ class RekapRab
                     'kurang_bayar' => $kurang,
                     'kurang_bayar_teks' => RincianBiaya::rupiah(abs($kurang)),
                     'tanpa_bukti' => $tanpaBukti,
+                    'lewat_tempo' => $lewatTempo,
                     'lengkap' => $total > 0 && $sudah === $total,
                 ];
             })
