@@ -289,6 +289,10 @@ class RekapRab
              | yang diketik orang.
              */
             'dokumen' => BerkasRahasia::tautan($realisasi?->bukti),
+            // Jalur mentahnya ikut dikirim: itu yang dipakai lemon saat
+            // melepas lembar UTAMA. Alamat bertanda tangan tidak bisa
+            // dipakai menunjuk berkas — ia berubah tiap kali dibuat.
+            'dokumen_jalur' => $realisasi?->bukti,
             'dokumen_unduh' => $realisasi?->bukti
                 ? BerkasRahasia::unduhan($realisasi->bukti, self::namaDokumen($b, 1, $realisasi->bukti))
                 : null,
