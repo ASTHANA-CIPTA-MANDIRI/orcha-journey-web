@@ -1181,3 +1181,99 @@ it('mengosongkan tagihan lewat jalur massal mengembalikan baris ke belum direkap
 
     expect(RabRealisasi::where('rab_biaya_id', $hotel->id)->first()->tagihan)->toBeNull();
 });
+
+/* ================ MENGUBAH YANG SUDAH TERCATAT ================ */
+
+it('mengubah nominal pembayaran tanpa menyentuh buktinya', function () {
+    /*
+     | Sebelum jalur ini ada, satu digit salah ketik hanya bisa diperbaiki
+     | dengan menghapus pembayarannya — dan buktinya ikut lepas, jadi seluruh
+     | kwitansinya harus diunggah ulang. Yang terjadi di lapangan: angkanya
+     | dibiarkan salah.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+    $realisasi = RabRealisasi::create(['rab_biaya_id' => $hotel->id, 'tagihan' => 7_000_000]);
+    $bayar = RabRealisasiBayar::create([
+        'realisasi_id' => $realisasi->id, 'jenis' => 'dp',
+        'nominal' => 5_000_000, 'tanggal' => '2026-11-02',
+        'bukti' => '/storage/bukti-bayar/a.webp',
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->patchJson("/api/v1/rab/{$rab->id}/rekap/bayar/{$bayar->id}", [
+            'jenis' => 'pelunasan', 'nominal' => 7_000_000, 'catatan' => 'salah ketik',
+        ])->assertOk();
+
+    $bayar->refresh();
+    expect($bayar->nominal)->toBe(7_000_000)
+        ->and($bayar->jenis)->toBe('pelunasan')
+        ->and($bayar->catatan)->toBe('salah ketik')
+        // Buktinya tidak ikut diarsipkan: mengganti lembar punya jalur
+        // sendiri, dan menumpangkannya di sini membuat "perbaiki nominal"
+        // diam-diam juga berarti "arsipkan bukti".
+        ->and($bayar->bukti)->toBe('/storage/bukti-bayar/a.webp')
+        ->and($bayar->bukti_riwayat)->toBeEmpty();
+});
+
+it('menolak mengubah pembayaran milik RAB lain', function () {
+    $rab = rabRekap();
+    $lain = rabRekap();
+    $biaya = biayaRekap($lain, 'Hotel RAB lain', 5_000_000);
+    $realisasi = RabRealisasi::create(['rab_biaya_id' => $biaya->id, 'tagihan' => 5_000_000]);
+    $bayar = RabRealisasiBayar::create([
+        'realisasi_id' => $realisasi->id, 'jenis' => 'dp', 'nominal' => 1_000_000,
+    ]);
+
+    $this->withHeaders(kepalaRekap())
+        ->patchJson("/api/v1/rab/{$rab->id}/rekap/bayar/{$bayar->id}", [
+            'jenis' => 'dp', 'nominal' => 999,
+        ])->assertNotFound();
+
+    expect($bayar->fresh()->nominal)->toBe(1_000_000);
+});
+
+it('mengubah pengeluaran luar RAB menggeser tagihan, bukan modal rencana', function () {
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->postJson("/api/v1/rab/{$rab->id}/rekap/luar", [
+            'nama' => 'Ban bocor', 'kategori' => 'lainnya', 'nominal' => 350_000,
+        ])->assertCreated();
+
+    $luar = RabBiaya::where('di_luar_rab', true)->firstOrFail();
+
+    $this->withHeaders(kepalaRekap())
+        ->patchJson("/api/v1/rab/{$rab->id}/rekap/luar/{$luar->id}", [
+            'nama' => 'Ban bocor + tambal', 'kategori' => 'transportasi', 'nominal' => 420_000,
+        ])->assertOk();
+
+    $luar->refresh();
+    expect($luar->nama)->toBe('Ban bocor + tambal')
+        ->and($luar->kategori)->toBe('transportasi')
+        // Harga satuannya TETAP nol: itu yang menjaga modal rencana tidak
+        // bergeser sedikit pun oleh pengeluaran yang tak pernah ada di RAB.
+        ->and((int) $luar->harga_satuan)->toBe(0)
+        ->and(RabRealisasi::where('rab_biaya_id', $luar->id)->first()->tagihan)->toBe(420_000);
+
+    $rekap = RekapRab::untuk($rab->fresh());
+    expect($rekap['rab_total'])->toBe(8_000_000);
+});
+
+it('menolak mengubah baris RAB biasa lewat jalur pengeluaran luar RAB', function () {
+    /*
+     | Baris RAB yang sebenarnya diubah di layar penyusun. Mengubahnya dari
+     | rekap berarti menggeser penawaran yang sudah ditandatangani pelanggan
+     | dari tempat yang tidak memperlihatkan akibatnya.
+     */
+    $rab = rabRekap();
+    $hotel = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->withHeaders(kepalaRekap())
+        ->patchJson("/api/v1/rab/{$rab->id}/rekap/luar/{$hotel->id}", [
+            'nama' => 'Hotel yang diam-diam diubah', 'kategori' => 'akomodasi', 'nominal' => 1,
+        ])->assertNotFound();
+
+    expect($hotel->fresh()->nama)->toBe('Hotel Fave');
+});

@@ -218,6 +218,107 @@ class RealisasiController extends ApiController
         ], 201);
     }
 
+    /**
+     * Mengubah pembayaran yang sudah tercatat.
+     *
+     * Sebelum jalur ini ada, satu digit yang salah ketik hanya bisa
+     * diperbaiki dengan MENGHAPUS pembayarannya lalu mengetik ulang — dan
+     * karena berkas buktinya ikut lepas dari baris yang dihapus, seluruh
+     * kwitansinya harus diunggah ulang. Yang terjadi di lapangan: angkanya
+     * dibiarkan salah.
+     *
+     * Buktinya sengaja TIDAK disentuh di sini. Mengganti lembar punya
+     * jalurnya sendiri yang mengarsipkan yang lama; menumpangkannya di sini
+     * membuat "perbaiki nominal" diam-diam juga berarti "arsipkan bukti".
+     */
+    public function ubahBayar(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
+    {
+        abort_unless((int) $bayar->realisasi->biaya->rab_id === (int) $rab->id, 404);
+
+        $data = $request->validate([
+            'jenis' => ['required', Rule::in(array_keys(config('orcha.rab.realisasi_jenis')))],
+            // SELALU positif; refund adalah jenis tersendiri, bukan nominal
+            // negatif. Alasannya di tambahBayar().
+            'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'tanggal' => ['sometimes', 'nullable', 'date'],
+            'catatan' => ['sometimes', 'nullable', 'string', 'max:300'],
+        ], [], ['nominal' => 'nominal']);
+
+        $sebelum = $bayar->jenis_label.' '.RincianBiaya::rupiah($bayar->nominal);
+
+        $bayar->update([
+            'jenis' => $data['jenis'],
+            'nominal' => (int) $data['nominal'],
+            'tanggal' => $data['tanggal'] ?? $bayar->tanggal?->toDateString(),
+            'catatan' => array_key_exists('catatan', $data) ? $data['catatan'] : $bayar->catatan,
+        ]);
+
+        /*
+         | Nilai LAMA ikut dicatat, bukan cuma yang baru.
+         |
+         | Pertanyaan yang muncul saat uangnya dipersoalkan selalu "dulu
+         | tertulis berapa", dan jejak yang hanya memuat keadaan akhir tidak
+         | bisa menjawabnya.
+         */
+        $this->catat($request, 'ubah bayar vendor rab', [
+            'kode' => $rab->kode, 'bayar_id' => $bayar->id,
+            'dari' => $sebelum,
+            'ke' => $bayar->jenis_label.' '.RincianBiaya::rupiah($bayar->nominal),
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pembayaran diperbarui jadi '.$bayar->jenis_label.' '
+                .RincianBiaya::rupiah($bayar->nominal).'.',
+        ]);
+    }
+
+    /**
+     * Mengubah pengeluaran tak terduga yang sudah tercatat.
+     *
+     * Nominalnya hidup di `tagihan` realisasi, bukan di harga satuan biaya —
+     * harga satuan baris di luar RAB SELALU nol, dan itu yang menjaga modal
+     * rencana tidak bergeser sedikit pun. Mengubahnya di sini berarti
+     * mengubah tagihan, bukan rencana.
+     */
+    public function ubahLuar(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
+    {
+        abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
+        // Baris RAB yang sebenarnya diubah di layar penyusun: mengubahnya
+        // dari rekap berarti menggeser penawaran dari tempat yang tidak
+        // memperlihatkan akibatnya.
+        abort_unless((bool) $biaya->di_luar_rab, 404);
+
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'kategori' => ['required', Rule::in(array_keys(config('orcha.rab.kategori', [])))],
+            'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'pic' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ], [], ['nama' => 'nama pengeluaran', 'nominal' => 'nominal']);
+
+        $biaya->update(['nama' => trim($data['nama']), 'kategori' => $data['kategori']]);
+
+        RabRealisasi::updateOrCreate(
+            ['rab_biaya_id' => $biaya->id],
+            [
+                'tagihan' => (int) $data['nominal'],
+                'pic' => $data['pic'] ?? null,
+                'catatan' => $data['catatan'] ?? null,
+                'oleh' => $request->attributes->get('admin_pemanggil'),
+            ],
+        );
+
+        $this->catat($request, 'ubah pengeluaran luar rab', [
+            'kode' => $rab->kode, 'nama' => $biaya->nama, 'nominal' => (int) $data['nominal'],
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pengeluaran "'.$biaya->nama.'" diperbarui.',
+        ]);
+    }
+
     /** Mengganti bukti sebuah pembayaran; yang lama diarsipkan. */
     public function gantiBukti(Rab $rab, RabRealisasiBayar $bayar, Request $request): JsonResponse
     {
