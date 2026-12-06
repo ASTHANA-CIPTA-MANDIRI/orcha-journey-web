@@ -694,3 +694,116 @@ it('pengeluaran di luar RAB tidak berpenjelasan "Rp 0 ×", dan kategorinya mengh
     expect($lainnya['di_luar_rab'])->toBe(1)
         ->and($akomodasi['di_luar_rab'])->toBe(0);
 });
+
+/* --- pengeluaran luar RAB: pembayaran & kwitansinya sekalian --- */
+
+it('mencatat pembayaran beserta kwitansinya dalam satu langkah', function () {
+    /*
+     | Uang tak terduga hampir selalu SUDAH keluar saat dicatat — sering
+     | tunai, sering dari kantong orang. Memaksa dua langkah membuat langkah
+     | kedua terlupa, dan barisnya menggantung sebagai kurang bayar pada uang
+     | yang sebenarnya sudah lunas di tempat.
+     */
+    $rab = rabRekap();
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor di Sapuangin',
+        'kategori' => 'lainnya',
+        'nominal' => 350_000,
+        'bayar_jenis' => 'pelunasan',
+        'bayar_nominal' => 350_000,
+        'bayar_tanggal' => '2026-11-03',
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $bayar = RabRealisasiBayar::first();
+
+    expect($bayar)->not->toBeNull()
+        ->and($bayar->jenis)->toBe('pelunasan')
+        ->and($bayar->nominal)->toBe(350_000)
+        ->and($bayar->tanggal->toDateString())->toBe('2026-11-03')
+        ->and($bayar->bukti)->not->toBeNull();
+
+    $r = RekapRab::untuk($rab->fresh());
+    $luar = collect($r['baris'])->firstWhere('di_luar_rab', true);
+
+    // Dan barisnya langsung LUNAS, bukan menggantung kurang bayar.
+    expect($luar['dibayar'])->toBe(350_000)
+        ->and($luar['kurang_bayar'])->toBe(0)
+        ->and($luar['lunas'])->toBeTrue()
+        ->and($r['kurang_bayar'])->toBe(0);
+});
+
+it('mencatat DP yang baru sebagian, sisanya tetap terbaca sebagai kurang bayar', function () {
+    $rab = rabRekap();
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Sewa perahu dadakan',
+        'kategori' => 'transportasi',
+        'nominal' => 1_000_000,
+        'bayar_jenis' => 'dp',
+        'bayar_nominal' => 400_000,
+    ], kepalaRekap())->assertCreated();
+
+    $r = RekapRab::untuk($rab->fresh());
+    $luar = collect($r['baris'])->firstWhere('di_luar_rab', true);
+
+    expect($luar['dibayar'])->toBe(400_000)
+        ->and($luar['kurang_bayar'])->toBe(600_000)
+        ->and($luar['lunas'])->toBeFalse()
+        // Bukti boleh menyusul — yang belum berbukti DISEBUT, bukan ditolak.
+        ->and($r['bayar_tanpa_bukti'])->toBe(1);
+});
+
+it('pembayaran boleh tanpa kwitansi, tetapi kwitansi tidak boleh tanpa pembayaran', function () {
+    $rab = rabRekap();
+
+    // Tanpa kwitansi: diterima. Fotonya mungkin masih di ponsel orang lain.
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Parkir dadakan', 'kategori' => 'lainnya', 'nominal' => 50_000,
+        'bayar_jenis' => 'pelunasan', 'bayar_nominal' => 50_000,
+    ], kepalaRekap())->assertCreated();
+
+    /*
+     | Sebaliknya ditolak: selembar bukti tanpa pembayaran yang dibuktikannya
+     | tidak punya tempat tinggal, dan tidak akan pernah terlihat lagi di
+     | layar mana pun.
+     */
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Tip porter', 'kategori' => 'lainnya', 'nominal' => 50_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertStatus(422)->assertJsonValidationErrors('bayar_nominal');
+});
+
+it('menolak refund sebagai pembayaran pertama sebuah pengeluaran', function () {
+    /*
+     | Uang yang baru saja keluar tidak bisa sekaligus kembali. Kalau
+     | vendornya mengembalikan sebagian, itu peristiwa KEDUA — dicatat lewat
+     | panel bayar barisnya, bukan saat pengeluarannya lahir.
+     */
+    $rab = rabRekap();
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor', 'kategori' => 'lainnya', 'nominal' => 350_000,
+        'bayar_jenis' => 'refund', 'bayar_nominal' => 350_000,
+    ], kepalaRekap())->assertStatus(422)->assertJsonValidationErrors('bayar_jenis');
+
+    expect(RabRealisasiBayar::count())->toBe(0);
+});
+
+it('pengeluaran berikut pembayarannya TETAP tidak menggeser satu angka pun di rencana', function () {
+    // Penjaga yang sama seperti tanpa pembayaran — sekarang dengan uang yang
+    // benar-benar berpindah, jalur yang paling mungkin menyentuh rencana.
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $sebelum = HitungRab::ringkas($rab->fresh());
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor', 'kategori' => 'lainnya', 'nominal' => 350_000,
+        'bayar_jenis' => 'pelunasan', 'bayar_nominal' => 350_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    expect(HitungRab::ringkas($rab->fresh()))->toEqual($sebelum);
+});

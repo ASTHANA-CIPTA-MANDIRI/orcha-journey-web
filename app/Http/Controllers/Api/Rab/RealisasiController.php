@@ -213,9 +213,57 @@ class RealisasiController extends ApiController
             'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
             'pic' => ['sometimes', 'nullable', 'string', 'max:120'],
             'catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
-        ], [], [
+
+            /*
+             | Pembayarannya BOLEH ikut dicatat sekalian, beserta kwitansinya.
+             |
+             | Uang tak terduga hampir selalu sudah keluar saat dicatat —
+             | sering tunai, sering dari kantong orang. Memaksa dua langkah
+             | (catat pengeluaran, lalu buka panel bayar) membuat langkah
+             | kedua terlupa, dan barisnya menggantung sebagai "kurang bayar"
+             | pada uang yang sebenarnya sudah lunas di tempat.
+             |
+             | Refund TIDAK termasuk pilihan: uang yang baru saja keluar tidak
+             | bisa sekaligus kembali. Kalau vendornya mengembalikan sebagian,
+             | itu peristiwa kedua — dicatat lewat panel bayar barisnya.
+             */
+            /*
+             | TANPA 'sometimes', dan itu bukan kelalaian.
+             |
+             | 'sometimes' berarti "lewati seluruh aturan medan ini kalau
+             | kuncinya tidak dikirim" — termasuk required_with-nya. Medan
+             | yang hilang justru keadaan yang hendak ditangkap di sini, jadi
+             | 'sometimes' membuat penjaganya tidak pernah berbunyi.
+             | 'nullable' sendirian sudah membolehkan kosong.
+             */
+            'bayar_jenis' => ['nullable', 'required_with:bayar_nominal',
+                Rule::in(array_diff(array_keys(config('orcha.rab.realisasi_jenis', [])), ['refund']))],
+            /*
+             | Nominalnya wajib begitu ADA jenis pembayaran ATAU ada kwitansi.
+             |
+             | Kebalikannya tidak berlaku: buktinya sendiri tetap boleh
+             | kosong. Pembayaran yang sudah terjadi harus bisa dicatat walau
+             | fotonya masih di ponsel orang lain — prinsip yang sama dengan
+             | panel bayar, dan yang belum berbukti sudah DISEBUT di layar
+             | jadi ia tidak hilang diam-diam.
+             |
+             | Tetapi kwitansi TANPA pembayaran ditolak: selembar bukti tanpa
+             | pembayaran yang dibuktikannya tidak punya tempat tinggal, dan
+             | tidak akan pernah terlihat lagi di layar mana pun.
+             */
+            'bayar_nominal' => ['nullable', 'required_with:bayar_jenis,bukti',
+                'integer', 'min:1', 'max:100000000000'],
+            'bayar_tanggal' => ['sometimes', 'nullable', 'date'],
+            'bukti' => ['sometimes', 'nullable', 'image', 'max:4096'],
+        ], [
+            'bayar_nominal.required_with' => 'Sebutkan berapa yang dibayar — kwitansi '
+                .'menempel pada pembayaran, bukan pada pengeluarannya.',
+        ], [
             'nama' => 'nama pengeluaran',
             'nominal' => 'nominal',
+            'bayar_jenis' => 'jenis pembayaran',
+            'bayar_nominal' => 'nominal yang dibayar',
+            'bukti' => 'kwitansi',
         ]);
 
         $biaya = RabBiaya::create([
@@ -230,7 +278,7 @@ class RealisasiController extends ApiController
             'di_luar_rab' => true,
         ]);
 
-        RabRealisasi::create([
+        $realisasi = RabRealisasi::create([
             'rab_biaya_id' => $biaya->id,
             'tagihan' => $data['nominal'],
             'pic' => $data['pic'] ?? null,
@@ -238,13 +286,48 @@ class RealisasiController extends ApiController
             'oleh' => $request->attributes->get('admin_pemanggil'),
         ]);
 
+        $bayar = null;
+
+        if (! empty($data['bayar_nominal'])) {
+            $bayar = RabRealisasiBayar::create([
+                'realisasi_id' => $realisasi->id,
+                'jenis' => $data['bayar_jenis'],
+                'nominal' => (int) $data['bayar_nominal'],
+                'tanggal' => $data['bayar_tanggal'] ?? now()->toDateString(),
+                'oleh' => $request->attributes->get('admin_pemanggil'),
+            ]);
+
+            if ($request->hasFile('bukti')) {
+                // Jalur yang sama dengan bukti pelanggan: cakram rahasia, di
+                // luar disk publik. Kwitansi memuat nama dan sering nominal.
+                $bayar->update(['bukti' => GambarWebp::simpan($request->file('bukti'), 'bukti-bayar')]);
+            }
+        }
+
         $this->catat($request, 'tambah pengeluaran luar rab', [
             'kode' => $rab->kode, 'nama' => $biaya->nama, 'nominal' => $data['nominal'],
+            'dibayar' => $bayar?->nominal,
         ]);
+
+        /*
+         | Pesannya menyebut apa yang BELUM beres, bukan cuma "tersimpan".
+         |
+         | Pengeluaran yang tercatat tanpa pembayaran menggantung sebagai
+         | kurang bayar pada uang yang mungkin sudah lunas di tempat — dan
+         | yang mengetiknya adalah satu-satunya orang yang masih tahu
+         | jawabannya pada detik itu.
+         */
+        $pesan = 'Pengeluaran di luar RAB dicatat. Ia menurunkan untung nyata, bukan mengubah penawaran.';
+
+        if ($bayar && ! $bayar->bukti) {
+            $pesan = 'Pengeluaran & pembayarannya dicatat — kwitansinya belum diunggah.';
+        } elseif ($bayar) {
+            $pesan = 'Pengeluaran & pembayarannya dicatat beserta kwitansinya.';
+        }
 
         return response()->json([
             'data' => RekapRab::untuk($rab->fresh()),
-            'pesan' => 'Pengeluaran di luar RAB dicatat. Ia menurunkan untung nyata, bukan mengubah penawaran.',
+            'pesan' => $pesan,
         ], 201);
     }
 
