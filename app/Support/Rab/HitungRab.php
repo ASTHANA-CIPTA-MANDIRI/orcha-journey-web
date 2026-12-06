@@ -149,6 +149,28 @@ class HitungRab
     }
 
     /**
+     * Baris biaya yang memang bagian dari RENCANA.
+     *
+     * Pengeluaran tak terduga (di_luar_rab) tinggal di tabel biaya yang sama
+     * supaya ikut memakai perkakas rekap yang sudah ada — tagihan, PIC,
+     * pembayaran, bukti. Tetapi ia BUKAN rencana: ia muncul sesudah trip
+     * jalan, dan penawaran yang sudah disetujui pelanggan tidak boleh
+     * berubah karenanya.
+     *
+     * Harga satuannya selalu nol, jadi sekalipun ada tempat yang lupa
+     * memanggil penolong ini tidak ada satu rupiah pun yang bergeser. Yang
+     * dijaga di sini bukan angkanya, melainkan DAFTARNYA: tanpa saringan ini
+     * "Ban bocor" ikut berdiri di tabel biaya RAB, ikut masuk PDF internal,
+     * dan ikut dituduh peringatan "harga masih Rp 0".
+     *
+     * @return Collection<int, RabBiaya>
+     */
+    private static function biayaRencana(Rab $rab)
+    {
+        return $rab->biaya->where('di_luar_rab', false);
+    }
+
+    /**
      * Modal pada jumlah peserta tertentu — BUKAN modal dibagi rata.
      *
      * Biaya tetapnya sendiri ikut berubah saat jumlahnya berubah: peserta
@@ -166,7 +188,7 @@ class HitungRab
         $variabel = 0;
         $tetap = 0;
 
-        foreach ($rab->biaya as $b) {
+        foreach (self::biayaRencana($rab) as $b) {
             $sub = self::subtotal($b, $bayangan);
 
             if (self::variabel($b->satuan)) {
@@ -443,7 +465,7 @@ class HitungRab
 
         $hasil = [];
 
-        foreach ($rab->biaya as $b) {
+        foreach (self::biayaRencana($rab) as $b) {
             /*
              | Tiket terusan dipakai di SEMUA hari destinasinya.
              |
@@ -550,7 +572,7 @@ class HitungRab
     {
         $perjalanan = max(0, (int) $rab->jumlah_malam);
 
-        $menginap = $rab->biaya->where('satuan', 'kamar_malam');
+        $menginap = self::biayaRencana($rab)->where('satuan', 'kamar_malam');
 
         /*
          | Tidak ada baris menginap sama sekali = tidak ada yang bisa
@@ -587,7 +609,7 @@ class HitungRab
         $hariHarga = new HargaHari($rab);
         $hariBiaya = self::hariPerBiaya($rab);
 
-        $baris = $rab->biaya->map(function (RabBiaya $b) use ($rab, $hariHarga, $hariBiaya) {
+        $baris = self::biayaRencana($rab)->map(function (RabBiaya $b) use ($rab, $hariHarga, $hariBiaya) {
             $subtotal = self::subtotal($b, $rab);
 
             // Aturannya di RabBiaya, bukan di sini: tombol "Pakai harga
@@ -1006,7 +1028,7 @@ class HitungRab
              | yang tidak menyebut baris mana tidak akan.
              */
             'musim_belum_diisi' => $hariHarga->belumPunyaHargaMusim(
-                $rab->biaya->map(fn (RabBiaya $b) => $b->master)->filter()->unique('id'),
+                self::biayaRencana($rab)->map(fn (RabBiaya $b) => $b->master)->filter()->unique('id'),
             ),
             /*
              | Musim yang memuat tanggal BERANGKAT perjalanan ini.

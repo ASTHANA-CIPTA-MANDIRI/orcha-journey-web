@@ -4,6 +4,7 @@ use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\RabRealisasi;
 use App\Models\Rab\RabRealisasiBayar;
+use App\Support\Rab\HitungRab;
 use App\Support\Rab\RekapRab;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -267,6 +268,167 @@ it('mengirim bukti sebagai alamat bertanda tangan, bukan jalur cakram', function
     $this->get($tautan)->assertOk();
 });
 
+/* ============ PENGELUARAN TAK TERDUGA DI LUAR RAB ============ */
+
+it('pengeluaran di luar RAB TIDAK menggeser satu angka pun di rencana', function () {
+    /*
+     | INI UJI YANG PALING PENTING DI BERKAS INI.
+     |
+     | Sebelum ada jalur ini, satu-satunya cara mencatat ban bocor adalah
+     | menambahkannya ke RAB — yang menaikkan modal rencana, menggeser untung
+     | rencana, dan membuat penawaran yang SUDAH DISETUJUI pelanggan terbaca
+     | berbeda dari yang ditandatangani.
+     |
+     | Yang dibandingkan karena itu bukan satu-dua angka, melainkan SELURUH
+     | keluaran HitungRab sebelum dan sesudah pengeluaran itu dicatat. Apa
+     | pun yang bergeser akan berbunyi di sini, termasuk yang belum terpikir
+     | saat uji ini ditulis.
+     */
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $sebelum = HitungRab::ringkas($rab->fresh());
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor di Sapuangin',
+        'kategori' => 'lainnya',
+        'nominal' => 350_000,
+        'pic' => 'Hanifah',
+    ], kepalaRekap())->assertCreated();
+
+    $sesudah = HitungRab::ringkas($rab->fresh());
+
+    expect($sesudah)->toEqual($sebelum);
+});
+
+it('mencatat pengeluaran di luar RAB dengan RAB nol dan tagihan sebesar uangnya', function () {
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor di Sapuangin',
+        'kategori' => 'lainnya',
+        'nominal' => 350_000,
+        'pic' => 'Hanifah',
+        'catatan' => 'Dibayar tunai di bengkel, nota difoto',
+    ], kepalaRekap())->assertCreated();
+
+    $rekap = RekapRab::untuk($rab->fresh());
+    $baris = collect($rekap['baris'])->firstWhere('nama', 'Ban bocor di Sapuangin');
+
+    expect($baris)->not->toBeNull();
+    expect($baris['di_luar_rab'])->toBeTrue();
+    expect($baris['rab'])->toBe(0);
+    expect($baris['tagihan'])->toBe(350_000);
+    expect($baris['pic'])->toBe('Hanifah');
+    expect($baris['catatan'])->toBe('Dibayar tunai di bengkel, nota difoto');
+    // Langsung terhitung direkap: ia dicatat justru KARENA uangnya keluar.
+    expect($baris['sudah_direkap'])->toBeTrue();
+
+    /*
+     | Tidak punya "hemat" sendiri: RAB-nya nol, jadi selisih per barisnya
+     | akan selalu sebesar tagihannya dan terbaca sebagai pemborosan di tiap
+     | baris. Yang benar menyebutnya sekali, di total.
+     */
+    expect($baris['hemat'])->toBeNull();
+});
+
+it('pengeluaran di luar RAB menurunkan untung nyata, bukan untung rencana', function () {
+    /*
+     | Pembedaan yang jadi seluruh guna fitur ini. Untung RENCANA adalah
+     | angka yang dipakai menawar dan sudah disepakati — ia tidak boleh
+     | bergerak. Untung NYATA bergerak, karena uangnya memang keluar.
+     */
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    RabRealisasi::create(['rab_biaya_id' => $b->id, 'tagihan' => 8_000_000]);
+
+    $sebelum = RekapRab::untuk($rab->fresh());
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Parkir dadakan',
+        'kategori' => 'transportasi',
+        'nominal' => 150_000,
+    ], kepalaRekap())->assertCreated();
+
+    $sesudah = RekapRab::untuk($rab->fresh());
+
+    expect($sesudah['rab_total'])->toBe($sebelum['rab_total']);
+    expect($sesudah['untung_rencana'])->toBe($sebelum['untung_rencana']);
+
+    // Yang bergerak: tagihan, untung nyata, hemat, dan utang ke vendor.
+    expect($sesudah['tagihan_total'])->toBe($sebelum['tagihan_total'] + 150_000);
+    expect($sesudah['untung_nyata'])->toBe($sebelum['untung_nyata'] - 150_000);
+    expect($sesudah['hemat'])->toBe($sebelum['hemat'] - 150_000);
+    expect($sesudah['kurang_bayar'])->toBe($sebelum['kurang_bayar'] + 150_000);
+});
+
+it('pengeluaran di luar RAB tidak berdiri di tabel biaya RAB', function () {
+    /*
+     | Tabel biaya di layar penyusun adalah RENCANA. "Ban bocor" yang berdiri
+     | di sana dengan harga Rp 0 juga akan dituduh peringatan "harga masih
+     | Rp 0" — peringatan yang dirancang menangkap item wajib yang lupa
+     | diisi harganya, dan yang jadi tidak berguna begitu ia berbunyi untuk
+     | baris yang memang seharusnya nol.
+     */
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor di Sapuangin',
+        'kategori' => 'lainnya',
+        'nominal' => 350_000,
+    ], kepalaRekap())->assertCreated();
+
+    $r = HitungRab::ringkas($rab->fresh());
+
+    expect(collect($r['baris'])->pluck('nama'))->not->toContain('Ban bocor di Sapuangin');
+    expect($r['harga_nol'])->not->toContain('Ban bocor di Sapuangin');
+});
+
+it('menolak pengeluaran di luar RAB bernominal nol', function () {
+    /*
+     | Berbeda dari tagihan baris RAB — yang boleh kosong, artinya "belum
+     | diperiksa". Pengeluaran tak terduga tidak punya keadaan itu.
+     */
+    $rab = rabRekap();
+
+    $this->postJson('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Entah apa',
+        'kategori' => 'lainnya',
+        'nominal' => 0,
+    ], kepalaRekap())->assertStatus(422);
+
+    expect(RabBiaya::count())->toBe(0);
+});
+
+it('menghapus pengeluaran di luar RAB, tetapi menolak menghapus baris RAB', function () {
+    /*
+     | Baris RAB yang sebenarnya dihapus lewat layar penyusun. Menghapusnya
+     | dari rekap berarti mengubah penawaran dari tempat yang tidak
+     | memperlihatkan akibatnya.
+     */
+    $rab = rabRekap();
+    $rencana = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Tip porter',
+        'kategori' => 'lainnya',
+        'nominal' => 100_000,
+    ], kepalaRekap())->assertCreated();
+
+    $luar = RabBiaya::where('di_luar_rab', true)->firstOrFail();
+
+    $this->delete('/api/v1/rab/'.$rab->id.'/rekap/luar/'.$rencana->id, [], kepalaRekap())
+        ->assertNotFound();
+    expect(RabBiaya::find($rencana->id))->not->toBeNull();
+
+    $this->delete('/api/v1/rab/'.$rab->id.'/rekap/luar/'.$luar->id, [], kepalaRekap())
+        ->assertOk();
+    expect(RabBiaya::find($luar->id))->toBeNull();
+});
+
 it('biaya lain-lain ikut terbaca di rekap seperti biaya lain', function () {
     /*
      | Biaya yang ditambahkan manual dari jendela "Biaya lain-lain" bukan
@@ -484,4 +646,51 @@ it('rekap ikut terhapus saat baris biayanya dihapus', function () {
 
     expect(RabRealisasi::count())->toBe(0);
     expect(RabRealisasiBayar::count())->toBe(0, 'pembayaran ikut lewat cascade');
+});
+
+it('mengirim daftar kategori bersama rekapnya, supaya borang lemon tidak memanggil katalog', function () {
+    /*
+     | Borang "pengeluaran di luar RAB" butuh daftar kategori. Tanpa daftar
+     | itu di muatan rekap, lemon harus memanggil /rab/katalog — yang
+     | membawa seluruh master harga, vendor, dan destinasi — hanya untuk
+     | sepuluh label pilihan.
+     */
+    $rab = rabRekap();
+
+    $data = $this->getJson('/api/v1/rab/'.$rab->id.'/rekap', kepalaRekap())
+        ->assertOk()->json('data');
+
+    expect($data['kategori'])->toBeArray()
+        ->and($data['kategori'])->toHaveKey('lainnya')
+        ->and($data['kategori']['lainnya'])->toBe('Lain-lain')
+        // Kuncinya harus kunci yang sama yang diterima tambahLuar().
+        ->and(array_keys($data['kategori']))->toEqual(array_keys(config('orcha.rab.kategori')));
+});
+
+it('pengeluaran di luar RAB tidak berpenjelasan "Rp 0 ×", dan kategorinya menghitungnya', function () {
+    $rab = rabRekap();
+    biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/luar', [
+        'nama' => 'Ban bocor di Sapuangin', 'kategori' => 'lainnya', 'nominal' => 350_000,
+    ], kepalaRekap())->assertCreated();
+
+    $r = RekapRab::untuk($rab->fresh());
+    $luar = collect($r['baris'])->firstWhere('di_luar_rab', true);
+
+    /*
+     | "Rp 0 × 1 rombongan" berdiri tepat di sebelah tagihan Rp 350.000 dan
+     | terbaca sebagai baris yang lupa diisi harganya — kelalaian, bukan ban
+     | bocor.
+     */
+    expect($luar['penjelasan'])->not->toContain('Rp 0')
+        ->and($luar['penjelasan'])->toBe('dicatat setelah trip jalan');
+
+    // Dan kategorinya menyebut berapa barisnya yang di luar RAB, supaya
+    // "selisih MERAH Rp 350.000" di tabel kategori punya sebab yang terbaca.
+    $lainnya = collect($r['per_kategori'])->firstWhere('kategori', 'lainnya');
+    $akomodasi = collect($r['per_kategori'])->firstWhere('kategori', 'akomodasi');
+
+    expect($lainnya['di_luar_rab'])->toBe(1)
+        ->and($akomodasi['di_luar_rab'])->toBe(0);
 });

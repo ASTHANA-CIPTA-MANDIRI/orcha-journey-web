@@ -112,12 +112,28 @@ class RekapRab
         return [
             'biaya_id' => $b->id,
             'realisasi_id' => $realisasi?->id,
+            /*
+             | Pengeluaran tak terduga: tidak pernah ada di RAB, jadi
+             | kolom RAB-nya BUKAN "Rp 0" melainkan tidak berlaku. Nol
+             | terbaca sebagai "direncanakan gratis", dan itu arti yang
+             | berbeda — yang satu kelalaian mengisi harga, yang satu
+             | memang di luar rencana.
+             */
+            'di_luar_rab' => (bool) $b->di_luar_rab,
             'kategori' => $b->kategori,
             'kategori_label' => config("orcha.rab.kategori.{$b->kategori}") ?? ucfirst($b->kategori),
             'nama' => $b->nama,
             'vendor' => $b->vendor?->nama,
             'vendor_kontak' => $b->vendor?->kontak,
-            'penjelasan' => HitungRab::penjelasan($b, $rab),
+            /*
+             | Pengeluaran tak terduga tidak punya hitungan satuan: harga
+             | satuannya nol, jadi penjelasan biasa berbunyi "Rp 0 × 1
+             | rombongan" — kalimat yang terbaca sebagai baris yang lupa
+             | diisi harganya, tepat di sebelah tagihan 350 ribu.
+             */
+            'penjelasan' => $b->di_luar_rab
+                ? 'dicatat setelah trip jalan'
+                : HitungRab::penjelasan($b, $rab),
             'rab' => $rabNilai,
             'rab_teks' => RincianBiaya::rupiah($rabNilai),
             'tagihan' => $tagihan,
@@ -131,7 +147,15 @@ class RekapRab
              |   kurang_bayar = tagihan − dibayar (kita belum melunasi)
              | Digabung jadi satu angka, keduanya tidak bisa dibedakan.
              */
-            'hemat' => $tagihan === null ? null : $rabNilai - (int) $tagihan,
+            /*
+             | Pengeluaran tak terduga tidak punya "hemat": RAB-nya nol, jadi
+             | selisihnya selalu sebesar tagihannya sendiri dan akan terbaca
+             | sebagai pemborosan sebesar itu di tiap barisnya. Yang benar
+             | menyebutnya sekali saja, di total — dan di sana ia memang
+             | menurunkan hemat serta untung nyata, karena uangnya nyata
+             | keluar.
+             */
+            'hemat' => $tagihan === null || $b->di_luar_rab ? null : $rabNilai - (int) $tagihan,
             'kurang_bayar' => $realisasi?->kurang_bayar,
             'lunas' => $tagihan !== null && $realisasi->kurang_bayar === 0,
             'sudah_direkap' => (bool) $realisasi?->sudah_direkap,
@@ -192,6 +216,16 @@ class RekapRab
                 'dibayar_teks' => RincianBiaya::rupiah((int) $grup->sum('dibayar')),
                 'hemat' => (int) $grup->sum('rab') - (int) $grup->sum(fn ($r) => $r['tagihan'] ?? $r['rab']),
                 'belum_direkap' => $grup->where('sudah_direkap', false)->count(),
+                /*
+                 | Berapa barisnya yang di luar RAB.
+                 |
+                 | Tanpa angka ini, kategori Lain-lain tampil "RAB Rp 0,
+                 | tagihan Rp 350.000, selisih MERAH Rp 350.000" — yang
+                 | terbaca sebagai vendor menagih di atas kesepakatan. Yang
+                 | sebenarnya terjadi: ban bocor di jalan, dan RAB-nya nol
+                 | karena memang tidak pernah direncanakan.
+                 */
+                'di_luar_rab' => $grup->where('di_luar_rab', true)->count(),
             ])
             ->values()
             ->all();

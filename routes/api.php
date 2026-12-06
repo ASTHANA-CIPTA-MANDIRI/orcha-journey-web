@@ -386,6 +386,9 @@ Route::prefix('v1')
         Route::post('/rab/{rab}/rekap/biaya/{biaya}/bayar', [RealisasiController::class, 'tambahBayar']);
         Route::post('/rab/{rab}/rekap/bayar/{bayar}/bukti', [RealisasiController::class, 'gantiBukti']);
         Route::delete('/rab/{rab}/rekap/bayar/{bayar}', [RealisasiController::class, 'hapusBayar']);
+        // Pengeluaran tak terduga yang tidak pernah ada di RAB.
+        Route::post('/rab/{rab}/rekap/luar', [RealisasiController::class, 'tambahLuar']);
+        Route::delete('/rab/{rab}/rekap/luar/{biaya}', [RealisasiController::class, 'hapusLuar']);
 
         Route::get('/rab/{rab}/versi', [RabController::class, 'versi']);
         Route::post('/rab/{rab}/versi/{versi}/pulihkan', [RabController::class, 'pulihkanVersi']);

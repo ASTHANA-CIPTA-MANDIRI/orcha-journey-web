@@ -20,6 +20,7 @@ class RabBiaya extends Model
         'rab_id', 'master_harga_id', 'vendor_id', 'kategori', 'nama', 'satuan',
         'harga_satuan', 'harga_sebab', 'pakai_akhir_pekan', 'tingkat_harga', 'musim_id',
         'kapasitas', 'unit_manual', 'malam_manual', 'jumlah', 'urutan', 'catatan',
+        'di_luar_rab',
     ];
 
     protected $casts = [
@@ -31,7 +32,26 @@ class RabBiaya extends Model
         'urutan' => 'integer',
         'pakai_akhir_pekan' => 'boolean',
         'musim_id' => 'integer',
+        'di_luar_rab' => 'boolean',
     ];
+
+    /**
+     * Baris yang memang bagian dari RENCANA.
+     *
+     * Dipakai di mana pun angka rencana dihitung atau digambar: tabel biaya,
+     * PDF internal, peringatan "harga masih Rp 0". Pengeluaran tak terduga
+     * tidak pernah direncanakan, jadi ia tidak boleh ikut terbaca di situ.
+     */
+    public function scopeRencana($q)
+    {
+        return $q->where('di_luar_rab', false);
+    }
+
+    /** Pengeluaran tak terduga yang tidak pernah ada di RAB. */
+    public function scopeLuarRab($q)
+    {
+        return $q->where('di_luar_rab', true);
+    }
 
     /**
      | TINGKAT harga yang dibekukan baris ini, dan satu-satunya daftarnya.

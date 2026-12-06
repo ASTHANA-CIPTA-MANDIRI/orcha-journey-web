@@ -42,6 +42,15 @@ class RealisasiController extends ApiController
                     'jumlah_peserta' => $rab->jumlah_peserta,
                 ],
                 'jenis_bayar' => config('orcha.rab.realisasi_jenis'),
+                /*
+                 | Daftar kategori ikut dikirim dari sini.
+                 |
+                 | Dipakai borang "pengeluaran di luar RAB" di lemon. Tanpa
+                 | ini lemon harus memanggil /rab/katalog hanya untuk sepuluh
+                 | label — panggilan kedua yang membawa seluruh master harga,
+                 | vendor, dan destinasi demi satu pilihan.
+                 */
+                'kategori' => config('orcha.rab.kategori'),
             ],
         ]);
     }
@@ -169,6 +178,99 @@ class RealisasiController extends ApiController
         return response()->json([
             'data' => RekapRab::untuk($rab->fresh()),
             'pesan' => 'Bukti diperbarui. Yang lama tetap tersimpan di riwayat.',
+        ]);
+    }
+
+    /**
+     * Pengeluaran tak terduga yang TIDAK pernah ada di RAB.
+     *
+     * Ban bocor, parkir dadakan, denda, tip porter. Sebelum ini satu-satunya
+     * cara mencatatnya adalah menambahkannya ke RAB — yang menaikkan modal
+     * RENCANA, menggeser untung rencana, dan membuat penawaran yang sudah
+     * disetujui pelanggan terbaca berbeda dari yang ditandatangani. Orang
+     * lalu memilih tidak mencatatnya sama sekali, dan uangnya hilang dari
+     * laporan.
+     *
+     * Barisnya tinggal di tabel biaya yang sama supaya ikut memakai seluruh
+     * perkakas rekap yang sudah ada: tagihan, PIC, pembayaran bertahap,
+     * bukti transfer, riwayat ganti bukti, hapus. Yang membedakannya cuma
+     * penanda di_luar_rab — dan harga satuannya yang selalu NOL, sebab
+     * uangnya hidup di realisasi, bukan di rencana.
+     */
+    public function tambahLuar(Rab $rab, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'kategori' => ['required', Rule::in(array_keys(config('orcha.rab.kategori', [])))],
+            /*
+             | Nominalnya WAJIB dan harus di atas nol.
+             |
+             | Berbeda dari tagihan baris RAB — yang boleh kosong, artinya
+             | "belum diperiksa". Pengeluaran tak terduga tidak punya
+             | keadaan itu: ia dicatat justru KARENA uangnya sudah keluar.
+             | Baris nol tanpa arti cuma menambah daftar yang harus dibaca.
+             */
+            'nominal' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'pic' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'catatan' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ], [], [
+            'nama' => 'nama pengeluaran',
+            'nominal' => 'nominal',
+        ]);
+
+        $biaya = RabBiaya::create([
+            'rab_id' => $rab->id,
+            'kategori' => $data['kategori'],
+            'nama' => trim($data['nama']),
+            // Satuan rombongan + jumlah 1: subtotalnya harga_satuan × 1 = 0.
+            'satuan' => 'rombongan',
+            'harga_satuan' => 0,
+            'jumlah' => 1,
+            'urutan' => ((int) $rab->biaya()->max('urutan')) + 1,
+            'di_luar_rab' => true,
+        ]);
+
+        RabRealisasi::create([
+            'rab_biaya_id' => $biaya->id,
+            'tagihan' => $data['nominal'],
+            'pic' => $data['pic'] ?? null,
+            'catatan' => $data['catatan'] ?? null,
+            'oleh' => $request->attributes->get('admin_pemanggil'),
+        ]);
+
+        $this->catat($request, 'tambah pengeluaran luar rab', [
+            'kode' => $rab->kode, 'nama' => $biaya->nama, 'nominal' => $data['nominal'],
+        ]);
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pengeluaran di luar RAB dicatat. Ia menurunkan untung nyata, bukan mengubah penawaran.',
+        ], 201);
+    }
+
+    /**
+     * Membuang satu pengeluaran tak terduga.
+     *
+     * Hanya yang berpenanda di_luar_rab. Baris RAB yang sebenarnya dihapus
+     * lewat layar penyusun — menghapusnya dari rekap berarti mengubah
+     * penawaran dari tempat yang tidak memperlihatkan akibatnya.
+     */
+    public function hapusLuar(Rab $rab, RabBiaya $biaya, Request $request): JsonResponse
+    {
+        abort_unless((int) $biaya->rab_id === (int) $rab->id, 404);
+        abort_unless((bool) $biaya->di_luar_rab, 404);
+
+        $this->catat($request, 'hapus pengeluaran luar rab', [
+            'kode' => $rab->kode, 'nama' => $biaya->nama,
+        ]);
+
+        // Realisasi & pembayarannya ikut terbawa lewat kunci asing berantai;
+        // berkas buktinya tetap tinggal di arsip, sama seperti hapusBayar().
+        $biaya->delete();
+
+        return response()->json([
+            'data' => RekapRab::untuk($rab->fresh()),
+            'pesan' => 'Pengeluaran dihapus. Berkas buktinya tetap tersimpan di arsip.',
         ]);
     }
 
