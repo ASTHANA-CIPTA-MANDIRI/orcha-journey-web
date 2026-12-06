@@ -85,6 +85,38 @@ class BerkasRahasia
     }
 
     /**
+     * Alamat yang MEMAKSA peramban mengunduh, bukan menampilkan.
+     *
+     * Tidak bisa dirakit di lemon dengan menempelkan "?unduh=1" pada alamat
+     * biasa: tanda tangannya menutupi seluruh query, jadi parameter yang
+     * ditambahkan sesudah penandatanganan justru membatalkannya — dan
+     * gejalanya 403, bukan "unduhan gagal".
+     *
+     * Atribut `download` di HTML juga tidak menolong: lemon dan Orcha beda
+     * asal, dan peramban mengabaikan atribut itu untuk tautan lintas asal.
+     *
+     * @param  string|null  $nama  Nama berkas yang dilihat admin di folder
+     *                             unduhannya. Nama tersimpannya UUID, yang
+     *                             tidak berarti apa-apa sebulan kemudian.
+     */
+    public static function unduhan(?string $jalur, ?string $nama = null): ?string
+    {
+        if (! self::rahasia($jalur)) {
+            return $jalur;
+        }
+
+        return URL::temporarySignedRoute(
+            'berkas.rahasia',
+            now()->addHours(self::JAM_BERLAKU),
+            array_filter([
+                'jalur' => self::relatif($jalur),
+                'unduh' => 1,
+                'nama' => $nama,
+            ]),
+        );
+    }
+
+    /**
      * "/storage/bukti-bayar/x.webp" -> "bukti-bayar/x.webp"
      *
      * Bentuk lamanya dipertahankan di basis data. Baris yang sudah tersimpan

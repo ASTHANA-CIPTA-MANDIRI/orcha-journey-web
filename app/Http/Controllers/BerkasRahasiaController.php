@@ -36,6 +36,18 @@ class BerkasRahasiaController extends Controller
 
         abort_unless(Storage::disk('rahasia')->exists($jalur), 404);
 
-        return Storage::disk('rahasia')->response($jalur);
+        if (! $request->boolean('unduh')) {
+            return Storage::disk('rahasia')->response($jalur);
+        }
+
+        /*
+         | Nama unduhannya ikut DITANDATANGANI, jadi tidak bisa dikarang
+         | pemanggil — tetapi tetap di-basename(): satu tanda tangan yang
+         | sah tidak boleh bisa menuliskan berkas ke "../" di komputer
+         | siapa pun lewat nama berkas.
+         */
+        $nama = basename((string) ($request->query('nama') ?: basename($jalur)));
+
+        return Storage::disk('rahasia')->download($jalur, $nama);
     }
 }

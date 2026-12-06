@@ -1059,3 +1059,72 @@ it('menolak lembar kwitansi tambahan tanpa pembayaran yang dibuktikannya', funct
 
     expect(RabBiaya::count())->toBe(0);
 });
+
+/* ===================== UNDUH LEMBAR BUKTI ===================== */
+
+it('mengirim alamat unduh terpisah yang ikut ditandatangani', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000, 'tanggal' => '2026-11-02',
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+        'bukti_lain' => [UploadedFile::fake()->image('nota.jpg')],
+    ], kepalaRekap())->assertCreated();
+
+    $p = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0];
+
+    /*
+     | Alamat unduhnya DITANDATANGANI sendiri, bukan alamat biasa yang
+     | ditempeli "?unduh=1" di lemon: tanda tangannya menutupi seluruh query,
+     | jadi parameter yang ditambahkan sesudahnya justru membatalkannya — dan
+     | gejalanya 403, bukan "unduhan gagal".
+     */
+    expect($p['bukti_unduh'])->toContain('unduh=1')->toContain('signature=')
+        ->and($p['bukti_lain'][0]['unduh'])->toContain('unduh=1')->toContain('signature=');
+
+    // Namanya memberi tahu ini bukti apa; nama tersimpannya UUID yang
+    // sebulan kemudian tidak berarti apa pun.
+    expect(urldecode($p['bukti_unduh']))->toContain('bukti-pelunasan-2026-11-02-lembar-1.webp');
+});
+
+it('mengunduh berkasnya sebagai lampiran, bukan menampilkannya', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000, 'tanggal' => '2026-11-02',
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $p = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0];
+
+    // Alamat biasa MENAMPILKAN — itu yang dipakai pratinjau dan kaca
+    // pembesar di lemon; sekali ia berubah jadi unduhan, mengklik
+    // pratinjaunya memenuhi folder unduhan admin tanpa ada yang meminta.
+    $lihat = $this->get($p['bukti'])->assertOk();
+
+    expect($lihat->headers->get('content-disposition'))->toStartWith('inline;');
+
+    $this->get($p['bukti_unduh'])->assertOk()
+        ->assertDownload('bukti-pelunasan-2026-11-02-lembar-1.webp');
+});
+
+it('menolak alamat unduh yang parameternya ditempel sesudah ditandatangani', function () {
+    Storage::fake('rahasia');
+    $rab = rabRekap();
+    $b = biayaRekap($rab, 'Hotel Fave', 8_000_000);
+
+    $this->post('/api/v1/rab/'.$rab->id.'/rekap/biaya/'.$b->id.'/bayar', [
+        'jenis' => 'pelunasan', 'nominal' => 7_000_000,
+        'bukti' => UploadedFile::fake()->image('kwitansi.jpg'),
+    ], kepalaRekap())->assertCreated();
+
+    $p = RekapRab::untuk($rab->fresh())['baris'][0]['bayar'][0];
+
+    // Inilah sebabnya alamat unduhnya dikirim terpisah dari sini, bukan
+    // dirakit di lemon.
+    $this->get($p['bukti'].'&unduh=1')->assertForbidden();
+});

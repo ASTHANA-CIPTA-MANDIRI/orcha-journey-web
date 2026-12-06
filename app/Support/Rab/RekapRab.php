@@ -4,6 +4,7 @@ namespace App\Support\Rab;
 
 use App\Models\Rab\Rab;
 use App\Models\Rab\RabBiaya;
+use App\Models\Rab\RabRealisasiBayar;
 use App\Support\BerkasRahasia;
 use App\Support\RincianBiaya;
 use Illuminate\Support\Collection;
@@ -98,6 +99,26 @@ class RekapRab
     }
 
     /**
+     * Nama berkas yang dilihat admin di folder unduhannya.
+     *
+     * Nama tersimpannya UUID, yang sebulan kemudian tidak memberi tahu apa
+     * pun — dan folder unduhan yang berisi lima UUID.webp adalah folder yang
+     * isinya harus dibuka satu per satu untuk tahu mana yang mana.
+     */
+    private static function namaUnduhan(RabRealisasiBayar $p, int $lembar): string
+    {
+        $akhiran = pathinfo((string) $p->bukti, PATHINFO_EXTENSION) ?: 'webp';
+
+        return implode('-', array_filter([
+            'bukti',
+            $p->jenis,
+            $p->tanggal?->toDateString(),
+            'lembar',
+            $lembar,
+        ])).'.'.$akhiran;
+    }
+
+    /**
      * Satu baris rekap.
      *
      * @return array<string, mixed>
@@ -187,6 +208,7 @@ class RekapRab
                      | vendor satu-satunya yang terlewat.
                      */
                     'bukti' => BerkasRahasia::tautan($p->bukti),
+                    'bukti_unduh' => BerkasRahasia::unduhan($p->bukti, self::namaUnduhan($p, 1)),
                     /*
                      | Lembar TAMBAHAN: kwitansi + nota + bukti transfer untuk
                      | satu kali uang keluar. Jalurnya ikut dikirim karena itu
@@ -199,6 +221,7 @@ class RekapRab
                         ->map(fn ($jalur, $i) => [
                             'jalur' => $jalur,
                             'tautan' => BerkasRahasia::tautan($jalur),
+                            'unduh' => BerkasRahasia::unduhan($jalur, self::namaUnduhan($p, $i + 2)),
                             // Lembar utama sudah nomor 1.
                             'urutan' => $i + 2,
                         ])->all(),
