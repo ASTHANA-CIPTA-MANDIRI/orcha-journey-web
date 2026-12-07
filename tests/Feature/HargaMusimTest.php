@@ -617,3 +617,59 @@ it('memangkas sebab harga ke lebar kolomnya', function () {
 
     expect(mb_strlen($sebab))->toBeLessThanOrEqual(120);
 });
+
+/* ====================== INGATAN SEKALI PER PERMINTAAN ====================== */
+
+/*
+ | Daftar hari libur dan daftar musim dibaca sekali lalu diingat — satu
+ | permintaan bisa menghitung belasan RAB, dan masing-masing membaca tabel
+ | yang sama. Yang dijaga di sini: ingatannya DILUPAKAN begitu tabelnya
+ | berubah. Tanpa itu, admin yang menambah musim lalu menarik harga pada
+ | permintaan yang sama mendapat tarif menurut daftar LAMA — angka yang tidak
+ | akan terbaca salah oleh siapa pun, sebab tidak ada galat apa pun.
+ */
+
+it('melupakan daftar musim begitu musimnya ditambah', function () {
+    $hotel = hotelMusim();
+
+    // Dibaca dulu tanpa musim apa pun: di sinilah ingatannya terisi kosong.
+    expect(MusimHarga::berlaku())->toHaveCount(0);
+
+    $musim = musimNataru();
+    HargaMusim::create(['master_harga_id' => $hotel->id, 'musim_id' => $musim->id, 'harga' => 900_000]);
+
+    expect(MusimHarga::berlaku())->toHaveCount(1, 'musim baru harus langsung terbaca');
+
+    $rab = rabMusim('2026-12-23');
+    $harga = new HargaHari($rab->fresh());
+
+    expect($harga->untuk($hotel)['harga'])->toBe(900_000, 'tarif Nataru, bukan tarif hari biasa');
+});
+
+it('melupakan daftar musim begitu musimnya dinonaktifkan atau dihapus', function () {
+    $musim = musimNataru();
+
+    expect(MusimHarga::berlaku())->toHaveCount(1);
+
+    $musim->update(['aktif' => false]);
+    expect(MusimHarga::berlaku())->toHaveCount(0, 'yang dimatikan tidak lagi berlaku');
+
+    $musim->update(['aktif' => true]);
+    expect(MusimHarga::berlaku())->toHaveCount(1);
+
+    $musim->delete();
+    expect(MusimHarga::berlaku())->toHaveCount(0, 'yang dihapus tidak lagi berlaku');
+});
+
+it('melupakan daftar hari libur begitu tanggalnya ditambah', function () {
+    expect(HariLibur::peta())->toBe([]);
+
+    HariLibur::create(['tanggal' => '2026-12-25', 'nama' => 'Natal']);
+
+    expect(HariLibur::peta())->toHaveKey('2026-12-25');
+    expect(HariLibur::periksa(Carbon::parse('2026-12-25'))['akhir_pekan'])->toBeTrue();
+
+    HariLibur::where('tanggal', '2026-12-25')->first()->delete();
+
+    expect(HariLibur::peta())->toBe([], 'yang dihapus tidak lagi dihitung libur');
+});

@@ -45,8 +45,85 @@ class RekapRab
     {
         $rab->loadMissing('biaya.realisasi.bayar', 'biaya.vendor', 'pemasukan.vendor');
 
-        $hitung = HitungRab::ringkas($rab);
         $baris = $rab->biaya->map(fn (RabBiaya $b) => self::baris($b, $rab))->values();
+
+        /*
+         | Pemasukan lain: fee booking, komisi, cashback vendor. Uang yang
+         | MASUK karena trip ini berjalan, dan satu-satunya angka di rekap
+         | ini yang arahnya ke dalam.
+         */
+        $pemasukan = $rab->pemasukan->map(fn (RabPemasukan $p) => self::pemasukan($p));
+
+        return [
+            'baris' => $baris->all(),
+            'per_kategori' => self::perKategori($baris),
+            'per_vendor' => self::perVendor($baris),
+            'pemasukan' => $pemasukan->all(),
+        ] + self::total($baris, $rab, (int) $pemasukan->sum('nominal'));
+    }
+
+    /**
+     * Angka-angkanya SAJA: tanpa rincian per baris, tanpa tautan berkas.
+     *
+     * Dipakai daftar RAB, yang perlu menyebut untung NYATA tiap trip pada
+     * satu halaman berisi belasan baris. untuk() tidak bisa dipakai di sana:
+     * ia merakit tautan bertanda tangan untuk setiap lembar bukti dan setiap
+     * dokumen tagihan — pekerjaan yang di satu halaman daftar berarti ratusan
+     * tanda tangan yang tidak satu pun dibuka.
+     *
+     * Angkanya tetap keluar dari total() yang sama dengan layar rekap. Kalau
+     * daftar menghitung sendiri, "untung nyata" di daftar pada suatu hari
+     * akan berbeda dari "untung nyata" di layar rekapnya, dan selisih itu
+     * tidak akan pernah terbaca sebagai bug — cuma sebagai angka yang
+     * membingungkan.
+     *
+     * @return array<string, mixed>
+     */
+    public static function angka(Rab $rab, ?array $hitung = null): array
+    {
+        $rab->loadMissing('biaya.realisasi.bayar', 'pemasukan');
+
+        $baris = $rab->biaya->map(fn (RabBiaya $b) => self::angkaBaris($b, $rab))->values();
+
+        return self::total($baris, $rab, (int) $rab->pemasukan->sum('nominal'), $hitung);
+    }
+
+    /**
+     * Satu baris, hanya medan yang dibaca total().
+     *
+     * @return array<string, mixed>
+     */
+    private static function angkaBaris(RabBiaya $b, Rab $rab): array
+    {
+        $realisasi = $b->realisasi;
+
+        return [
+            'nama' => $b->nama,
+            'rab' => HitungRab::subtotal($b, $rab),
+            'tagihan' => $realisasi?->tagihan,
+            'dibayar' => $realisasi ? $realisasi->dibayar : 0,
+            'sudah_direkap' => (bool) $realisasi?->sudah_direkap,
+            'tanpa_bukti' => $realisasi?->tanpa_bukti ?? 0,
+        ];
+    }
+
+    /**
+     * Arti kesembilan angkanya, diputuskan di SATU tempat.
+     *
+     * @param  Collection<int, array<string, mixed>>  $baris
+     * @return array<string, mixed>
+     */
+    private static function total($baris, Rab $rab, int $pemasukanTotal, ?array $hitung = null): array
+    {
+        /*
+         | Boleh dititipkan pemanggilnya.
+         |
+         | Daftar RAB sudah menghitung ringkasnya sendiri untuk kolom harga;
+         | menghitungnya ulang di sini berarti dua kali kerja yang sama per
+         | baris — dan HitungRab menyentuh hari libur, musim harga, serta
+         | itinerary tiap kali dipanggil.
+         */
+        $hitung ??= HitungRab::ringkas($rab);
 
         $rabTotal = (int) $baris->sum('rab');
         $tagihan = (int) $baris->sum(fn ($r) => $r['tagihan'] ?? 0);
@@ -66,20 +143,21 @@ class RekapRab
 
         $hargaJual = (int) ($hitung['harga_total'] ?? 0);
 
-        /*
-         | Pemasukan lain: fee booking, komisi, cashback vendor. Uang yang
-         | MASUK karena trip ini berjalan, dan satu-satunya angka di rekap
-         | ini yang arahnya ke dalam.
-         */
-        $pemasukan = $rab->pemasukan->map(fn (RabPemasukan $p) => self::pemasukan($p));
-        $pemasukanTotal = (int) $pemasukan->sum('nominal');
-
         return [
-            'baris' => $baris->all(),
-            'per_kategori' => self::perKategori($baris),
-            'per_vendor' => self::perVendor($baris),
             'rab_total' => $rabTotal,
             'tagihan_total' => $tagihan,
+            /*
+             | Tagihan DITAMBAH RAB baris yang belum direkap — dasar yang
+             | dipakai untung_nyata dan kurang_bayar di bawah.
+             |
+             | Ikut dipulangkan supaya layar bisa menyebut "pengeluaran
+             | nyata" tanpa menjumlahnya sendiri. Dijumlah di layar, ia akan
+             | memakai tagihan_total saja dan jadi lebih kecil daripada
+             | angka yang dipakai untung_nyata — dua angka yang tidak cocok
+             | pada satu kartu, dan tidak ada yang bisa menebak mana yang
+             | benar.
+             */
+            'tagihan_lengkap' => $tagihanLengkap,
             'dibayar_total' => $dibayar,
             /*
              | Selisih BERTANDA, dan ini angka yang dicari orang: positif
@@ -92,7 +170,6 @@ class RekapRab
             'harga_jual' => $hargaJual,
             // Untung menurut RENCANA — angka yang dipakai saat menawar.
             'untung_rencana' => $hargaJual - $rabTotal,
-            'pemasukan' => $pemasukan->all(),
             'pemasukan_total' => $pemasukanTotal,
             /*
              | Untung NYATA: harga jual DITAMBAH pemasukan lain, dikurangi

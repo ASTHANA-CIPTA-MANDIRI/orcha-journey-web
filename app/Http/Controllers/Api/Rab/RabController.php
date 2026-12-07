@@ -20,6 +20,7 @@ use App\Support\Rab\BerkasRab;
 use App\Support\Rab\HargaHari;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\PaketDariRab;
+use App\Support\Rab\RekapRab;
 use App\Support\RincianBiaya;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -75,7 +76,22 @@ class RabController extends ApiController
             // sedang_tayang punya jalur cepat yang hanya aktif kalau
             // keberangkatannya SUDAH dimuat; tanpa itu ia bertanya lagi ke
             // basis data per baris.
-            ->with('biaya.master', 'biaya.realisasi', 'paketWisata.keberangkatan')
+            //
+            // Pembayaran (biaya.realisasi.bayar) dan pemasukan lain ikut
+            // dimuat sejak daftar menyebut untung NYATA: keduanya dijumlah
+            // per baris, dan tanpa dimuat di sini tiap RAB menambah dua
+            // query sendiri — pada satu halaman berisi dua puluh baris itu
+            // empat puluh query untuk satu kolom.
+            // itinerary ikut dimuat: HitungRab membacanya untuk mengetahui
+            // TANGGAL tiap destinasi dikunjungi (tarif akhir pekan), dan
+            // tanpa dimuat di sini tiap baris daftar menambah satu query.
+            ->with(
+                'biaya.master',
+                'biaya.realisasi.bayar',
+                'pemasukan',
+                'itinerary',
+                'paketWisata.keberangkatan',
+            )
             ->when($request->string('cari')->toString(), fn ($q, $cari) => $q->where(
                 function ($s) use ($cari) {
                     $s->where('kode', 'like', "%{$cari}%")
@@ -178,6 +194,7 @@ class RabController extends ApiController
                     'untung_teks' => $r['untung_teks'],
                     'persen_untung' => $r['persen_untung'],
                     'jumlah_biaya' => count($r['baris']),
+                    'uang' => $this->uangRab($rab, $r),
                 ];
             })->all(),
             ['kosakata' => MasterHargaController::kosakataRab(), 'ringkas' => $this->ringkasRab()],
@@ -561,6 +578,86 @@ class RabController extends ApiController
                     ->orWhereHas('biaya', fn ($b) => $b
                         ->whereDoesntHave('realisasi', fn ($r) => $r->whereNotNull('tagihan'))))
                 ->count(),
+            'uang' => $this->uangSeluruhnya(),
+        ];
+    }
+
+    /**
+     * Uang SELURUH trip yang sudah jalan, dijumlahkan jadi satu ringkasan.
+     *
+     * Pertanyaan yang tidak terjawab di mana pun sebelum ini: "dari semua
+     * trip yang sudah jalan, kita untung berapa?" Jawabannya ada — tersebar
+     * di layar rekap tiap trip, satu per satu, dan karena itu tidak pernah
+     * dijumlahkan.
+     *
+     * DI LUAR saringan daftar, dan itu disengaja: ringkasan yang ikut
+     * mengecil saat orang mengetik di kotak cari berhenti jadi angka
+     * perusahaan dan berubah jadi angka halaman — dan sekali ia dibaca
+     * sebagai angka perusahaan, keputusannya diambil dari potongan data
+     * yang kebetulan sedang tersaring.
+     *
+     * Dibatasi ke status yang uangnya memang sudah bergerak. Draf dan
+     * penawaran yang baru dikirim belum punya pengeluaran apa pun; ikut
+     * dijumlahkan, mereka menyumbang untung RENCANA ke dalam angka yang
+     * mengaku NYATA.
+     *
+     * @return array<string, mixed>
+     */
+    private function uangSeluruhnya(): array
+    {
+        /*
+         | Dimuat sekaligus: empat query untuk seluruh trip, bukan empat per
+         | trip. biaya.master wajib ikut — HitungRab membaca harga masternya
+         | saat menghitung subtotal, dan tanpa dimuat tiap baris biaya jadi
+         | satu query sendiri.
+         */
+        $trip = Rab::whereIn('status', self::STATUS_UANG_BERGERAK)
+            ->with('biaya.master', 'biaya.realisasi.bayar', 'pemasukan', 'itinerary')
+            ->get();
+
+        $angka = $trip->map(fn (Rab $rab) => RekapRab::angka($rab));
+
+        $jumlah = fn (string $kunci) => (int) $angka->sum(fn ($a) => $a[$kunci]);
+
+        $hargaJual = $jumlah('harga_jual');
+        $pemasukan = $jumlah('pemasukan_total');
+        $tagihan = $jumlah('tagihan_lengkap');
+        $untungNyata = $jumlah('untung_nyata');
+
+        $rupiah = fn (int $n) => RincianBiaya::rupiah($n);
+
+        return [
+            'jumlah_trip' => $trip->count(),
+            // Berapa yang rekapnya sudah utuh. Tanpa angka ini, total di
+            // atasnya terbaca sebagai hasil akhir — padahal sebagian
+            // tagihannya masih tebakan sebesar RAB.
+            'trip_lengkap' => $angka->where('lengkap', true)->count(),
+            'harga_jual' => $hargaJual,
+            'harga_jual_teks' => $rupiah($hargaJual),
+            'pemasukan' => $pemasukan,
+            'pemasukan_teks' => $rupiah($pemasukan),
+            'rab_total' => $jumlah('rab_total'),
+            'rab_total_teks' => $rupiah($jumlah('rab_total')),
+            'tagihan' => $tagihan,
+            'tagihan_teks' => $rupiah($tagihan),
+            'dibayar' => $jumlah('dibayar_total'),
+            'dibayar_teks' => $rupiah($jumlah('dibayar_total')),
+            'kurang_bayar' => $jumlah('kurang_bayar'),
+            'kurang_bayar_teks' => $rupiah(abs($jumlah('kurang_bayar'))),
+            'hemat' => $jumlah('hemat'),
+            'hemat_teks' => $rupiah(abs($jumlah('hemat'))),
+            'untung_rencana' => $jumlah('untung_rencana'),
+            'untung_rencana_teks' => $rupiah($jumlah('untung_rencana')),
+            'untung_nyata' => $untungNyata,
+            'untung_nyata_teks' => $rupiah($untungNyata),
+            // Dasarnya PENGELUARAN, sama dengan persen di tiap baris —
+            // lihat uangRab().
+            'persen_nyata' => $tagihan > 0 ? round($untungNyata / $tagihan * 100, 1) : null,
+            'bayar_tanpa_bukti' => $jumlah('bayar_tanpa_bukti'),
+            // Selisih rencana vs nyata, bertanda: negatif berarti untungnya
+            // menyusut dibanding yang dipakai saat menawar.
+            'geser_untung' => $untungNyata - $jumlah('untung_rencana'),
+            'geser_untung_teks' => $rupiah(abs($untungNyata - $jumlah('untung_rencana'))),
         ];
     }
 
@@ -2134,6 +2231,81 @@ class RabController extends ApiController
      *
      * @return array<string, mixed>
      */
+    /**
+     * Uang trip ini: RENCANA dan NYATA berdampingan, dalam satu baris daftar.
+     *
+     * Sebelum ini daftar RAB cuma bisa bicara soal rencana — harga, dan
+     * untung menurut margin. Pertanyaan yang sebenarnya diajukan orang
+     * ("trip bulan lalu jadinya untung berapa?") tidak terjawab di mana pun
+     * kecuali dengan membuka layar rekap tiap trip satu per satu, lalu
+     * menjumlahkannya di kertas. Pada tujuh belas trip itu tidak pernah
+     * dikerjakan, dan yang dipakai rapat akhirnya angka RENCANA — angka yang
+     * justru paling sering bergeser begitu vendor mengirim invoice.
+     *
+     * Angkanya dipinjam dari RekapRab::angka(), jadi persis sama dengan yang
+     * tertulis di layar rekap trip itu.
+     *
+     * @return array<string, mixed>
+     */
+    private function uangRab(Rab $rab, ?array $hitung = null): array
+    {
+        $a = RekapRab::angka($rab, $hitung);
+
+        $rupiah = fn (int $n) => RincianBiaya::rupiah($n);
+
+        return [
+            /*
+             | Apakah ada yang nyata untuk diceritakan.
+             |
+             | Tanpa penanda ini layar harus menebaknya dari angka, dan
+             | setiap tebakan di sana salah: trip yang belum direkap
+             | sekalipun punya tagihan sebesar RAB-nya dan untung nyata
+             | yang sama dengan untung rencana — angka lengkap yang
+             | terbaca sebagai fakta, padahal belum satu invoice pun masuk.
+             */
+            'ada' => $a['jumlah_baris'] - count($a['belum_direkap']) > 0
+                || $a['pemasukan_total'] !== 0,
+            'sudah_direkap' => $a['jumlah_baris'] - count($a['belum_direkap']),
+            'jumlah_baris' => $a['jumlah_baris'],
+            'lengkap' => $a['lengkap'],
+            'terkunci' => $a['terkunci'],
+
+            'harga_jual' => $a['harga_jual'],
+            'harga_jual_teks' => $rupiah($a['harga_jual']),
+            'rab_total' => $a['rab_total'],
+            'rab_total_teks' => $rupiah($a['rab_total']),
+            'untung_rencana' => $a['untung_rencana'],
+            'untung_rencana_teks' => $rupiah($a['untung_rencana']),
+
+            // Pengeluaran NYATA: tagihan vendor, termasuk baris yang belum
+            // direkap (dihitung sebesar RAB-nya) — dasar yang sama dengan
+            // untung_nyata, lihat RekapRab::total().
+            'tagihan' => $a['tagihan_lengkap'],
+            'tagihan_teks' => $rupiah($a['tagihan_lengkap']),
+            'dibayar' => $a['dibayar_total'],
+            'dibayar_teks' => $rupiah($a['dibayar_total']),
+            'kurang_bayar' => $a['kurang_bayar'],
+            'kurang_bayar_teks' => $rupiah(abs($a['kurang_bayar'])),
+            'hemat' => $a['hemat'],
+            'hemat_teks' => $rupiah(abs($a['hemat'])),
+            'pemasukan_total' => $a['pemasukan_total'],
+            'pemasukan_total_teks' => $rupiah($a['pemasukan_total']),
+            'untung_nyata' => $a['untung_nyata'],
+            'untung_nyata_teks' => $rupiah($a['untung_nyata']),
+            /*
+             | Persennya dihitung dari PENGELUARAN, bukan dari harga jual —
+             | dasar yang sama dengan persen_untung rencana di baris yang
+             | sama (HitungRab memakai modal). Dua persen berdampingan
+             | dengan dasar berbeda membuat "22% jadi 19%" terbaca sebagai
+             | untung yang turun, padahal cuma pembaginya yang berganti.
+             */
+            'persen_nyata' => $a['tagihan_lengkap'] > 0
+                ? round($a['untung_nyata'] / $a['tagihan_lengkap'] * 100, 1)
+                : null,
+            'bayar_tanpa_bukti' => $a['bayar_tanpa_bukti'],
+        ];
+    }
+
     private function keadaanRekap(Rab $rab): array
     {
         $rab->loadMissing('biaya.realisasi');

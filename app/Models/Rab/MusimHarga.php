@@ -75,6 +75,36 @@ class MusimHarga extends Model
     public static function berlaku(): Collection
     {
         /*
+         | Dibaca sekali per permintaan — alasan yang sama dengan
+         | HariLibur::peta(), dan dilupakan begitu tabelnya berubah.
+         */
+        $app = app();
+
+        if ($app->bound(self::INGATAN)) {
+            return $app->make(self::INGATAN);
+        }
+
+        $app->scoped(self::INGATAN, fn () => self::susun());
+
+        return $app->make(self::INGATAN);
+    }
+
+    /*
+     | Di wadah, bukan properti static — alasannya sama dengan
+     | HariLibur::INGATAN.
+     */
+    private const INGATAN = 'orcha.rab.musim-harga.berlaku';
+
+    /** Dipakai pengujian dan jalur yang mengubah tabel ini. */
+    public static function lupakanBerlaku(): void
+    {
+        app()->forgetInstance(self::INGATAN);
+    }
+
+    /** @return Collection<int, self> */
+    private static function susun(): Collection
+    {
+        /*
          | Diurutkan di PHP, bukan di kueri.
          |
          | Panjang rentang butuh selisih dua tanggal, dan fungsinya berbeda
@@ -99,6 +129,12 @@ class MusimHarga extends Model
                 fn (self $m) => $m->id,
             ])
             ->values();
+    }
+
+    protected static function booted(): void
+    {
+        self::saved(fn () => self::lupakanBerlaku());
+        self::deleted(fn () => self::lupakanBerlaku());
     }
 
     /** Apakah tanggal ini ada di dalam rentang musim ini. */

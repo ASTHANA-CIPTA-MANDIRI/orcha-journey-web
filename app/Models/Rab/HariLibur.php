@@ -44,11 +44,55 @@ class HariLibur extends Model
      */
     public static function peta(): array
     {
-        return self::query()
-            ->orderBy('tanggal')
-            ->get()
-            ->mapWithKeys(fn (self $h) => [$h->tanggal->toDateString() => $h->nama])
-            ->all();
+        /*
+         | Dibaca SEKALI per permintaan, bukan sekali per RAB.
+         |
+         | HargaHari dibuat sekali per RAB — dan daftar RAB menghitung
+         | belasan RAB dalam satu permintaan, masing-masing membaca ulang
+         | tabel yang sama. Isinya segelintir baris per tahun dan sama untuk
+         | semuanya, jadi yang bertambah cuma jumlah query.
+         |
+         | Dilupakan begitu tabelnya berubah (lihat booted()): tanpa itu,
+         | admin yang menyimpan hari libur lalu menghitung ulang harga pada
+         | permintaan yang sama akan mendapat harga menurut daftar LAMA —
+         | dan angkanya tidak akan terbaca salah oleh siapa pun.
+         */
+        $app = app();
+
+        if (! $app->bound(self::INGATAN)) {
+            $app->scoped(self::INGATAN, fn () => self::query()
+                ->orderBy('tanggal')
+                ->get()
+                ->mapWithKeys(fn (self $h) => [$h->tanggal->toDateString() => $h->nama])
+                ->all());
+        }
+
+        return $app->make(self::INGATAN);
+    }
+
+    /*
+     | Disimpan di WADAH, bukan di properti static.
+     |
+     | Properti static hidup selama prosesnya hidup. Pada php-fpm itu satu
+     | permintaan, tetapi pekerja antrean dan pengujian memakai satu proses
+     | untuk banyak pekerjaan — dan di sana peta hari libur milik pekerjaan
+     | pertama akan dipakai pekerjaan berikutnya, bahkan setelah tabelnya
+     | berubah atau basis datanya digulung balik. Ikatan 'scoped' dibuang
+     | sendiri oleh pekerja antrean di antara pekerjaan, dan tiap uji memakai
+     | wadah baru.
+     */
+    private const INGATAN = 'orcha.rab.hari-libur.peta';
+
+    /** Dipakai pengujian dan jalur yang mengubah tabel ini. */
+    public static function lupakanPeta(): void
+    {
+        app()->forgetInstance(self::INGATAN);
+    }
+
+    protected static function booted(): void
+    {
+        self::saved(fn () => self::lupakanPeta());
+        self::deleted(fn () => self::lupakanPeta());
     }
 
     /**
