@@ -10,6 +10,7 @@ use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
 use App\Support\StatusPendaftaran;
 use App\Support\TagihanPesanan;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,17 +18,103 @@ class PembayaranController extends ApiController
 {
     public function index(Request $request): JsonResponse
     {
-        $daftar = KonfirmasiPembayaran::query()
+        $daftar = $this->dasar($request)
+            ->when($request->string('status')->toString(), fn ($q, $status) => $q->where('status', $status))
+
+            /*
+             | Saringan "kode tak dikenal": bukti yang kodenya tidak cocok
+             | dengan pendaftaran maupun penyewaan mana pun.
+             |
+             | Bukan status, melainkan pertanyaan tersendiri — dan satu-satunya
+             | perkara di layar ini yang uangnya sudah berpindah sementara
+             | catatannya belum menempel ke pesanan siapa pun. Pelanggan salah
+             | ketik kode, buktinya tetap diterima (lihat KonfirmasiPembayaran),
+             | lalu duduk di daftar tanpa pernah menagih siapa pun.
+             |
+             | Selama ini satu-satunya cara menemukannya adalah membaca daftar
+             | baris demi baris sampai terlihat tulisan merah.
+             */
+            ->when($request->boolean('tak_dikenal'), fn ($q) => $this->tanpaPesanan($q))
+
+            ->latest('id')
+            ->paginate($this->perHalaman($request));
+
+        return $this->halamanDipeta(
+            $daftar,
+            fn () => PembayaranResource::collection($daftar->getCollection())->resolve(),
+            ['jumlah_tab' => $this->jumlahTab($request)],
+        );
+    }
+
+    /**
+     * Kueri dasar daftar: pencarian saja, tanpa saringan apa pun.
+     *
+     * Dipakai dua kali — sekali untuk barisnya, sekali untuk angka tabnya —
+     * dan disalin ke dua tempat berarti pencarian yang suatu saat berlaku di
+     * daftarnya tetapi tidak di angkanya. Tabnya lalu menjanjikan isi yang
+     * tidak akan ditemukan admin saat ia pindah ke sana.
+     */
+    private function dasar(Request $request): Builder
+    {
+        return KonfirmasiPembayaran::query()
             ->when($request->string('cari')->toString(), fn ($q, $cari) => $q->where(
                 fn ($sub) => $sub->where('kode', 'like', "%{$cari}%")
                     ->orWhere('atas_nama_pengirim', 'like', "%{$cari}%")
                     ->orWhere('bank_pengirim', 'like', "%{$cari}%")
-            ))
-            ->when($request->string('status')->toString(), fn ($q, $status) => $q->where('status', $status))
-            ->latest('id')
-            ->paginate($this->perHalaman($request));
+            ));
+    }
 
-        return $this->halaman($daftar, PembayaranResource::class);
+    /**
+     * Bukti yang kodenya tidak menunjuk pesanan mana pun.
+     *
+     * Dua-duanya harus kosong. Memeriksa pendaftaran saja akan menyapu SELURUH
+     * pembayaran sewa kendaraan ke dalam tab ini — kode "SK-…" memang tidak
+     * pernah ada di tabel pendaftaran, dan itu bukan kesalahan siapa-siapa.
+     */
+    private function tanpaPesanan(Builder $kueri): Builder
+    {
+        return $kueri
+            ->whereDoesntHave('pendaftaran')
+            ->whereDoesntHave('penyewaan');
+    }
+
+    /**
+     * Berapa bukti di tiap tab — dihitung dari SELURUH data, bukan dari halaman
+     * yang sedang tampil.
+     *
+     * Angka di atas tab itulah yang membuatnya berguna. Tanpa angkanya, tiap
+     * tab adalah tombol yang harus ditekan dulu untuk tahu apakah ada pekerjaan
+     * di baliknya — dan tombol semacam itu berhenti ditekan setelah dua kali
+     * kosong, termasuk pada hari ia berisi.
+     *
+     * Pencarian IKUT diperhitungkan, saringan status TIDAK: angka di tab harus
+     * menjawab "kalau saya pindah ke sana, ada berapa", bukan memantulkan
+     * pilihan yang sedang aktif.
+     *
+     * @return array<string, int>
+     */
+    private function jumlahTab(Request $request): array
+    {
+        $perStatus = $this->dasar($request)
+            ->selectRaw('status, COUNT(*) as jumlah')
+            ->groupBy('status')
+            ->pluck('jumlah', 'status');
+
+        /*
+         | Kuncinya diambil dari config, bukan ditulis tangan. Status yang
+         | ditambahkan di config lalu terlupa di sini menghasilkan tab tanpa
+         | angka — dan tab yang angkanya selalu nol terbaca sebagai "tidak ada
+         | pekerjaan di sana", persis kebalikan dari yang sebenarnya.
+         */
+        $hasil = ['semua' => (int) $perStatus->sum()];
+
+        foreach (array_keys(config('orcha.status_pembayaran', [])) as $status) {
+            $hasil[$status] = (int) ($perStatus[$status] ?? 0);
+        }
+
+        $hasil['tak_dikenal'] = (int) $this->tanpaPesanan($this->dasar($request))->count();
+
+        return $hasil;
     }
 
     /**
