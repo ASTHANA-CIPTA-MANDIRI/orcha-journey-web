@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\PaketWisata\PembagianController;
 use App\Http\Controllers\Api\PaketWisata\PromoRombonganController;
 use App\Http\Controllers\Api\Pelanggan\PelangganController;
 use App\Http\Controllers\Api\Rab\HariLiburController;
+use App\Http\Controllers\Api\Rab\KeuanganTripController;
 use App\Http\Controllers\Api\Rab\MasterHargaController;
 use App\Http\Controllers\Api\Rab\MusimHargaController;
 use App\Http\Controllers\Api\Rab\RabController;
@@ -354,6 +355,21 @@ Route::prefix('v1')
         // di bawah: /rab/{rab} yang terdaftar lebih dulu akan menelannya dan
         // mencoba memuat RAB berkode "rekap-tunggakan".
         Route::get('/rab/rekap-tunggakan', [RealisasiController::class, 'tunggakan']);
+
+        /*
+         | Laporan keuangan trip: rencana lawan kenyataan.
+         |
+         | Jalur sendiri, bukan tempelan di /rab. Dua alasan: isinya untung
+         | perusahaan — di lemon ia dijaga izin milik bagian keuangan — dan
+         | pertanyaannya memang lain, yaitu "berapa yang benar-benar masuk
+         | dari pendaftaran", bukan "berapa harga di penawaran".
+         |
+         | Di ATAS /rab/{rab}: "keuangan-trip" bukan angka, tetapi menaruhnya
+         | di sini membuat urutan yang terbaca sama dengan urutan yang
+         | berlaku.
+         */
+        Route::get('/rab/keuangan-trip', [KeuanganTripController::class, 'index']);
+        Route::get('/rab/keuangan-trip/{rab}', [KeuanganTripController::class, 'show'])->whereNumber('rab');
         Route::delete('/rab/templat/{templat}', [RabController::class, 'hapusTemplat']);
         Route::post('/rab', [RabController::class, 'store']);
         // Penanda versi saja — diambil berkala oleh layar yang terbuka.
