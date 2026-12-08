@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
 
@@ -160,4 +161,87 @@ test('titik jemput dipisah per tanda baca, bukan satu kalimat panjang', function
         ->firstWhere('id', $paket->id);
 
     expect($satu['titik_jemput'])->toBe(['Terminal Jombor', 'Masjid Agung Klaten', 'Pom Prambanan']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Harga publik di /rujukan
+|--------------------------------------------------------------------------
+*/
+
+test('harga paket ikut dikirim supaya lemon bisa menyebut angkanya', function () {
+    /*
+     | Open trip tidak dirundingkan: harganya sudah dipajang di website, dan
+     | itulah yang ditagih. Tanpa angka ini, borang "daftarkan rombongan" di
+     | lemon cuma punya tiga kotak uang kosong — undangan mengetik dari
+     | ingatan, dan harga tahun lalu masuk tanpa satu pun galat.
+     */
+    $paket = paketJemput(['price' => 1_300_000, 'harga_modal' => 900_000]);
+
+    $satu = collect($this->getJson('/api/v1/rujukan', kepalaLewat())
+        ->assertOk()->json('data.paket_wisata'))
+        ->firstWhere('id', $paket->id);
+
+    expect($satu['harga'])->toBe(1_300_000)
+        ->and($satu['harga_modal'])->toBe(900_000);
+});
+
+test('harga tanggal menang atas harga paket', function () {
+    // Akhir pekan dan musim ramai dijual lebih mahal lewat harga di
+    // keberangkatan, dan ITU yang dibekukan ke pendaftaran.
+    $paket = paketJemput(['price' => 1_300_000, 'harga_modal' => 900_000]);
+
+    $biasa = keberangkatanHari($paket, 14);
+    $mahal = keberangkatanHari($paket, 21);
+    $mahal->update(['price' => 1_650_000, 'harga_modal' => 1_050_000]);
+
+    $daftar = collect(collect($this->getJson('/api/v1/rujukan', kepalaLewat())
+        ->assertOk()->json('data.paket_wisata'))
+        ->firstWhere('id', $paket->id)['keberangkatan'])
+        ->keyBy('id');
+
+    expect($daftar[$biasa->id]['harga'])->toBe(1_300_000)
+        ->and($daftar[$biasa->id]['harga_modal'])->toBe(900_000)
+        ->and($daftar[$mahal->id]['harga'])->toBe(1_650_000)
+        ->and($daftar[$mahal->id]['harga_modal'])->toBe(1_050_000);
+});
+
+test('paket yang belum berharga mengirim nol apa adanya', function () {
+    /*
+     | Private trip & study tour memang belum berharga sampai RAB-nya
+     | disusun, dan kolom price-nya NOT NULL — jadi "belum disetel" tersimpan
+     | sebagai 0. Angkanya dikirim apa adanya; yang menafsirkannya adalah
+     | lemon, supaya artinya diputuskan di satu tempat saja.
+     */
+    $paket = paketJemput(['price' => 0, 'harga_modal' => null, 'category' => 'private_trip']);
+    $kb = keberangkatanHari($paket, 14);
+
+    $satu = collect($this->getJson('/api/v1/rujukan', kepalaLewat())
+        ->assertOk()->json('data.paket_wisata'))
+        ->firstWhere('id', $paket->id);
+
+    expect($satu['harga'])->toBe(0)
+        ->and($satu['harga_modal'])->toBeNull()
+        ->and(collect($satu['keberangkatan'])->firstWhere('id', $kb->id)['harga'])->toBe(0);
+});
+
+test('rombongan tanpa harga ditagih harga publik tanggalnya', function () {
+    /*
+     | Inti yang dijaga: admin TIDAK perlu mengetik harga untuk open trip.
+     | Dikosongkan, yang dibekukan adalah harga tanggal itu — sama persis
+     | dengan yang dibaca pelanggan di website.
+     */
+    $paket = paketJemput(['price' => 1_300_000]);
+    $akhirPekan = keberangkatanHari($paket, 21);
+    $akhirPekan->update(['price' => 1_650_000]);
+
+    $kode = $this->postJson('/api/v1/pendaftaran', [
+        'nama' => 'Bu Siti', 'whatsapp' => '081234567890', 'jumlah_peserta' => 4,
+        'travel_package_id' => $paket->id,
+        'keberangkatan_id' => $akhirPekan->id,
+    ], kepalaLewat())->assertCreated()->json('data.kode');
+
+    $pendaftaran = PendaftaranOpenTrip::where('kode', $kode)->firstOrFail();
+
+    expect((int) $pendaftaran->harga_jual)->toBe(1_650_000);
 });

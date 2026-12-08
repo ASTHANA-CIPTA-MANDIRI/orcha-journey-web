@@ -170,8 +170,14 @@ class MetaController extends ApiController
                      | jalan, tetap memulangkan larik, dan lariknya kosong.
                      | Tidak ada galat di mana pun; yang terjadi cuma daftar
                      | titik jemput yang selalu kosong di lemon.
+                     |
+                     | Hal yang sama berlaku untuk price & harga_modal, dengan
+                     | akibat yang lebih mahal: harga yang terbaca null membuat
+                     | borang pendaftaran rombongan di lemon menampilkan "harga
+                     | paket belum disetel" pada paket yang sebenarnya berharga,
+                     | dan admin lalu mengetik angkanya sendiri dari ingatan.
                      */
-                    ->get(['id', 'name', 'category', 'tanggal_berangkat', 'titik_jemput'])
+                    ->get(['id', 'name', 'category', 'tanggal_berangkat', 'titik_jemput', 'price', 'harga_modal'])
                     ->map(fn ($paket) => [
                         'id' => $paket->id,
                         'nama' => $paket->name,
@@ -193,6 +199,28 @@ class MetaController extends ApiController
                          | memang dirundingkan per rombongan.
                          */
                         'titik_jemput' => $paket->titik_jemput_list,
+
+                        /*
+                         | Harga publik paket ini — yang dibaca pelanggan di
+                         | website.
+                         |
+                         | Dikirim supaya borang "daftarkan rombongan" di lemon
+                         | bisa MENYEBUTKAN angka yang akan ditagih sebelum
+                         | disimpan. Tanpa itu, tiga kotak uang yang kosong
+                         | adalah undangan mengetik — dan open trip yang dijual
+                         | Rp 785.000 di website masuk dengan Rp 750.000 karena
+                         | admin mengingat harga tahun lalu. Selisihnya
+                         | ditanggung perusahaan, tiap orang, tanpa satu pun
+                         | galat yang menyebutnya.
+                         |
+                         | NOL berarti paketnya memang belum berharga: private
+                         | trip & study tour dihitung per rombongan lewat RAB,
+                         | dan kolom price-nya NOT NULL jadi diisi 0. Angkanya
+                         | dikirim apa adanya; yang menafsirkan nol sebagai
+                         | "belum disetel" adalah lemon, di satu tempat.
+                         */
+                        'harga' => (int) $paket->price,
+                        'harga_modal' => $paket->harga_modal !== null ? (int) $paket->harga_modal : null,
 
                         /*
                          | RAB di belakang paket ini, bila ada.
@@ -251,6 +279,28 @@ class MetaController extends ApiController
                             'aktif' => (bool) $k->aktif,
                             'penuh' => $k->penuh,
                             'sisa_kursi' => $k->sisa_kursi,
+
+                            /*
+                             | Harga TANGGAL INI, yang menang atas harga paket.
+                             |
+                             | Akhir pekan dan musim ramai dijual lebih mahal
+                             | lewat kolom harga di keberangkatan, dan itulah
+                             | yang benar-benar dibekukan ke pendaftaran. Lemon
+                             | yang cuma tahu harga paket akan menyebut angka
+                             | yang berbeda dari yang ditagih — persis jenis
+                             | kesalahan yang paling sulit ditemukan, karena
+                             | kedua angkanya sama-sama "harga paket itu".
+                             |
+                             | Dihitung dari $paket yang sudah ada di tangan,
+                             | bukan lewat $k->paket: aksesor harga_dipakai
+                             | menembak satu kueri per tanggal, dan paket yang
+                             | menjual dua belas tanggal membayar dua belas
+                             | kueri untuk angka yang sudah dimiliki.
+                             */
+                            'harga' => (int) ($k->price ?? $paket->price),
+                            'harga_modal' => ($k->harga_modal ?? $paket->harga_modal) !== null
+                                ? (int) ($k->harga_modal ?? $paket->harga_modal)
+                                : null,
                         ])->values()->all(),
                     ])
                     ->all(),
