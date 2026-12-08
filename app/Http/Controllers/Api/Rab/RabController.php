@@ -1947,12 +1947,27 @@ class RabController extends ApiController
      * Yang sudah terpakai TIDAK dikirim: satu RAB untuk satu rombongan.
      * Yang belum disetujui juga tidak — angka yang belum disepakati tidak
      * boleh jadi tagihan.
+     *
+     * RAB OPEN TRIP juga tidak dikirim, dan itu bukan penyempitan layanan.
+     * Open trip dijual per kursi: satu keberangkatan diisi banyak pendaftaran
+     * yang tidak saling kenal. RAB-nya menghitung SELURUH keberangkatan itu,
+     * jadi menautkannya ke satu rombongan — yang kebetulan mendaftar lebih
+     * dulu — membuat seluruh modal bus, hotel, dan tiket trip itu tercatat
+     * sebagai milik empat orang, dan RAB-nya lenyap dari daftar yang siap
+     * dipakai pendaftar berikutnya.
+     *
+     * Trip itu tetap terhitung di Keuangan Trip tanpa tautan ini:
+     * KeuanganTrip::pendaftaran() mengambil pendaftarnya lewat
+     * travel_package_id dan tanggal berangkat, bukan lewat kode_pendaftaran.
+     * Yang butuh tautan satu-lawan-satu hanyalah private trip dan study tour,
+     * karena di sana satu RAB memang satu rombongan.
      */
     public function siapPendaftaran(Request $request): JsonResponse
     {
         $daftar = Rab::query()
             ->where('status', 'disetujui')
             ->whereNull('kode_pendaftaran')
+            ->where('jenis', '!=', 'open')
             /*
              | Baris diambil UTUH, tanpa daftar kolom.
              |
@@ -2002,6 +2017,23 @@ class RabController extends ApiController
                     'travel_package_id' => $rab->travel_package_id,
                     'paket_nama' => $paket?->name,
                     'paket_kategori' => $paket?->category,
+
+                    /*
+                     | Medan yang bukan uang, dan justru karena itu ikut.
+                     |
+                     | Semuanya sudah diketik sekali saat RAB disusun. Dikirim
+                     | ke sini, layar Daftarkan bisa mengisinya sendiri alih-alih
+                     | meminta admin mengetik ulang apa yang sudah ada —
+                     | termasuk MENCOCOKKAN tanggal keberangkatan paketnya,
+                     | pekerjaan yang paling sering keliru karena satu paket
+                     | bisa dijual untuk tiga tanggal.
+                     */
+                    'tanggal_pulang' => $rab->tanggal_pulang?->toDateString(),
+                    'jumlah_hari' => (int) $rab->jumlah_hari,
+                    'jumlah_malam' => (int) $rab->jumlah_malam,
+                    'provinsi' => $rab->provinsi,
+                    'daerah' => $rab->daerah,
+                    'catatan' => $rab->catatan,
                 ];
             })
             ->values()

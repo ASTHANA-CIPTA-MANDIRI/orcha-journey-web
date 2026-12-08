@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -76,7 +77,7 @@ return new class extends Migration
     }
 
     /** SQLite dan MySQL memakai fungsi yang berbeda untuk menambah jam. */
-    private function ungkapan(string $kolom, int $jam): \Illuminate\Database\Query\Expression
+    private function ungkapan(string $kolom, int $jam): Expression
     {
         if (DB::connection()->getDriverName() === 'sqlite') {
             // Tandanya ditulis tegas: SQLite membaca '7 hours' dan '+7 hours'

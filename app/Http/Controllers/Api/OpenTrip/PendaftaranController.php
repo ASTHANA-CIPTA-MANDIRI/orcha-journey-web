@@ -799,6 +799,17 @@ class PendaftaranController extends ApiController
              */
             'rab_id' => ['nullable', 'integer', 'exists:tbl_rab,id'],
             /*
+             | Persetujuan sadar untuk mendaftarkan rombongan yang KEMBAR
+             | dengan yang sudah ada.
+             |
+             | Polanya sama dengan abaikan_impas di RAB: ditahan, bukan
+             | dilarang. Satu sekolah memang bisa mengirim dua rombongan ke
+             | tanggal yang sama lewat satu nomor panitia — yang tidak bisa
+             | ditebak dari sini adalah apakah ini rombongan kedua atau
+             | tombol Daftarkan yang tertekan dua kali.
+             */
+            'paksa' => ['sometimes', 'boolean'],
+            /*
              | Tanggal keberangkatan yang dipilih pendaftar.
              |
              | Nullable supaya pemanggil lama — dan paket yang belum punya
@@ -953,6 +964,35 @@ class PendaftaranController extends ApiController
             }
 
             /*
+             | RAB OPEN TRIP tidak boleh ditautkan ke satu rombongan.
+             |
+             | Open trip dijual per kursi: satu keberangkatan diisi banyak
+             | pendaftaran yang tidak saling kenal, dan RAB-nya menghitung
+             | SELURUH keberangkatan itu. Ditautkan ke rombongan yang
+             | kebetulan mendaftar paling dulu, seluruh modal bus, hotel, dan
+             | tiketnya tercatat sebagai milik empat orang — lalu RAB-nya
+             | lenyap dari daftar yang siap dipakai pendaftar berikutnya,
+             | karena kode_pendaftaran-nya sudah terisi.
+             |
+             | Kerugiannya nol: Keuangan Trip menghitung pendaftar open trip
+             | lewat travel_package_id dan tanggal berangkat, bukan lewat
+             | tautan ini. Jadi rombongan ini tetap terhitung tanpa perlu
+             | menautkan apa pun.
+             |
+             | Dijaga di sini, bukan cuma di lemon: daftar yang ditawarkan
+             | lemon memang sudah menyaringnya, tetapi rab_id tetap bisa
+             | datang dari kiriman lain — dan penjaga yang hanya ada di layar
+             | bukan penjaga.
+             */
+            if ($rab->jenis === 'open') {
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' adalah RAB open trip — ia menghitung seluruh '
+                        .'keberangkatan, bukan satu rombongan. Rombongan ini tidak perlu ditautkan: '
+                        .'pendaftar open trip sudah terhitung lewat paketnya. Daftarkan saja tanpa RAB.',
+                ], 422);
+            }
+
+            /*
              | Paket yang dipilih admin harus paket RAB-nya, bila RAB-nya
              | memang sudah punya.
              |
@@ -992,6 +1032,62 @@ class PendaftaranController extends ApiController
             if ($angkaRab['modal_total'] <= 0) {
                 return response()->json([
                     'pesan' => 'RAB '.$rab->kode.' belum berisi biaya apa pun, jadi tidak ada angka yang bisa dipakai.',
+                ], 422);
+            }
+        }
+
+        /*
+         | Kiriman GANDA ditahan sebelum kode kedua terbit.
+         |
+         | DI BAWAH pemeriksaan RAB, dan itu disengaja: penolakan RAB lebih
+         | khusus — ia menyebut pendaftaran mana yang sudah memakainya — dan
+         | tidak pernah boleh ditembus 'paksa'. Didahulukan di sini,
+         | penolakan kembar yang bisa ditembus akan menutupinya.
+         |
+         | Tombol Daftarkan yang tertekan dua kali — atau dua admin yang
+         | sama-sama memasukkan rombongan yang baru disepakati di grup —
+         | melahirkan dua kode untuk satu rombongan. Keduanya sah di mata
+         | sistem: dua tagihan, dua manifes, dua baris di laporan
+         | keuntungan, dan kuota yang terpotong dua kali. Yang menemukannya
+         | biasanya tour leader, saat jumlah kursi tidak cocok.
+         |
+         | Nomornya dibandingkan ANGKANYA saja: "+62 812-3400-0111" dan
+         | "081234000111" adalah orang yang sama, dan penjaga yang lolos
+         | karena bedanya tanda baca sama saja dengan tidak ada penjaga.
+         */
+        if (! ($data['paksa'] ?? false)) {
+            $nomor = NomorTelepon::angka($data['whatsapp']);
+
+            $kembar = PendaftaranOpenTrip::query()
+                ->where('travel_package_id', $paket->id)
+                ->when($keberangkatan, fn ($q) => $q->where('keberangkatan_id', $keberangkatan->id))
+                ->where('status', '!=', 'batal')
+                ->latest('id')
+                ->limit(300)
+                ->get(['id', 'kode', 'nama', 'whatsapp', 'jumlah_peserta', 'created_at'])
+                ->first(fn ($p) => $nomor && NomorTelepon::angka($p->whatsapp) === $nomor);
+
+            if ($kembar) {
+                return response()->json([
+                    'pesan' => 'Nomor ini sudah punya pendaftaran '.$kembar->kode.' ('.$kembar->nama.', '
+                        .$kembar->jumlah_peserta.' orang) di paket dan tanggal yang sama, dibuat '
+                        .$kembar->created_at?->locale('id')->diffForHumans().'. Kalau ini memang rombongan '
+                        .'kedua, kirim ulang dengan menyatakannya.',
+                    /*
+                     | Bentuknya mengikuti penolakan kembaran master harga,
+                     | bukan bentuk baru: lemon sudah punya pembacanya
+                     | (OrchaTidakTerjangkau::kembaran() dan butuhPaksa()),
+                     | dan bentuk kedua untuk maksud yang sama berarti satu
+                     | layar menawarkan "tetap simpan" sementara layar lain
+                     | membiarkan admin menebak jalan keluarnya.
+                     */
+                    'kembaran' => [
+                        'id' => $kembar->id,
+                        'kode' => $kembar->kode,
+                        'nama' => $kembar->nama,
+                        'jumlah_peserta' => (int) $kembar->jumlah_peserta,
+                    ],
+                    'butuh_paksa' => true,
                 ], 422);
             }
         }

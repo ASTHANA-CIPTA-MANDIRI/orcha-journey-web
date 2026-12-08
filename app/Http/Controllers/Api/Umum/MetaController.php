@@ -85,7 +85,7 @@ class MetaController extends ApiController
         $rabPaket = Rab::query()
             ->whereNotNull('travel_package_id')
             ->orderBy('id')
-            ->get(['id', 'kode', 'judul', 'status', 'travel_package_id'])
+            ->get(['id', 'kode', 'judul', 'status', 'jenis', 'travel_package_id'])
             ->keyBy('travel_package_id');
 
         return response()->json([
@@ -186,6 +186,23 @@ class MetaController extends ApiController
                             'status' => $r->status,
                             'status_label' => $r->status_label,
                             'disetujui' => in_array($r->status, ['disetujui', 'selesai'], true),
+                            /*
+                             | Jenisnya ikut karena ia menentukan apakah
+                             | rombongan yang masuk ke paket ini masih perlu
+                             | RAB-nya sendiri.
+                             |
+                             | Open trip: TIDAK. RAB ini menghitung seluruh
+                             | keberangkatan, dan tiap pendaftar cuma mengisi
+                             | kursi di dalamnya — Keuangan Trip menjumlahkan
+                             | mereka lewat travel_package_id, bukan lewat
+                             | tautan satu-lawan-satu.
+                             |
+                             | Private trip & study tour: YA. Di sana satu RAB
+                             | memang satu rombongan.
+                             */
+                            'jenis' => $r->jenis,
+                            'jenis_label' => $r->jenis === 'open' ? 'Open Trip' : 'Private Trip',
+                            'per_keberangkatan' => $r->jenis === 'open',
                         ] : null,
 
                         /*
