@@ -777,7 +777,24 @@ class PendaftaranController extends ApiController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'travel_package_id' => ['required', 'integer', 'exists:tbl_travel_package,id'],
+            /*
+             | Paket boleh TIDAK disebut, asal ada RAB yang bisa jadi dasarnya.
+             |
+             | Private trip & study tour disusun di RAB dulu; paketnya cuma
+             | wadah supaya pendaftarannya punya tempat berdiri, dan wadah itu
+             | tidak pernah ada sampai seseorang membuatnya dengan tangan di
+             | borang paket. Sampai sekarang admin yang membuka Daftarkan
+             | Rombongan dengan RAB yang baru disetujui menghadapi pemilih
+             | paket yang tidak memuat tripnya — satu-satunya jalan keluar
+             | adalah pergi ke layar lain, mengetik ulang nama, tanggal, dan
+             | harganya, lalu kembali. Yang lebih sering terjadi: ia memilih
+             | paket lain yang namanya mirip, dan rombongannya tercatat di
+             | trip yang salah.
+             |
+             | Dibuatkan di bawah, dari RAB-nya sendiri, di dalam transaksi
+             | yang sama dengan pendaftarannya.
+             */
+            'travel_package_id' => ['required_without:rab_id', 'nullable', 'integer', 'exists:tbl_travel_package,id'],
             /*
              | RAB yang jadi SUMBER ANGKA rombongan ini.
              |
@@ -873,7 +890,50 @@ class PendaftaranController extends ApiController
             'biaya_tetap' => 'biaya tetap rombongan',
         ]);
 
-        $paket = TravelPackage::find($data['travel_package_id']);
+        /*
+         | RAB-nya DIBACA lebih dulu, karena ia bisa menentukan paketnya.
+         |
+         | Cuma dibaca — seluruh pemeriksaannya (disetujui, belum terpakai,
+         | bukan open trip, jumlah kepalanya sama) tetap di tempatnya yang
+         | lama di bawah, supaya urutan penolakannya tidak berubah.
+         */
+        $rab = ! empty($data['rab_id']) ? Rab::find($data['rab_id']) : null;
+
+        /*
+         | "RAB ini sudah dipakai" DIDAHULUKAN atas semua penolakan lain.
+         |
+         | Penolakan yang lain memakai paket dan tanggalnya — dan sejak paket
+         | privat dibuatkan sendiri dari RAB, tanggal itu lahir dengan kuota
+         | sejumlah rombongan pertama. Tombol Daftarkan yang tertekan dua kali
+         | karena itu ditolak dengan "Tanggal 5 Jan 2027 sudah penuh": benar
+         | menurut kuota, tetapi menyesatkan. Yang membacanya akan membuka
+         | kuotanya — padahal yang terjadi cuma kiriman yang sama dua kali.
+         |
+         | Dipindahkan ke atas dari blok pemeriksaan RAB di bawah; ia memang
+         | tidak butuh apa pun selain RAB-nya sendiri.
+         */
+        if ($rab && $rab->kode_pendaftaran) {
+            return response()->json([
+                'pesan' => 'RAB '.$rab->kode.' sudah dipakai pendaftaran '.$rab->kode_pendaftaran
+                    .'. Satu RAB hanya untuk satu rombongan.',
+            ], 422);
+        }
+
+        /*
+         | Paket milik RAB-nya dipakai walau pemanggil tidak menyebutnya.
+         |
+         | RAB yang sudah punya paket tidak perlu dibuatkan yang kedua, dan
+         | menolak kiriman tanpa paket di keadaan ini berarti lemon harus
+         | tahu kapan mengirimnya dan kapan tidak — pengetahuan yang lebih
+         | baik hidup di sini, di tempat tautannya disimpan.
+         */
+        if (empty($data['travel_package_id']) && $rab?->travel_package_id) {
+            $data['travel_package_id'] = (int) $rab->travel_package_id;
+        }
+
+        $paket = ! empty($data['travel_package_id'])
+            ? TravelPackage::find($data['travel_package_id'])
+            : null;
 
         /*
          | Keberangkatan yang dipilih, atau yang terdekat bila tidak disebut.
@@ -884,7 +944,22 @@ class PendaftaranController extends ApiController
          */
         $keberangkatan = null;
 
-        if (! empty($data['keberangkatan_id'])) {
+        /*
+         | Tanggal tanpa paket DITOLAK, bukan diam-diam dibuang.
+         |
+         | Tiap tanggal milik satu paket. Kiriman yang menyebut tanggal tetapi
+         | tidak menyebut paket berarti dua isian yang tidak sejalan, dan
+         | menebak maksudnya berarti menaruh rombongan di tanggal yang tidak
+         | dipilih siapa pun.
+         */
+        if (! $paket && ! empty($data['keberangkatan_id'])) {
+            return response()->json([
+                'pesan' => 'Tanggal keberangkatan dikirim tanpa paket. Tiap tanggal milik satu paket, '
+                    .'jadi keduanya harus datang bersama.',
+            ], 422);
+        }
+
+        if ($paket && ! empty($data['keberangkatan_id'])) {
             $keberangkatan = Keberangkatan::find($data['keberangkatan_id']);
 
             if (! $keberangkatan || $keberangkatan->travel_package_id !== $paket->id) {
@@ -898,7 +973,7 @@ class PendaftaranController extends ApiController
                     'pesan' => 'Tanggal '.$keberangkatan->rentang_tanggal.' sudah ditutup. Pilih tanggal lain.',
                 ], 422);
             }
-        } else {
+        } elseif ($paket) {
             $keberangkatan = $paket->keberangkatanTersedia()->first();
         }
 
@@ -942,13 +1017,14 @@ class PendaftaranController extends ApiController
          | yang dijaga sama: satu RAB untuk satu rombongan, angka yang belum
          | disetujui tidak boleh jadi tagihan, dan harga per orang di RAB
          | hanya sah untuk jumlah kepala yang dipakai menghitungnya.
+         |
+         | Barisnya sendiri sudah dibaca di atas — paketnya bisa menyusul
+         | darinya, dan itu harus diketahui sebelum tanggal keberangkatannya
+         | dicari.
          */
-        $rab = null;
         $angkaRab = null;
 
-        if (! empty($data['rab_id'])) {
-            $rab = Rab::find($data['rab_id']);
-
+        if ($rab) {
             if ((string) $rab->status !== 'disetujui') {
                 return response()->json([
                     'pesan' => 'RAB '.$rab->kode.' belum disetujui (status sekarang "'.$rab->status
@@ -956,12 +1032,8 @@ class PendaftaranController extends ApiController
                 ], 422);
             }
 
-            if ($rab->kode_pendaftaran) {
-                return response()->json([
-                    'pesan' => 'RAB '.$rab->kode.' sudah dipakai pendaftaran '.$rab->kode_pendaftaran
-                        .'. Satu RAB hanya untuk satu rombongan.',
-                ], 422);
-            }
+            // "Sudah dipakai pendaftaran lain" diperiksa di atas, sebelum
+            // paket dan tanggalnya disentuh — lihat alasannya di sana.
 
             /*
              | RAB OPEN TRIP tidak boleh ditautkan ke satu rombongan.
@@ -1001,7 +1073,7 @@ class PendaftaranController extends ApiController
              | yang pertama menemukannya adalah tour leader di hari
              | keberangkatan.
              */
-            if ($rab->travel_package_id && (int) $rab->travel_package_id !== (int) $paket->id) {
+            if ($paket && $rab->travel_package_id && (int) $rab->travel_package_id !== (int) $paket->id) {
                 $milik = TravelPackage::whereKey($rab->travel_package_id)->value('name');
 
                 return response()->json([
@@ -1037,6 +1109,30 @@ class PendaftaranController extends ApiController
         }
 
         /*
+         | Paket yang belum ada akan DIBUATKAN dari RAB-nya — dan di sini
+         | diperiksa apakah RAB itu punya cukup bahan untuk itu.
+         |
+         | Tanggal mulainya yang menentukan: wadah tanpa tanggal berarti
+         | rombongan tanpa tanggal berangkat, dan tanggal itu mengalir ke
+         | kuota, batas pelunasan, manifes, serta surat konfirmasinya. Lebih
+         | baik ditolak di sini, dengan menyebut apa yang kurang.
+         */
+        if (! $paket) {
+            if (! $rab) {
+                return response()->json([
+                    'pesan' => 'Paket belum dipilih, dan tidak ada RAB yang bisa jadi dasarnya.',
+                ], 422);
+            }
+
+            if (! $rab->tanggal_mulai) {
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' belum punya tanggal mulai, jadi paketnya tidak bisa '
+                        .'dibuatkan sendiri. Isi dulu tanggalnya di RAB, atau pilih paket yang sudah ada.',
+                ], 422);
+            }
+        }
+
+        /*
          | Kiriman GANDA ditahan sebelum kode kedua terbit.
          |
          | DI BAWAH pemeriksaan RAB, dan itu disengaja: penolakan RAB lebih
@@ -1055,7 +1151,13 @@ class PendaftaranController extends ApiController
          | "081234000111" adalah orang yang sama, dan penjaga yang lolos
          | karena bedanya tanda baca sama saja dengan tidak ada penjaga.
          */
-        if (! ($data['paksa'] ?? false)) {
+        /*
+         | Hanya bila paketnya sudah ada. Paket yang baru akan dibuatkan belum
+         | punya satu pun pendaftaran, jadi tidak ada yang bisa jadi kembaran
+         | — dan kiriman kedua tetap tertahan, oleh penjaga yang lebih tepat:
+         | RAB-nya sudah terpakai pendaftaran pertama.
+         */
+        if (! ($data['paksa'] ?? false) && $paket) {
             $nomor = NomorTelepon::angka($data['whatsapp']);
 
             $kembar = PendaftaranOpenTrip::query()
@@ -1092,7 +1194,47 @@ class PendaftaranController extends ApiController
             }
         }
 
-        $pendaftaran = DB::transaction(function () use ($data, $paket, $keberangkatan, $peserta, $angkaRab, $rab) {
+        $paketDibuat = false;
+
+        $pendaftaran = DB::transaction(function () use ($data, &$paket, &$keberangkatan, &$paketDibuat, $peserta, $angkaRab, $rab) {
+            /*
+             | Paket & tanggalnya lahir DI SINI, di dalam transaksi yang sama.
+             |
+             | Dibuat sebelum transaksinya, kegagalan apa pun sesudahnya
+             | meninggalkan paket kosong yang tidak pernah dipakai siapa pun —
+             | dan paket kosong itu muncul di pemilih paket rombongan
+             | berikutnya, tidak bisa dibedakan dari paket yang sungguhan.
+             |
+             | Kategorinya private_trip, bukan open_trip, dan itu bukan
+             | kerapian: paket open trip memajang tanggalnya di halaman
+             | publik, lengkap dengan harga rombongan yang bersangkutan.
+             | Terjadi di produksi 25 Nov 2026 — lihat PaketDariRab::buatPrivat().
+             |
+             | Kuotanya dipatok sejumlah rombongan ini, dengan alasan yang
+             | sama: tanggal yang terbuka bisa didaftari orang lain, dan trip
+             | yang disewa satu keluarga tiba-tiba kedatangan orang asing
+             | adalah kesalahan yang tidak bisa ditarik.
+             */
+            if (! $paket) {
+                $paket = PaketDariRab::buatPrivat($rab);
+                $paketDibuat = true;
+
+                $hari = max(1, (int) $rab->jumlah_hari);
+
+                $keberangkatan = Keberangkatan::create([
+                    'travel_package_id' => $paket->id,
+                    'tanggal_berangkat' => $rab->tanggal_mulai,
+                    'tanggal_pulang' => $hari > 1
+                        ? $rab->tanggal_mulai->copy()->addDays($hari - 1)
+                        : null,
+                    'kuota' => (int) $rab->jumlah_peserta,
+                    'price' => (int) $angkaRab['untuk_pendaftaran']['harga_jual'],
+                    'harga_modal' => (int) $angkaRab['untuk_pendaftaran']['harga_modal'],
+                    'aktif' => true,
+                    'catatan' => 'Dibuat dari '.$rab->kode.' saat rombongannya didaftarkan.',
+                ]);
+            }
+
             $baru = PendaftaranOpenTrip::create([
                 'travel_package_id' => $paket->id,
                 'keberangkatan_id' => $keberangkatan?->id,
@@ -1169,6 +1311,10 @@ class PendaftaranController extends ApiController
             'jumlah_peserta' => $pendaftaran->jumlah_peserta,
             'pendamping_gratis' => $pendaftaran->pendamping_gratis,
             'nama_terdata' => count($peserta),
+            // Wadah yang dibuatkan sendiri DISEBUT. Paket yang muncul tanpa
+            // ada yang mengaku membuatnya adalah pertanyaan yang tidak punya
+            // jawaban di layar mana pun.
+            'paket_dibuat_dari_rab' => $paketDibuat,
             // Tanpa RAB disebut terang-terangan — pertanyaan "kenapa trip ini
             // tidak ada di Keuangan Trip?" dijawab dari jejaknya sendiri.
             'rab' => $rab?->kode ?: 'tanpa rab',
@@ -1182,6 +1328,15 @@ class PendaftaranController extends ApiController
         // bukan menebaknya dari layar lain.
         if ($rab) {
             $data['rab'] = ['id' => $rab->id, 'kode' => $rab->kode, 'judul' => $rab->judul];
+        }
+
+        /*
+         | Wadah yang baru dibuat ikut dibalas, supaya layarnya bisa
+         | mengatakannya — admin yang tidak pernah memilih paket perlu tahu
+         | paket mana yang kini memuat rombongannya, dan bahwa ia masih draf.
+         */
+        if ($paketDibuat) {
+            $data['paket_baru'] = ['id' => $paket->id, 'nama' => $paket->name];
         }
 
         return response()->json(['data' => $data], 201);

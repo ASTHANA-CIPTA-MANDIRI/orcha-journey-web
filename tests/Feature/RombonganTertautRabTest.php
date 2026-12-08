@@ -501,3 +501,181 @@ test('rujukan menyebut jenis RAB tiap paket, supaya layar tahu harus menuntut at
         ->and($p['rab']['jenis'])->toBe('private')
         ->and($p['rab']['per_keberangkatan'])->toBeFalse();
 });
+
+/*
+|--------------------------------------------------------------------------
+| Paket yang belum ada dibuatkan dari RAB-nya
+|--------------------------------------------------------------------------
+|
+| Private trip & study tour disusun di RAB dulu. Paketnya cuma wadah supaya
+| pendaftarannya punya tempat berdiri — dan wadah itu tidak pernah ada sampai
+| seseorang membuatnya dengan tangan di borang paket.
+|
+| Ditanyakan 8 Des 2026: RAB-2612-3Z9P sudah disetujui, tetapi pemilih paket
+| di layar Daftarkan Rombongan tidak memuat tripnya sama sekali — satu-satunya
+| yang ditawarkan adalah private trip bulan sebelumnya. Jalan keluar yang
+| tersedia cuma dua, dan keduanya buruk: pergi ke layar paket lalu mengetik
+| ulang nama, tanggal, dan harganya, atau memilih paket lain yang namanya
+| mirip — yang berarti rombongannya tercatat di trip yang salah, dan yang
+| menemukannya tour leader di hari keberangkatan.
+*/
+
+function rabBertanggal($uji, array $ubah = [], string $tanggal = '2027-01-05'): array
+{
+    $rab = rabSiap($uji, $ubah);
+
+    Rab::whereKey($rab['id'])->update(['tanggal_mulai' => $tanggal]);
+
+    return $uji->getJson('/api/v1/rab/'.$rab['id'], kepalaRomb())->json('data');
+}
+
+test('paket dibuatkan sendiri dari RAB yang belum punya paket', function () {
+    $rab = rabBertanggal($this);
+
+    expect(TravelPackage::count())->toBe(0);
+
+    $balasan = daftarkanRomb($this, ['rab_id' => $rab['id']])->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $p = PendaftaranOpenTrip::sole();
+
+    expect((int) $p->travel_package_id)->toBe($paket->id)
+        ->and($paket->name)->toBe('Study Tour SMA 1')
+        ->and($p->nama_paket)->toBe('Study Tour SMA 1')
+        // Tautannya dua arah: RAB-nya ikut menunjuk wadahnya, supaya
+        // penyelarasan berikutnya tahu paket mana yang harus diperbarui.
+        ->and((int) Rab::find($rab['id'])->travel_package_id)->toBe($paket->id)
+        ->and(Rab::find($rab['id'])->kode_pendaftaran)->toBe($p->kode)
+        // Layarnya diberi tahu, supaya admin yang tidak pernah memilih paket
+        // tahu paket mana yang kini memuat rombongannya.
+        ->and($balasan->json('data.paket_baru.nama'))->toBe('Study Tour SMA 1');
+});
+
+test('wadah yang dibuatkan tidak pernah tayang dan bukan open trip', function () {
+    /*
+     | Paket open trip memajang tanggalnya di halaman publik lengkap dengan
+     | harga rombongan yang bersangkutan — terjadi di produksi 25 Nov 2026,
+     | "Open Trip Dieng 1 Hari" memajang trip privat satu keluarga. Dan paket
+     | yang tayang tanpa foto serta tanpa titik jemput terlihat rusak di mata
+     | calon pelanggan; sekali terlihat tidak bisa ditarik.
+     */
+    $rab = rabBertanggal($this);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])->assertCreated();
+
+    $paket = TravelPackage::sole();
+
+    expect($paket->category)->toBe('private_trip')
+        ->and($paket->status)->toBe('draf');
+});
+
+test('tanggal rombongannya ikut lahir, dengan kuota sejumlah rombongan itu', function () {
+    /*
+     | Tanpa barisnya, rombongan ini tidak punya tanggal berangkat — dan
+     | tanggal itu mengalir ke kuota, batas pelunasan, manifes, serta surat
+     | konfirmasinya.
+     |
+     | Kuotanya dipatok sejumlah rombongan ini: tanggal yang kuotanya terbuka
+     | bisa didaftari orang lain, dan trip yang disewa satu rombongan
+     | tiba-tiba kedatangan orang asing adalah kesalahan yang tidak bisa
+     | ditarik.
+     */
+    $rab = rabBertanggal($this);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])->assertCreated();
+
+    $k = TravelPackage::sole()->keberangkatan()->sole();
+    $p = PendaftaranOpenTrip::sole();
+    $r = $rab['ringkasan']['untuk_pendaftaran'];
+
+    expect($k->tanggal_berangkat->toDateString())->toBe('2027-01-05')
+        // jumlah_hari 3 → pulang dua hari sesudahnya, bukan hari yang sama.
+        ->and($k->tanggal_pulang->toDateString())->toBe('2027-01-07')
+        ->and((int) $k->kuota)->toBe(17)
+        ->and((int) $k->price)->toBe((int) $r['harga_jual'])
+        ->and((int) $k->harga_modal)->toBe((int) $r['harga_modal'])
+        // Rombongannya memang masuk ke baris itu, bukan ke paketnya saja.
+        ->and((int) $p->keberangkatan_id)->toBe($k->id)
+        ->and($p->tanggal_berangkat->toDateString())->toBe('2027-01-05');
+});
+
+test('kiriman kedua tidak melahirkan paket kedua', function () {
+    /*
+     | Tombol Daftarkan yang tertekan dua kali tidak lagi tertahan penjaga
+     | kembaran — ia menghitung pendaftaran di dalam paketnya, dan paket yang
+     | baru dibuat memang belum punya satu pun. Yang menahannya adalah
+     | penjaga yang lebih tepat: RAB-nya sudah terpakai yang pertama.
+     */
+    $rab = rabBertanggal($this);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])->assertCreated();
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])
+        ->assertUnprocessable()
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'sudah dipakai pendaftaran'));
+
+    expect(TravelPackage::count())->toBe(1)
+        ->and(PendaftaranOpenTrip::count())->toBe(1);
+});
+
+test('paket RAB dipakai walau pemanggil tidak menyebutnya', function () {
+    $rab = rabBertanggal($this);
+    $paket = paketRomb(['name' => 'Paket RAB']);
+
+    Rab::whereKey($rab['id'])->update(['travel_package_id' => $paket->id]);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])->assertCreated();
+
+    expect(TravelPackage::count())->toBe(1)
+        ->and((int) PendaftaranOpenTrip::sole()->travel_package_id)->toBe($paket->id);
+});
+
+test('RAB tanpa tanggal mulai ditolak, dengan menyebut apa yang kurang', function () {
+    $rab = rabSiap($this);
+
+    expect(Rab::find($rab['id'])->tanggal_mulai)->toBeNull();
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])
+        ->assertUnprocessable()
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'tanggal mulai'));
+
+    expect(TravelPackage::count())->toBe(0)
+        ->and(PendaftaranOpenTrip::count())->toBe(0);
+});
+
+test('tanpa paket dan tanpa RAB tetap ditolak', function () {
+    daftarkanRomb($this)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('travel_package_id');
+
+    expect(PendaftaranOpenTrip::count())->toBe(0);
+});
+
+test('tanggal keberangkatan tanpa paket ditolak', function () {
+    $rab = rabBertanggal($this);
+    $paket = paketRomb();
+    $k = $paket->keberangkatan()->create(['tanggal_berangkat' => '2027-01-05', 'aktif' => true]);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id'], 'keberangkatan_id' => $k->id])
+        ->assertUnprocessable()
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'tanpa paket'));
+
+    expect(PendaftaranOpenTrip::count())->toBe(0);
+});
+
+test('RAB open trip tanpa paket ditolak tanpa meninggalkan wadah', function () {
+    /*
+     | Penolakan open trip terjadi SEBELUM wadahnya dibuat. Terbalik
+     | urutannya, tiap percobaan yang ditolak meninggalkan satu paket kosong
+     | di pemilih paket rombongan berikutnya — tidak bisa dibedakan dari
+     | paket yang sungguhan.
+     */
+    $rab = rabBertanggal($this);
+    Rab::whereKey($rab['id'])->update(['jenis' => 'open']);
+
+    daftarkanRomb($this, ['rab_id' => $rab['id']])
+        ->assertUnprocessable()
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'open trip'));
+
+    expect(TravelPackage::count())->toBe(0);
+});
