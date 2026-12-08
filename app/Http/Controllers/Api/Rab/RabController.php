@@ -21,6 +21,7 @@ use App\Support\Rab\HargaHari;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\PaketDariRab;
 use App\Support\Rab\RekapRab;
+use App\Support\Rab\TandaiTripSelesai;
 use App\Support\RincianBiaya;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +67,19 @@ class RabController extends ApiController
 
     public function index(Request $request): JsonResponse
     {
+        /*
+         | Trip yang sudah pulang ditandai selesai DI SINI, sebelum daftarnya
+         | disusun.
+         |
+         | Penjadwal di hosting ini tidak bisa dipercaya jalan, jadi penanda
+         | yang menunggunya adalah penanda yang tidak pernah terpasang —
+         | lihat alasan panjangnya di TandaiTripSelesai. Ditaruh sebelum
+         | kueri, bukan sesudah: ubin "belum direkap" dan saringan status
+         | dihitung dari baris yang sama, dan menyapu sesudahnya membuat
+         | angka ubin berbeda dari isi daftar yang baru saja dibaca.
+         */
+        TandaiTripSelesai::sapu();
+
         $daftar = Rab::query()
             // Dimuat sekaligus untuk seluruh halaman: tiap baris daftar
             // menampilkan totalnya, dan total diturunkan dari baris biaya.
@@ -1911,6 +1925,89 @@ class RabController extends ApiController
             'data' => ['id' => $paket->id, 'uuid' => $paket->uuid, 'nama' => $paket->name, 'status' => $paket->status],
             'pesan' => 'Paket "'.$paket->name.'" dibuat sebagai draf. Lengkapi foto, kuota, dan titik jemputnya, lalu terbitkan.',
         ], 201);
+    }
+
+    /**
+     * RAB yang sudah DISETUJUI dan belum dipakai rombongan mana pun.
+     *
+     * Dipakai layar "Daftarkan Rombongan" di lemon supaya rombongan yang
+     * dicatat tangan tetap tertaut ke RAB-nya sejak lahir.
+     *
+     * Kenapa ini penting dan bukan kenyamanan: sampai sekarang rombongan
+     * yang dimasukkan dari layar itu mengetik harga, modal, dan biaya
+     * tetapnya sendiri — padahal ketiganya sudah dihitung baris per baris di
+     * RAB. Dua sumber untuk angka yang sama, dan yang terbaca laporan
+     * keuntungan adalah yang diketik, bukan yang disepakati pelanggan.
+     *
+     * Akibat kedua lebih sunyi: tanpa kode_pendaftaran terisi, rombongannya
+     * tidak pernah muncul di Rekap Pengeluaran, Tunggakan, maupun Keuangan
+     * Trip. Tripnya jalan, uang vendornya keluar, dan tidak satu pun layar
+     * keuangan tahu ia ada.
+     *
+     * Yang sudah terpakai TIDAK dikirim: satu RAB untuk satu rombongan.
+     * Yang belum disetujui juga tidak — angka yang belum disepakati tidak
+     * boleh jadi tagihan.
+     */
+    public function siapPendaftaran(Request $request): JsonResponse
+    {
+        $daftar = Rab::query()
+            ->where('status', 'disetujui')
+            ->whereNull('kode_pendaftaran')
+            /*
+             | Baris diambil UTUH, tanpa daftar kolom.
+             |
+             | Memilih kolom di sini pernah memulangkan harga yang salah
+             | tanpa satu pun galat: HitungRab membaca harga_nego,
+             | margin_jenis, margin_nilai, pembulatan, dan harga_dasar —
+             | kolom yang tidak ikut terambil terbaca null, dan RAB nego
+             | Rp 395.000 tampil Rp 406.250 dengan untung Rp 0. Lihat
+             | rabCocok() yang sudah kena persis begitu.
+             */
+            ->with('biaya.master', 'itinerary', 'pemasukan', 'paketWisata')
+            ->when($request->string('jenis')->toString(),
+                fn ($q, $jenis) => $q->where('jenis', $jenis))
+            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get()
+            ->map(function (Rab $rab) {
+                $angka = HitungRab::ringkas($rab);
+                $paket = $rab->travel_package_id ? $rab->paketWisata : null;
+
+                return [
+                    'id' => $rab->id,
+                    'kode' => $rab->kode,
+                    'judul' => $rab->judul,
+                    'jenis' => $rab->jenis,
+                    'jenis_label' => $rab->jenis === 'open' ? 'Open Trip' : 'Private Trip',
+                    'nama_pelanggan' => $rab->nama_pelanggan,
+                    'whatsapp' => $rab->whatsapp,
+                    'email' => $rab->email,
+                    'jumlah_peserta' => (int) $rab->jumlah_peserta,
+                    'tanggal_mulai' => $rab->tanggal_mulai?->toDateString(),
+                    'tanggal_teks' => $rab->tanggal_mulai?->locale('id')->translatedFormat('j M Y'),
+                    'harga_jual' => (int) $angka['untuk_pendaftaran']['harga_jual'],
+                    'harga_modal' => (int) $angka['untuk_pendaftaran']['harga_modal'],
+                    'biaya_tetap' => (int) $angka['untuk_pendaftaran']['biaya_tetap'],
+                    /*
+                     | Modal TOTAL ikut, dan layarnya memakai angka inilah.
+                     |
+                     | Modal per orang sering nol dengan benar: Hiace dan
+                     | homestay dibayar per rombongan, jadi seluruhnya masuk
+                     | biaya tetap. "Modal Rp 0/orang" di layar akan terbaca
+                     | sebagai trip tanpa biaya.
+                     */
+                    'modal_total' => (int) $angka['modal_total'],
+                    'untung' => (int) $angka['untung'],
+                    'travel_package_id' => $rab->travel_package_id,
+                    'paket_nama' => $paket?->name,
+                    'paket_kategori' => $paket?->category,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json(['data' => $daftar]);
     }
 
     public function jadikanPendaftaran(Rab $rab, Request $request): JsonResponse

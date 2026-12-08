@@ -370,6 +370,16 @@ Route::prefix('v1')
         Route::get('/rab/rekap-tunggakan', [RealisasiController::class, 'tunggakan']);
 
         /*
+         | RAB disetujui yang belum dipakai rombongan mana pun — dipakai
+         | layar "Daftarkan Rombongan" di lemon.
+         |
+         | DI SINI, di atas /rab/{rab}: rute berparameter yang terdaftar
+         | lebih dulu akan menelannya dan mencoba memuat RAB berkode
+         | "siap-pendaftaran".
+         */
+        Route::get('/rab/siap-pendaftaran', [RabController::class, 'siapPendaftaran']);
+
+        /*
          | Laporan keuangan trip: rencana lawan kenyataan.
          |
          | Jalur sendiri, bukan tempelan di /rab. Dua alasan: isinya untung

@@ -9,6 +9,7 @@ use App\Models\Etalase\KatalogDestinasi;
 use App\Models\Etalase\ProvinsiTambahan;
 use App\Models\Etalase\WilayahTambahan;
 use App\Models\PaketWisata\TravelPackage;
+use App\Models\Rab\Rab;
 use App\Support\Pemeriksaan;
 use App\Support\SewaKendaraan\KatalogKendaraan;
 use Illuminate\Http\JsonResponse;
@@ -67,6 +68,26 @@ class MetaController extends ApiController
      */
     public function rujukan(): JsonResponse
     {
+        /*
+         | RAB per paket, diambil SEKALI untuk seluruh daftar.
+         |
+         | Dipakai layar "Daftarkan Rombongan" di lemon untuk menjawab satu
+         | pertanyaan sebelum rombongan dimasukkan: paket ini punya RAB atau
+         | tidak, dan RAB-nya sudah disetujui atau belum. Tanpa jawabannya,
+         | rombongan bisa masuk ke paket yang angkanya belum pernah disepakati
+         | siapa pun — dan laporan keuntungannya lahir dari angka ketikan.
+         |
+         | keyBy menyimpan yang TERAKHIR, dan urutannya naik, jadi yang
+         | tersimpan adalah RAB terbaru milik paket itu. Satu paket memang
+         | bisa ditunjuk lebih dari satu RAB — salinan penawaran yang dibuat
+         | ulang meninggalkan yang lama apa adanya.
+         */
+        $rabPaket = Rab::query()
+            ->whereNotNull('travel_package_id')
+            ->orderBy('id')
+            ->get(['id', 'kode', 'judul', 'status', 'travel_package_id'])
+            ->keyBy('travel_package_id');
+
         return response()->json([
             'data' => [
                 'status_pendaftaran' => config('orcha.status_pendaftaran'),
@@ -147,6 +168,25 @@ class MetaController extends ApiController
                         'nama' => $paket->name,
                         'kategori' => $paket->category,
                         'tanggal_berangkat' => $paket->tanggal_berangkat?->toDateString(),
+
+                        /*
+                         | RAB di belakang paket ini, bila ada.
+                         |
+                         | null berarti paketnya diketik langsung di borang
+                         | paket, tanpa rencana anggaran — bukan kesalahan,
+                         | tetapi keadaan yang harus bisa dikatakan layar
+                         | dengan terang: rombongan yang masuk ke paket
+                         | seperti itu tidak akan punya angka modal yang bisa
+                         | ditelusuri ke mana pun.
+                         */
+                        'rab' => ($r = $rabPaket[$paket->id] ?? null) ? [
+                            'id' => $r->id,
+                            'kode' => $r->kode,
+                            'judul' => $r->judul,
+                            'status' => $r->status,
+                            'status_label' => $r->status_label,
+                            'disetujui' => in_array($r->status, ['disetujui', 'selesai'], true),
+                        ] : null,
 
                         /*
                          | Rombongannya ikut, bukan cuma paketnya.

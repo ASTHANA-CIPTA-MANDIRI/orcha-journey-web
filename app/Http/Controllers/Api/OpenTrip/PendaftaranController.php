@@ -779,6 +779,26 @@ class PendaftaranController extends ApiController
         $data = $request->validate([
             'travel_package_id' => ['required', 'integer', 'exists:tbl_travel_package,id'],
             /*
+             | RAB yang jadi SUMBER ANGKA rombongan ini.
+             |
+             | Tanpa ini harga, modal, dan biaya tetapnya diketik tangan,
+             | padahal ketiganya sudah dihitung baris per baris di RAB. Dua
+             | sumber untuk angka yang sama, dan yang terbaca laporan
+             | keuntungan adalah yang diketik — bukan yang disepakati
+             | pelanggan.
+             |
+             | Akibat kedua lebih sunyi: tanpa kode_pendaftaran terisi,
+             | rombongannya tidak pernah muncul di Rekap Pengeluaran,
+             | Tunggakan, maupun Keuangan Trip. Tripnya jalan, uang vendornya
+             | keluar, dan tidak satu pun layar keuangan tahu ia ada.
+             |
+             | Tetap nullable: study tour yang disepakati di telepon kadang
+             | memang belum punya RAB, dan menolaknya di sini berarti
+             | rombongannya kembali dicatat di kertas. Yang memilih tanpa RAB
+             | menyatakannya terang-terangan di layar.
+             */
+            'rab_id' => ['nullable', 'integer', 'exists:tbl_rab,id'],
+            /*
              | Tanggal keberangkatan yang dipilih pendaftar.
              |
              | Nullable supaya pemanggil lama — dan paket yang belum punya
@@ -904,39 +924,124 @@ class PendaftaranController extends ApiController
             ->values()
             ->all();
 
-        $pendaftaran = PendaftaranOpenTrip::create([
-            'travel_package_id' => $paket->id,
-            'keberangkatan_id' => $keberangkatan?->id,
-            'nama_paket' => $paket->name,
-            'nama' => $data['nama'],
-            'whatsapp' => $data['whatsapp'],
-            'email' => $data['email'] ?? null,
-            'jumlah_peserta' => $data['jumlah_peserta'],
-            'pendamping_gratis' => $data['pendamping_gratis'] ?? 0,
-            'daftar_peserta' => $peserta,
-            // Tanggal keberangkatannya, bukan tanggal paket: paket kini boleh
-            // punya beberapa, dan yang dipakai surat & kwitansi adalah yang
-            // benar-benar dipilih pendaftar.
-            'tanggal_berangkat' => $keberangkatan?->tanggal_berangkat ?? $paket->tanggal_berangkat,
-            'titik_jemput' => $data['titik_jemput'] ?? null,
-            'catatan' => $data['catatan'] ?? null,
+        /*
+         | RAB-nya diperiksa SEBELUM barisnya dibuat.
+         |
+         | Pemeriksaannya sama persis dengan pindahPaket() — sengaja, karena
+         | yang dijaga sama: satu RAB untuk satu rombongan, angka yang belum
+         | disetujui tidak boleh jadi tagihan, dan harga per orang di RAB
+         | hanya sah untuk jumlah kepala yang dipakai menghitungnya.
+         */
+        $rab = null;
+        $angkaRab = null;
+
+        if (! empty($data['rab_id'])) {
+            $rab = Rab::find($data['rab_id']);
+
+            if ((string) $rab->status !== 'disetujui') {
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' belum disetujui (status sekarang "'.$rab->status
+                        .'"). Tagihan rombongan hanya boleh dihitung dari angka yang sudah disepakati.',
+                ], 422);
+            }
+
+            if ($rab->kode_pendaftaran) {
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' sudah dipakai pendaftaran '.$rab->kode_pendaftaran
+                        .'. Satu RAB hanya untuk satu rombongan.',
+                ], 422);
+            }
 
             /*
+             | Paket yang dipilih admin harus paket RAB-nya, bila RAB-nya
+             | memang sudah punya.
+             |
+             | Membiarkannya berbeda berarti rombongan tercatat di paket A
+             | sementara seluruh angka dan itinerary-nya milik paket B — dan
+             | yang pertama menemukannya adalah tour leader di hari
+             | keberangkatan.
+             */
+            if ($rab->travel_package_id && (int) $rab->travel_package_id !== (int) $paket->id) {
+                $milik = TravelPackage::whereKey($rab->travel_package_id)->value('name');
+
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' tertaut ke paket "'.($milik ?: '#'.$rab->travel_package_id)
+                        .'", sedangkan yang dipilih "'.$paket->name.'". Pilih paket RAB-nya, atau lepas RAB-nya.',
+                ], 422);
+            }
+
+            /*
+             | Jumlah orang TIDAK diambil diam-diam dari RAB, dan bedanya
+             | TIDAK dibiarkan lewat.
+             |
+             | Harga per orang di RAB dihitung untuk jumlah kepala tertentu.
+             | Memakainya pada rombongan yang jumlahnya lain mengubah total
+             | tagihan tanpa ada yang memutuskannya — dan mana yang benar,
+             | RAB atau daftar peserta, tidak bisa ditebak dari sini.
+             */
+            if ((int) $rab->jumlah_peserta !== (int) $data['jumlah_peserta']) {
+                return response()->json([
+                    'pesan' => 'RAB ini disusun untuk '.$rab->jumlah_peserta.' orang, sedangkan rombongannya diisi '
+                        .$data['jumlah_peserta'].' orang. Samakan dulu jumlahnya — harga per orang di RAB '
+                        .'dihitung dari jumlah itu, jadi menebaknya di sini berarti mengubah tagihan tanpa sengaja.',
+                ], 422);
+            }
+
+            $angkaRab = HitungRab::ringkas($rab);
+
+            if ($angkaRab['modal_total'] <= 0) {
+                return response()->json([
+                    'pesan' => 'RAB '.$rab->kode.' belum berisi biaya apa pun, jadi tidak ada angka yang bisa dipakai.',
+                ], 422);
+            }
+        }
+
+        $pendaftaran = DB::transaction(function () use ($data, $paket, $keberangkatan, $peserta, $angkaRab, $rab) {
+            $baru = PendaftaranOpenTrip::create([
+                'travel_package_id' => $paket->id,
+                'keberangkatan_id' => $keberangkatan?->id,
+                'nama_paket' => $paket->name,
+                'nama' => $data['nama'],
+                'whatsapp' => $data['whatsapp'],
+                'email' => $data['email'] ?? null,
+                'jumlah_peserta' => $data['jumlah_peserta'],
+                'pendamping_gratis' => $data['pendamping_gratis'] ?? 0,
+                'daftar_peserta' => $peserta,
+                // Tanggal keberangkatannya, bukan tanggal paket: paket kini boleh
+                // punya beberapa, dan yang dipakai surat & kwitansi adalah yang
+                // benar-benar dipilih pendaftar.
+                'tanggal_berangkat' => $keberangkatan?->tanggal_berangkat ?? $paket->tanggal_berangkat,
+                'titik_jemput' => $data['titik_jemput'] ?? null,
+                'catatan' => $data['catatan'] ?? null,
+
+                /*
              | Harga yang dikirim admin MENANG atas harga paket.
              |
              | Model membekukan harga paket sendiri saat membuat baris, tetapi
              | hanya bila kolomnya masih kosong (??=). Mengisinya di sini
              | membuat harga rundingan yang dipakai, bukan harga daftar — dan
              | untuk private trip harga daftarnya memang sering tidak ada.
+             |
+             | Dan angka RAB menang atas KEDUANYA. Begitu rombongannya
+             | tertaut RAB, yang diketik di layar hanya bayangan —
+             | membiarkannya menang berarti RAB yang disetujui pelanggan dan
+             | tagihan yang terkirim boleh berbeda tanpa ada yang bisa
+             | menyebut mana yang sah.
              */
-            'harga_jual' => $data['harga_jual'] ?? null,
-            'harga_modal' => $data['harga_modal'] ?? null,
-            // Nol, bukan null: rombongan tanpa biaya carter memang tidak
-            // punya biaya tetap, dan itu keadaan yang diketahui — bukan
-            // keadaan yang belum diisi.
-            'biaya_tetap' => (int) ($data['biaya_tetap'] ?? 0),
+                'harga_jual' => $angkaRab
+                    ? $angkaRab['untuk_pendaftaran']['harga_jual']
+                    : ($data['harga_jual'] ?? null),
+                'harga_modal' => $angkaRab
+                    ? $angkaRab['untuk_pendaftaran']['harga_modal']
+                    : ($data['harga_modal'] ?? null),
+                // Nol, bukan null: rombongan tanpa biaya carter memang tidak
+                // punya biaya tetap, dan itu keadaan yang diketahui — bukan
+                // keadaan yang belum diisi.
+                'biaya_tetap' => (int) ($angkaRab
+                    ? $angkaRab['untuk_pendaftaran']['biaya_tetap']
+                    : ($data['biaya_tetap'] ?? 0)),
 
-            /*
+                /*
              | Statusnya 'baru', bukan langsung 'dp_masuk'.
              |
              | Memasukkan rombongan bukan berarti uangnya sudah diterima, dan
@@ -945,8 +1050,21 @@ class PendaftaranController extends ApiController
              | status seperti pendaftaran lain — dan sampai itu terjadi,
              | formulir riwayat kesehatannya memang belum bisa diisi.
              */
-            'status' => 'baru',
-        ]);
+                'status' => 'baru',
+            ]);
+
+            /*
+             | Tautan baliknya dipasang DI DALAM transaksi yang sama.
+             |
+             | Dipasang sesudahnya, kegagalan di antara keduanya meninggalkan
+             | rombongan yang sudah punya kode tetapi RAB-nya masih terbuka —
+             | dan RAB yang masih terbuka akan dipakai rombongan berikutnya,
+             | dengan angka milik rombongan ini.
+             */
+            $rab?->update(['kode_pendaftaran' => $baru->kode]);
+
+            return $baru;
+        });
 
         $this->catat($request, 'daftarkan rombongan dari admin', [
             'kode' => $pendaftaran->kode,
@@ -955,10 +1073,20 @@ class PendaftaranController extends ApiController
             'jumlah_peserta' => $pendaftaran->jumlah_peserta,
             'pendamping_gratis' => $pendaftaran->pendamping_gratis,
             'nama_terdata' => count($peserta),
+            // Tanpa RAB disebut terang-terangan — pertanyaan "kenapa trip ini
+            // tidak ada di Keuangan Trip?" dijawab dari jejaknya sendiri.
+            'rab' => $rab?->kode ?: 'tanpa rab',
         ]);
 
         // Tautan riwayat kesehatannya sudah dibawa PendaftaranResource sendiri.
         $data = (new PendaftaranResource($pendaftaran->fresh()->loadCount('riwayatKesehatan')))->resolve();
+
+        // RAB-nya ikut dibalas supaya lembar serah terima bisa menyebutnya —
+        // admin yang baru menekan Daftarkan perlu melihat tautannya jadi,
+        // bukan menebaknya dari layar lain.
+        if ($rab) {
+            $data['rab'] = ['id' => $rab->id, 'kode' => $rab->kode, 'judul' => $rab->judul];
+        }
 
         return response()->json(['data' => $data], 201);
     }
