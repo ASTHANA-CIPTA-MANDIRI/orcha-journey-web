@@ -144,4 +144,34 @@ return [
      */
     'metode' => array_filter(explode(',', (string) env('DOKU_METODE', ''))),
 
+    /*
+     | Pilihan channel yang boleh DIKUNCI admin saat membantu pembayaran.
+     |
+     | Beda peran dengan 'metode' di atas. Yang itu menyaring halaman bayar
+     | PUBLIK dan sengaja dibiarkan kosong. Yang ini adalah daftar yang
+     | ditawarkan kepada admin di lemon, untuk alur yang berbeda: admin sudah
+     | bertanya lewat WhatsApp "mau bayar lewat apa", lalu membuatkan satu
+     | tagihan yang halamannya langsung menampilkan nomor VA atau QR-nya saja.
+     |
+     | Daftar yang DITULIS, bukan diminta ke DOKU, karena DOKU tidak punya
+     | endpoint yang memulangkan channel aktif sebuah merchant. Konsekuensinya
+     | dipikul sadar: channel baru yang disetujui belakangan tidak muncul di
+     | sini sampai ditambahkan. Yang tidak boleh terjadi adalah sebaliknya —
+     | menawarkan channel yang TIDAK aktif, karena yang didapat admin bukan
+     | pesan galat yang jelas melainkan halaman DOKU kosong di tangan
+     | pelanggan. Karena itu daftarnya sengaja pendek dan hanya berisi yang
+     | memang dipakai.
+     |
+     | Dikirim ke lemon lewat /rujukan supaya tidak disalin-tempel ke sana
+     | lalu berbeda diam-diam.
+     */
+    'pilihan_metode' => [
+        ['kode' => 'VIRTUAL_ACCOUNT_BCA', 'label' => 'Virtual Account BCA'],
+        ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+        ['kode' => 'VIRTUAL_ACCOUNT_BRI', 'label' => 'Virtual Account BRI'],
+        ['kode' => 'VIRTUAL_ACCOUNT_BNI', 'label' => 'Virtual Account BNI'],
+        ['kode' => 'VIRTUAL_ACCOUNT_BANK_PERMATA', 'label' => 'Virtual Account Permata'],
+        ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+    ],
+
 ];

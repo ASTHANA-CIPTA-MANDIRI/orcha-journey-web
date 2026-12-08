@@ -31,6 +31,7 @@ class PembayaranDoku extends Model
         'token_id',
         'url',
         'channel',
+        'metode',
         'dibayar_pada',
         'kedaluwarsa_pada',
         'notifikasi',

@@ -8,6 +8,7 @@ use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
+use App\Support\MulaiPembayaranDoku;
 use App\Support\StatusPendaftaran;
 use App\Support\TagihanPesanan;
 use Illuminate\Database\Eloquent\Builder;
@@ -263,6 +264,101 @@ class PembayaranController extends ApiController
                 'nominal' => $pembayaran->nominal,
                 'status_pendaftaran' => $pendaftaran->fresh()->status,
                 'tagihan' => TagihanPesanan::untuk($pendaftaran->fresh(), hanyaDiterima: true),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Membuatkan halaman bayar DOKU ATAS NAMA pelanggan, dari sisi admin.
+     *
+     * Alurnya nyata dan sudah berjalan tanpa alat: pelanggan bertanya lewat
+     * WhatsApp, admin menjawab "mau bayar lewat apa?", lalu menyuruhnya
+     * membuka situs dan menekan tombol bayar sendiri. Dua langkah terakhir
+     * itulah yang paling sering gagal — orang yang sudah siap membayar
+     * diminta mencari halaman, mengetik kode pesanan, dan memilih channel
+     * yang baru saja ia sebutkan di WhatsApp.
+     *
+     * Di sini admin yang menekannya, dan yang dikirim ke pelanggan tinggal
+     * satu tautan yang halamannya langsung menampilkan nomor VA atau QR-nya
+     * saja — karena channel-nya SUDAH dikunci sesuai jawabannya tadi.
+     *
+     * Bukan pembayaran baru yang dicatat: tidak ada uang yang berpindah di
+     * sini. Yang tercatat sebagai pembayaran tetap notifikasi dari DOKU,
+     * lewat jalur yang sama persis dengan pembayaran dari halaman publik.
+     */
+    public function bayarDoku(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
+    {
+        if (! config('doku.aktif')) {
+            return response()->json([
+                'pesan' => 'Pembayaran lewat DOKU sedang tidak aktif di server ini.',
+            ], 422);
+        }
+
+        $kodeMetode = array_column(config('doku.pilihan_metode'), 'kode');
+
+        $data = $request->validate([
+            /*
+             | Jenis yang sama dengan yang dipakai halaman bayar publik.
+             | Daftarnya tidak ditulis ulang: MulaiPembayaranDoku yang tahu
+             | mana yang punya nominal, dan ia menolak sendiri yang tidak.
+             */
+            'jenis' => ['required', 'string', 'in:dp,pelunasan,angsuran'],
+
+            /*
+             | Boleh kosong, dan itu BUKAN kelalaian.
+             |
+             | Pelanggan yang menjawab "terserah" atau belum memutuskan tetap
+             | harus bisa dibuatkan tagihan; yang ia terima adalah halaman
+             | DOKU biasa dengan seluruh channel yang aktif — persis yang ia
+             | dapat bila membuka situs sendiri.
+             */
+            'metode' => ['nullable', 'string', 'in:'.implode(',', $kodeMetode)],
+        ], [], [
+            'jenis' => 'jenis pembayaran',
+            'metode' => 'cara bayar',
+        ]);
+
+        try {
+            $bayar = MulaiPembayaranDoku::untuk(
+                $pendaftaran,
+                $data['jenis'],
+                array_filter([$data['metode'] ?? null]),
+            );
+        } catch (\RuntimeException $galat) {
+            /*
+             | 422, bukan 500: semua yang dilempar MulaiPembayaranDoku adalah
+             | keadaan yang bisa dijelaskan kepada admin — sudah lunas, tidak
+             | ada yang bisa ditagih, DOKU menolak. Lima ratus membuat lemon
+             | menampilkan "ada masalah di server" untuk kalimat yang
+             | sebenarnya sudah siap dibacakan ke pelanggan.
+             */
+            return response()->json(['pesan' => $galat->getMessage()], 422);
+        }
+
+        $this->catat($request, 'buatkan halaman bayar DOKU', [
+            'kode' => $pendaftaran->kode,
+            'invoice' => $bayar->invoice,
+            'jenis' => $bayar->jenis,
+            'nominal' => $bayar->nominal,
+            'metode' => $bayar->metode,
+        ]);
+
+        $label = collect(config('doku.pilihan_metode'))
+            ->firstWhere('kode', $data['metode'] ?? null)['label'] ?? null;
+
+        return response()->json([
+            'pesan' => 'Halaman pembayaran dibuatkan.',
+            'data' => [
+                'invoice' => $bayar->invoice,
+                'url' => $bayar->url,
+                'jenis' => $bayar->jenis,
+                'nominal' => $bayar->nominal,
+                'nominal_teks' => 'Rp '.number_format((int) $bayar->nominal, 0, ',', '.'),
+                'nominal_pokok' => $bayar->nominal_pokok,
+                'kode_unik' => $bayar->kode_unik,
+                'metode' => $bayar->metode,
+                'metode_label' => $label,
+                'kedaluwarsa_pada' => $bayar->kedaluwarsa_pada?->toIso8601String(),
             ],
         ], 201);
     }

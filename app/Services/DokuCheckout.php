@@ -66,6 +66,7 @@ class DokuCheckout
         array $rincian = [],
         array $pelanggan = [],
         array $kembali = [],
+        array $metode = [],
     ): array {
         $badan = [
             'order' => array_filter([
@@ -113,9 +114,18 @@ class DokuCheckout
             'payment' => array_filter([
                 'payment_due_date' => (int) config('doku.batas_bayar_menit'),
                 'type' => 'SALE',
-                // Kosong berarti tidak dikirim sama sekali: DOKU menampilkan
-                // semua channel yang aktif untuk merchant ini.
-                'payment_method_types' => config('doku.metode') ?: null,
+                /*
+                 | Kosong berarti tidak dikirim sama sekali: DOKU menampilkan
+                 | semua channel yang aktif untuk merchant ini. Itu yang
+                 | dipakai halaman bayar publik.
+                 |
+                 | $metode menimpanya untuk satu panggilan saja, dan itulah
+                 | yang dipakai admin dari lemon: ia sudah bertanya lewat
+                 | WhatsApp mau bayar lewat apa, jadi halaman yang dikirimkan
+                 | tidak perlu menanyakannya sekali lagi. Pelanggan yang
+                 | membuka tautannya langsung melihat nomor VA atau QR-nya.
+                 */
+                'payment_method_types' => $metode ?: (config('doku.metode') ?: null),
             ], fn ($nilai) => $nilai !== null),
         ];
 

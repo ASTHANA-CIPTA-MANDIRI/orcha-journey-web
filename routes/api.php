@@ -209,6 +209,19 @@ Route::prefix('v1')
         Route::post('/pendaftaran/{pendaftaran}/pembayaran', [PembayaranController::class, 'catatManual']);
 
         /*
+         | Admin membuatkan halaman bayar DOKU untuk pelanggan.
+         |
+         | Pasangan dari catatManual di atas, dan kebalikannya. Yang itu
+         | mencatat uang yang SUDAH masuk lewat transfer manual; yang ini
+         | membukakan jalan supaya uangnya masuk sendiri lewat gerbang, tanpa
+         | ada yang perlu mencocokkan mutasi rekening belakangan.
+         |
+         | Tidak mencatat pembayaran apa pun. Yang mencatat tetap notifikasi
+         | DOKU, lewat jalur yang sama dengan pembayaran dari halaman publik.
+         */
+        Route::post('/pendaftaran/{pendaftaran}/bayar-doku', [PembayaranController::class, 'bayarDoku']);
+
+        /*
          | Rencana angsuran.
          |
          | Berapa kali ditentukan sistem — endpoint show menyebutkan yang

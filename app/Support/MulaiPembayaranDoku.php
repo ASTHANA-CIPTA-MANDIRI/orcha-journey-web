@@ -26,6 +26,10 @@ class MulaiPembayaranDoku
 {
     /**
      * @param  string  $jenis  dp | pelunasan | sewa | lainnya
+     * @param  array<int, string>  $metode  Channel DOKU yang dikunci, mis.
+     *                                      ['VIRTUAL_ACCOUNT_BCA'] atau
+     *                                      ['QRIS']. Kosong = pelanggan
+     *                                      memilih sendiri di halaman DOKU.
      *
      * @throws \RuntimeException bila tagihannya tidak bisa dihitung, sudah
      *                           lunas, atau DOKU menolak
@@ -33,6 +37,7 @@ class MulaiPembayaranDoku
     public static function untuk(
         PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
         string $jenis,
+        array $metode = [],
     ): PembayaranDoku {
         $tagihan = TagihanPesanan::untuk($pesanan);
 
@@ -100,10 +105,25 @@ class MulaiPembayaranDoku
          | Terukur: satu pesanan masih memegang tautan 1440 menit yang lahir
          | semenit sebelum config diubah.
          */
+        /*
+         | CHANNEL YANG DIKUNCI ikut jadi syarat setara.
+         |
+         | Admin bertanya lewat WhatsApp mau bayar lewat apa, lalu
+         | membuatkannya dari lemon. Bila pelanggan berganti pikiran — tadi
+         | BCA, sekarang QRIS — tanpa syarat ini yang dipulangkan adalah
+         | tautan BCA yang tadi, karena pesanan, jenis, dan pokoknya memang
+         | sama persis. Tidak ada galat, dan tidak ada apa pun di layar yang
+         | menerangkan kenapa QRIS-nya tidak muncul.
+         */
+        $kunci = $metode ? implode(',', $metode) : null;
+
         $hidup = PembayaranDoku::where('kode', $pesanan->kode)
             ->where('jenis', $jenis)
             ->where('status', 'menunggu')
             ->where('nominal_pokok', $pokok)
+            ->where(fn ($kueri) => $kunci === null
+                ? $kueri->whereNull('metode')
+                : $kueri->where('metode', $kunci))
             ->whereNotNull('url')
             ->where('kedaluwarsa_pada', '>', now())
             ->where('kedaluwarsa_pada', '<=', now()->addMinutes((int) config('doku.batas_bayar_menit')))
@@ -141,6 +161,7 @@ class MulaiPembayaranDoku
             'kode_unik' => $kodeUnik,
             'nominal' => $nominal,
             'status' => 'menunggu',
+            'metode' => $kunci,
             'kedaluwarsa_pada' => now()->addMinutes((int) config('doku.batas_bayar_menit')),
         ]);
 
@@ -190,6 +211,7 @@ class MulaiPembayaranDoku
                 'selesai' => Bahasa::tautan('pembayaran-selesai', ['invoice' => $bayar->invoice]),
                 'batal' => Bahasa::tautan('pembayaran-selesai', ['invoice' => $bayar->invoice, 'batal' => 1]),
             ],
+            metode: $metode,
         );
 
         $bayar->update([

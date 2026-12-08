@@ -74,6 +74,19 @@ class MetaController extends ApiController
                 'status_pembatalan' => config('orcha.status_pembatalan'),
                 'status_pembayaran' => config('orcha.status_pembayaran'),
                 'jenis_pembayaran' => config('orcha.jenis_pembayaran'),
+                /*
+                 | Dipakai layar "Bantu Bayar" di lemon: admin memilih channel
+                 | lalu Orcha membuatkan halaman DOKU yang terkunci ke channel
+                 | itu. Dikirim dari sini — bukan ditulis ulang di lemon —
+                 | supaya daftarnya satu, dan supaya lemon tahu kapan harus
+                 | MENYEMBUNYIKAN tombolnya: saat DOKU memang belum dinyalakan
+                 | di server ini, menawarkan tombol yang pasti gagal lebih
+                 | buruk daripada tidak menawarkannya sama sekali.
+                 */
+                'doku' => [
+                    'aktif' => (bool) config('doku.aktif'),
+                    'metode' => config('doku.pilihan_metode'),
+                ],
                 'kategori_paket' => config('orcha.kategori_paket'),
                 // Dipakai pemilih kategori di layar Blog pada lemon, supaya
                 // daftarnya tidak disalin-tempel ke sana.
