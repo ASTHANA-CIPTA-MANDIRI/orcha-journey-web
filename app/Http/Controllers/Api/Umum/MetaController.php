@@ -162,12 +162,37 @@ class MetaController extends ApiController
                 'paket_wisata' => TravelPackage::query()
                     ->with(['keberangkatan' => fn ($k) => $k->orderBy('tanggal_berangkat')])
                     ->orderBy('name')
-                    ->get(['id', 'name', 'category', 'tanggal_berangkat'])
+                    /*
+                     | titik_jemput IKUT TERAMBIL, bukan cuma ikut dipetakan.
+                     |
+                     | get([...]) yang tidak menyebut kolomnya membuat
+                     | $paket->titik_jemput terbaca null — accessor-nya tetap
+                     | jalan, tetap memulangkan larik, dan lariknya kosong.
+                     | Tidak ada galat di mana pun; yang terjadi cuma daftar
+                     | titik jemput yang selalu kosong di lemon.
+                     */
+                    ->get(['id', 'name', 'category', 'tanggal_berangkat', 'titik_jemput'])
                     ->map(fn ($paket) => [
                         'id' => $paket->id,
                         'nama' => $paket->name,
                         'kategori' => $paket->category,
                         'tanggal_berangkat' => $paket->tanggal_berangkat?->toDateString(),
+
+                        /*
+                         | Titik jemput paket ini, SEBAGAI DAFTAR.
+                         |
+                         | Tersimpan satu baris teks ("Jogja, Klaten, Solo")
+                         | karena itu yang enak diketik admin, tetapi yang
+                         | dibutuhkan borang adalah daftarnya — supaya yang
+                         | mendaftarkan rombongan memilih, bukan mengetik ulang
+                         | nama titik yang sudah ada. Salah ketik satu huruf di
+                         | sana membuat satu peserta tidak pernah masuk kelompok
+                         | jemput mana pun, dan yang menemukannya sopir pagi itu.
+                         |
+                         | Kosong untuk private trip & study tour: titiknya
+                         | memang dirundingkan per rombongan.
+                         */
+                        'titik_jemput' => $paket->titik_jemput_list,
 
                         /*
                          | RAB di belakang paket ini, bila ada.

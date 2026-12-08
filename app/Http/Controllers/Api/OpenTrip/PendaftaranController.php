@@ -973,6 +973,29 @@ class PendaftaranController extends ApiController
                     'pesan' => 'Tanggal '.$keberangkatan->rentang_tanggal.' sudah ditutup. Pilih tanggal lain.',
                 ], 422);
             }
+
+            /*
+             | Tanggal yang SUDAH LEWAT ditolak.
+             |
+             | Rombongan baru tidak bisa ikut perjalanan yang sudah pulang,
+             | tetapi sampai 8 Des 2026 tidak ada satu pun yang menghalanginya:
+             | pendaftarannya lahir dengan tanggal berangkat di belakang hari
+             | ini, lalu batas pelunasannya terhitung sudah lewat, pengingatnya
+             | tidak pernah terkirim, dan kursinya memotong kuota rombongan
+             | yang sudah selesai.
+             |
+             | Layar Daftarkan Rombongan memang tidak lagi menawarkannya, tetapi
+             | halaman yang dibuka kemarin dan baru disimpan hari ini akan
+             | mengirimkan tanggal yang semalam masih sah. Penjaga yang hanya
+             | ada di layar bukan penjaga.
+             */
+            if ($keberangkatan->tanggal_berangkat?->isBefore(today())) {
+                return response()->json([
+                    'pesan' => 'Tanggal '.$keberangkatan->rentang_tanggal.' sudah lewat, '
+                        .'jadi tidak bisa diisi rombongan baru. Pilih tanggal yang akan datang, '
+                        .'atau tambahkan tanggal baru di paketnya.',
+                ], 422);
+            }
         } elseif ($paket) {
             $keberangkatan = $paket->keberangkatanTersedia()->first();
         }
