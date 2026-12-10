@@ -21,6 +21,7 @@ use App\Support\Rab\HitungRab;
 use App\Support\Rab\PaketDariRab;
 use App\Support\RencanaAngsuran;
 use App\Support\RincianBiaya;
+use App\Support\Rujukan;
 use App\Support\SuratPenggantian;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
@@ -755,6 +756,117 @@ class PendaftaranController extends ApiController
     }
 
     /**
+     * Angka yang AKAN dibekukan, dihitung sebelum apa pun disimpan.
+     *
+     * Borang "daftarkan rombongan" di lemon selama ini menghitung totalnya
+     * sendiri: harga per orang dikali yang ditagih. Rumus itu benar sampai
+     * paketnya ikut promo rombongan atau pemesannya membawa kode rujukan —
+     * dua hal yang dikurangkan Orcha saat menyimpan, dan tidak diketahui
+     * lemon sama sekali. Yang terjadi: admin membacakan satu angka ke
+     * pelanggan di WhatsApp, lalu tagihan yang datang berbeda.
+     *
+     * Jalur ini sengaja TIDAK memindahkan rumusnya ke lemon. Rumus yang
+     * disalin akan menyimpang suatu hari — tingkat promonya berubah, atau
+     * potongan rujukannya disetel ulang — dan yang menyimpang diam-diam
+     * adalah angka yang dibacakan ke pelanggan. Dijaga oleh uji yang
+     * membandingkan keluaran di sini dengan total_tagihan yang benar-benar
+     * tersimpan sesudah pendaftaran dibuat dengan masukan yang sama.
+     */
+    public function perkiraan(Request $request)
+    {
+        $data = $request->validate([
+            'travel_package_id' => ['nullable', 'integer', 'exists:tbl_travel_package,id'],
+            'keberangkatan_id' => ['nullable', 'integer', 'exists:tbl_paket_keberangkatan,id'],
+            'jumlah_peserta' => ['required', 'integer', 'min:1', 'max:200'],
+            'pendamping_gratis' => ['nullable', 'integer', 'min:0', 'max:200'],
+            'harga_jual' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'kode_rujukan' => ['nullable', 'string', 'max:32'],
+            /*
+             | Nomor pemesannya ikut, supaya "kode milik sendiri" ketahuan di
+             | layar — bukan nanti saat disimpan. Kode yang diam-diam dibuang
+             | setelah tombol ditekan membuat admin mengira potongannya sudah
+             | masuk.
+             */
+            'whatsapp' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $paket = ! empty($data['travel_package_id'])
+            ? TravelPackage::find($data['travel_package_id'])
+            : null;
+
+        $keberangkatan = ! empty($data['keberangkatan_id'])
+            ? Keberangkatan::find($data['keberangkatan_id'])
+            : null;
+
+        // Keberangkatan milik paket LAIN diabaikan, tidak ditolak: ini jalur
+        // tampilan, dan menolaknya membuat layar kehilangan seluruh angkanya
+        // hanya karena pemilih paketnya baru saja diganti.
+        if ($keberangkatan && $paket && (int) $keberangkatan->travel_package_id !== (int) $paket->id) {
+            $keberangkatan = null;
+        }
+
+        $diketik = (int) ($data['harga_jual'] ?? 0);
+
+        $satuan = $diketik > 0
+            ? $diketik
+            : (int) ($keberangkatan?->harga_dipakai ?? $paket?->price ?? 0);
+
+        $sumber = match (true) {
+            $diketik > 0 => 'ketikan',
+            $keberangkatan !== null && $keberangkatan->price !== null => 'tanggal',
+            $satuan > 0 => 'paket',
+            default => null,
+        };
+
+        $orang = (int) $data['jumlah_peserta'];
+        $dibayar = max(0, $orang - (int) ($data['pendamping_gratis'] ?? 0));
+
+        /*
+         | Promo dihitung dari JUMLAH PESERTA, bukan dari yang dibayar — sama
+         | persis dengan yang dilakukan model saat membekukannya. "Ajak 10
+         | rekan" menghitung kepala yang berangkat, termasuk guru pendamping
+         | yang tidak membayar.
+         */
+        $rincian = $paket && $satuan > 0
+            ? RincianBiaya::untuk($paket, $orang, null, $satuan)
+            : [];
+
+        $promo = (int) ($rincian['promo_potongan'] ?? 0);
+
+        $periksa = Rujukan::periksa($data['kode_rujukan'] ?? null, $data['whatsapp'] ?? null);
+        $potonganRujukan = $periksa['sah'] ? (int) Rujukan::potongan() : 0;
+
+        $sebelum = $satuan * $dibayar;
+        $total = max(0, $sebelum - $promo - $potonganRujukan);
+
+        $persen = $paket?->category === 'study_tour'
+            ? (int) config('orcha.pembayaran.dp_persen_study_tour')
+            : (int) config('orcha.pembayaran.dp_persen');
+
+        return response()->json(['data' => [
+            'harga_satuan' => $satuan,
+            'harga_dari' => $sumber,
+            'peserta_dibayar' => $dibayar,
+            'sebelum_potongan' => $sebelum,
+
+            'promo_potongan' => $promo,
+            'promo_label' => $rincian['promo_label'] ?? null,
+            'promo_gratis_orang' => (int) ($rincian['promo_gratis_orang'] ?? 0),
+
+            'rujukan_sah' => (bool) $periksa['sah'],
+            'rujukan_kode' => $periksa['sah'] ? $periksa['kode']->kode : null,
+            'rujukan_nama' => $periksa['sah'] ? $periksa['kode']->nama : null,
+            'rujukan_sebab' => $periksa['sebab'],
+            'rujukan_potongan' => $potonganRujukan,
+            'rujukan_imbalan' => $periksa['sah'] ? (int) Rujukan::imbalan() : 0,
+
+            'total' => $total,
+            'dp_persen' => $persen,
+            'dp' => (int) round($total * $persen / 100),
+        ]]);
+    }
+
+    /**
      * Mendaftarkan rombongan dari sisi admin.
      *
      * Private trip dan study tour tidak pernah mendaftar lewat website, dan
@@ -859,6 +971,35 @@ class PendaftaranController extends ApiController
             'peserta.*.jenis_kelamin' => ['nullable', 'in:Laki-laki,Perempuan'],
             'titik_jemput' => ['nullable', 'string', 'max:191'],
             'catatan' => ['nullable', 'string', 'max:2000'],
+            /*
+             | Catatan yang TIDAK dibaca pelanggan.
+             |
+             | Alasan nego harga, siapa yang menyetujui diskonnya, "tagihan
+             | atas nama yayasan" — hal-hal yang diketahui admin saat
+             | menelepon dan hilang dalam seminggu. Kolomnya sudah lama ada
+             | dan bisa disunting lewat PATCH, tetapi tidak ada jalan
+             | mengisinya SAAT rombongannya dicatat, yaitu satu-satunya saat
+             | semuanya masih diingat.
+             */
+            'catatan_internal' => ['nullable', 'string', 'max:2000'],
+            /*
+             | Kode rujukan — yang selama ini HANYA bisa lewat formulir
+             | publik.
+             |
+             | Rombongan yang dibawa mitra lewat WhatsApp lalu dicatat admin
+             | kehilangan dua hal sekaligus: potongan untuk pelanggannya, dan
+             | komisi untuk yang membawanya. Keduanya hilang tanpa satu pun
+             | galat — yang menagih belakangan adalah pemilik kode, dengan
+             | perhitungannya sendiri, dan kita tidak punya catatan untuk
+             | membandingkannya.
+             |
+             | Keabsahannya TIDAK diperiksa di sini: model yang memeriksanya
+             | saat menyimpan, karena di sanalah nomor WhatsApp pendaftarnya
+             | diketahui — dan penjagaan "kode milik sendiri" hanya bisa
+             | berlaku di tempat itu. Kode yang ditolak dibuang, bukan
+             | disimpan dengan potongan nol.
+             */
+            'kode_rujukan' => ['nullable', 'string', 'max:32'],
             /*
              | Harga per orang, bukan harga rombongan.
              |
@@ -1274,6 +1415,10 @@ class PendaftaranController extends ApiController
                 'tanggal_berangkat' => $keberangkatan?->tanggal_berangkat ?? $paket->tanggal_berangkat,
                 'titik_jemput' => $data['titik_jemput'] ?? null,
                 'catatan' => $data['catatan'] ?? null,
+                'catatan_internal' => $data['catatan_internal'] ?? null,
+                // Diperiksa model saat menyimpan; yang tidak sah dibuang di
+                // sana beserta potongan dan imbalannya.
+                'kode_rujukan' => $data['kode_rujukan'] ?? null,
 
                 /*
              | Harga yang dikirim admin MENANG atas harga paket.

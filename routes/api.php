@@ -123,6 +123,18 @@ Route::prefix('v1')
         Route::patch('/pendaftaran/status-massal', [PendaftaranController::class, 'statusMassal']);
         // Sebelum /{pendaftaran}: tanpa ini "perhatian" terbaca sebagai nomor.
         Route::get('/pendaftaran/perhatian', [PendaftaranController::class, 'perhatian']);
+
+        /*
+         | Angka yang akan dibekukan, dihitung sebelum apa pun disimpan.
+         |
+         | Dipakai borang "daftarkan rombongan" supaya total yang dibacakan
+         | admin ke pelanggan sama dengan yang ditagihkan — termasuk promo
+         | rombongan dan potongan rujukan, dua hal yang tidak bisa diketahui
+         | lemon dari daftar paket.
+         |
+         | Sebelum /{pendaftaran}, dengan alasan yang sama seperti "perhatian".
+         */
+        Route::get('/pendaftaran/perkiraan', [PendaftaranController::class, 'perkiraan']);
         Route::get('/pendaftaran/{pendaftaran}', [PendaftaranController::class, 'show']);
         Route::get('/pendaftaran/{pendaftaran}/riwayat-kesehatan', [PendaftaranController::class, 'riwayatKesehatan']);
         Route::patch('/pendaftaran/{pendaftaran}/status', [PendaftaranController::class, 'ubahStatus']);
