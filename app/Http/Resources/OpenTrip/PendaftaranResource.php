@@ -50,6 +50,24 @@ class PendaftaranResource extends JsonResource
                 // menghasilkan ejaan yang berbeda-beda untuk tempat yang sama,
                 // dan manifes lalu mencetak dua kelompok bernama sama.
                 'titik_jemput' => $this->paket?->titik_jemput_list ?? [],
+
+                /*
+                 | Jenis paketnya: open_trip / private_trip / study_tour.
+                 |
+                 | Dikirim karena di daftar pendaftaran lemon, satu-satunya
+                 | cara membedakan ketiganya adalah MEMBACA nama paketnya —
+                 | dan namanya ditulis orang, jadi tidak bisa diandalkan.
+                 | "Dieng Sunrise Open Trip" dan "Open Trip Dieng Sunrise"
+                 | menyebut jenis di tempat berbeda, dan paket study tour
+                 | sekolah sering tidak menyebutnya sama sekali. Admin yang
+                 | memindai dua puluh baris tidak membaca, ia melihat.
+                 |
+                 | Dua-duanya dikirim: kuncinya untuk diwarnai mesin,
+                 | labelnya supaya lemon tidak menyalin tabel terjemahan yang
+                 | akan ketinggalan begitu kategori keempat ditambahkan.
+                 */
+                'kategori' => $this->paket?->category,
+                'kategori_label' => $this->paket?->category_label,
             ],
             /*
              | Tautan formulir riwayat kesehatan, dirakit di SINI.
