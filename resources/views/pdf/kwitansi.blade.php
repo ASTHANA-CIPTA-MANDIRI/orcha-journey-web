@@ -31,7 +31,23 @@
     $aman = fn ($teks) => strtr((string) $teks, [
         '→' => '->', '←' => '<-', '−' => '-', '–' => '-', '\u{2022}' => '·',
     ]);
-    $logo = public_path('orcha-logo-surat.png');
+    /*
+     | Lambangnya saja (512x512, berlatar tembus), BUKAN lockup bertulisan.
+     |
+     | Dulu di sini orcha-logo-surat.png: 560x180, yaitu lambang DITAMBAH
+     | tulisan "Orcha Journey". Ketiga tempat yang memakainya menggambarnya
+     | sebagai BUJUR SANGKAR (44x44 dan 26x26), jadi gambar selebar 3,1:1
+     | dipenyet jadi 1:1 — tulisannya tidak terbaca dan lambangnya berubah
+     | bentuk. Berkas itu juga RGB tanpa alfa, sehingga latar putihnya ikut
+     | tercetak sebagai kotak putih di atas pita navy.
+     |
+     | Tulisannya memang tidak hilang: kop dan kaki sudah mencetak "ORCHA
+     | JOURNEY" sebagai teks di sebelahnya, jadi lockup di situ menduakan
+     | tulisan yang sama.
+     */
+    $logo = file_exists(public_path('orcha-logo-only-v2.png'))
+        ? public_path('orcha-logo-only-v2.png')
+        : public_path('orcha-logo-surat.png');
 
     // Stempel dan tanda tangan bersifat pilihan: begitu berkasnya ditaruh di
     // public/, keduanya langsung ikut tercetak. Selama belum ada, blok tanda
@@ -190,8 +206,14 @@
     {{-- ============ KEPALA ============ --}}
     <table width="100%" cellpadding="0" cellspacing="0" class="pita-kepala">
         <tr>
-            <td width="50" valign="middle">
-                <img src="{{ $logo }}" width="44" height="44" alt="">
+            <td width="52" valign="middle">
+                {{-- Keping putih di belakang lambang: DISENGAJA, bukan sisa
+                     latar PNG seperti sebelumnya. Hijau tua lambangnya hanya
+                     2,2:1 di atas navy — di atas keping ini terbaca penuh. --}}
+                <div style="width:44px;height:44px;background-color:#fff;border-radius:9px;">
+                    <img src="{{ $logo }}" width="36" height="36" alt=""
+                        style="margin:4px;">
+                </div>
             </td>
             <td valign="middle">
                 <div class="merek">ORCHA <span>JOURNEY</span></div>
@@ -628,7 +650,11 @@
                     <table cellpadding="0" cellspacing="0">
                         <tr>
                             <td width="34" valign="middle">
-                                <img src="{{ $logo }}" width="26" height="26" alt="">
+                                {{-- Keping yang sama seperti di kop, diperkecil. --}}
+                                <div style="width:28px;height:28px;background-color:#fff;border-radius:6px;">
+                                    <img src="{{ $logo }}" width="22" height="22" alt=""
+                                        style="margin:3px;">
+                                </div>
                             </td>
                             <td valign="middle" style="padding-left:9px;">
                                 <div class="kaki-merek">ORCHA <span>JOURNEY</span></div>

@@ -290,11 +290,31 @@ test('berkas resmi memakai kerangka merek yang sama', function () {
     expect($html)->toContain('ORCHA <span>JOURNEY</span>')
         ->and($html)->toContain('Teman Setia Perjalanan Anda')
         // Logonya berkas setempat, bukan tautan http yang tak bisa dijangkau dompdf
-        ->and($html)->toContain('orcha-logo-surat.png')
         ->and($html)->not->toContain('http://127.0.0.1')
         // Tanpa biaya, panel tagihannya memang tidak tampil
         ->and($html)->not->toContain('Rincian Biaya')
         ->and($html)->toContain('Perlu Diperhatikan');
+
+    /*
+     | Logonya: berkas yang SUNGGUH ADA di cakram, dan BUJUR SANGKAR.
+     |
+     | Dulu di sini cuma `toContain('orcha-logo-surat.png')` — mengunci nama
+     | berkasnya, bukan sifat yang penting. Dua cacat lolos dari cek nama:
+     | berkasnya hilang dari public/ (dompdf menggambar kotak kosong tanpa
+     | satu pun galat), dan berkasnya tidak bujur sangkar padahal ketiga
+     | tempat memakainya menggambarnya sebagai bujur sangkar. Yang kedua
+     | benar-benar terjadi: lockup 560x180 dipenyet jadi 44x44.
+     */
+    preg_match('/src="([^"]*\.png)"/', $html, $cocok);
+
+    expect($cocok)->not->toBeEmpty('kop wajib memuat satu gambar logo');
+    expect(file_exists($cocok[1]))->toBeTrue('logo kop tidak ada di cakram: '.$cocok[1]);
+
+    [$lebar, $tinggi] = getimagesize($cocok[1]);
+
+    expect($lebar)->toBe($tinggi,
+        'logo kop digambar sebagai bujur sangkar, jadi berkasnya wajib bujur sangkar '
+        ."— yang ini {$lebar}x{$tinggi} dan akan dipenyet");
 
     // Pita kaki: berkas begini sering dicetak lalu berpindah tangan lepas dari
     // surelnya, jadi kontak dan nomor berkasnya harus ikut di lembar yang sama.
