@@ -16,6 +16,7 @@ use App\Models\Rab\Rab;
 use App\Models\Umum\TautanPendek;
 use App\Support\BerkasKwitansi;
 use App\Support\NomorTelepon;
+use App\Support\PakaiSaldo;
 use App\Support\PerkiraanPotongan;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\PaketDariRab;
@@ -23,6 +24,7 @@ use App\Support\RencanaAngsuran;
 use App\Support\RincianBiaya;
 use App\Support\Rujukan;
 use App\Support\SuratPenggantian;
+use App\Support\SuratTagihan;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -414,6 +416,11 @@ class PendaftaranController extends ApiController
                 // baris mana yang tidak punya bukti untuk ditampilkan, dan
                 // memang tidak seharusnya punya.
                 'kanal' => $bayar->kanal ?? 'transfer',
+                // Labelnya dari Orcha, bukan dirakit ulang di lemon: begitu
+                // kanal ketiga lahir (titipan saldo), penebakan "bukan doku
+                // berarti transfer" di seberang menjadi salah tanpa ada yang
+                // memberi tahu.
+                'kanal_label' => $bayar->kanal_label,
                 'rincian' => $bayar->rincian_gerbang,
                 'nominal' => $bayar->nominal,
                 'nominal_formatted' => $bayar->nominal_formatted,
@@ -428,6 +435,17 @@ class PendaftaranController extends ApiController
                 'dibuat_pada' => $bayar->created_at?->toIso8601String(),
             ])
             ->all();
+
+        /*
+         | Titipan saldo pemesannya, dikirim walau nol.
+         |
+         | Yang menentukan bukan "ada titipan atau tidak", melainkan BERAPA
+         | YANG BISA DIPAKAI hari ini — titipan Rp 5 juta pada pesanan yang
+         | sisanya Rp 800 ribu cuma bisa dipakai Rp 800 ribu. Tombol yang
+         | menawarkan angka pertama akan ditolak server, dan admin yang
+         | ditolak tanpa sebab yang terlihat berhenti memercayai tombolnya.
+         */
+        $data['saldo_pemesan'] = PakaiSaldo::ringkas($pendaftaran);
 
         $pembatalan = Pembatalan::where('kode_pendaftaran', $pendaftaran->kode)->latest('id')->first();
 
@@ -577,6 +595,68 @@ class PendaftaranController extends ApiController
      * Gunanya untuk jaga-jaga saat surat tidak sampai: admin bisa mengunduh
      * lalu mengirimkannya lewat WhatsApp.
      */
+    /**
+     * SURAT TAGIHAN: berkas yang dipakai bendahara untuk mencairkan uang.
+     *
+     * Isinya dirakit App\Support\SuratTagihan — di situ pula kalimat yang
+     * dibaca bendahara diuji apa adanya. Yang tinggal di sini cuma dua hal
+     * yang memang milik lapisan HTTP: menerjemahkan pilihan admin menjadi
+     * parameter, dan menerjemahkan penolakan menjadi 422.
+     */
+    public function tagihan(PendaftaranOpenTrip $pendaftaran, Request $request)
+    {
+        $data = $request->validate([
+            'jenis' => ['nullable', 'string', 'in:dp,pelunasan,angsuran,sebagian'],
+            'nominal' => ['nullable', 'integer', 'min:1000', 'required_if:jenis,sebagian'],
+        ], [], [
+            'jenis' => 'jenis tagihan',
+            'nominal' => 'nominal yang ditagih',
+        ]);
+
+        try {
+            $surat = SuratTagihan::rakit(
+                $pendaftaran,
+                $data['jenis'] ?? null,
+                isset($data['nominal']) ? (int) $data['nominal'] : null,
+            );
+        } catch (\RuntimeException $galat) {
+            /*
+             | 422, bukan 500: semua yang dilempar SuratTagihan adalah keadaan
+             | yang kalimatnya sudah siap dibacakan ke admin — sudah lunas,
+             | dibatalkan, nominalnya melebihi sisa. Lima ratus membuat lemon
+             | menampilkan "ada masalah di server" untuk jawaban yang
+             | sebenarnya sudah lengkap.
+             */
+            abort(422, $galat->getMessage());
+        }
+
+        $isi = BerkasKwitansi::buat(
+            'Surat Tagihan',
+            $pendaftaran->kode,
+            $surat['rincian'],
+            $pendaftaran->catatan,
+            $surat['nominal_teks'],
+            $surat['jumlah_label'],
+            'Tagihan',
+            keadaan: $surat['keadaan'],
+            caraBayar: true,
+        );
+
+        abort_if($isi === null, 503, 'Surat tagihan gagal dibuat.');
+
+        $this->catat($request, 'unduh surat tagihan pendaftaran', [
+            'kode' => $pendaftaran->kode,
+            'jenis' => $surat['jenis'],
+            'nominal' => $surat['nominal'],
+        ]);
+
+        return response($isi, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'
+                .BerkasKwitansi::namaBerkas('surat-tagihan', $pendaftaran->kode).'"',
+        ]);
+    }
+
     public function kwitansi(PendaftaranOpenTrip $pendaftaran, Request $request)
     {
         /*

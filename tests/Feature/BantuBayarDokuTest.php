@@ -182,3 +182,142 @@ test('pembuatan halaman bayar tercatat di jejak audit', function () {
      */
     expect(JejakAudit::where('aksi', 'buatkan halaman bayar DOKU')->count())->toBe(1);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Setoran sebagian: nominal yang disebut panitia sendiri
+|--------------------------------------------------------------------------
+|
+| dp, pelunasan, dan angsuran nominalnya dihitung Orcha — dan memang harus
+| begitu. Yang tidak punya tempat di ketiganya: panitia yang menyetor "dua
+| juta dulu, sisanya minggu depan" di luar jadwal angsuran apa pun. Sebelum
+| ini jalan satu-satunya transfer manual, lalu dicocokkan sendiri dengan
+| mutasi rekening — yaitu pekerjaan yang justru hendak dihapus Bantu Bayar.
+*/
+
+test('nominal yang disebut admin ditagihkan apa adanya, berikut kode uniknya', function () {
+    dokuJawab();
+    $daftar = rombonganDoku();   // 4 peserta × Rp 2.000.000 = Rp 8.000.000
+
+    $jawaban = $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 2000000], kepalaDoku())
+        ->assertCreated()
+        ->assertJsonPath('data.jenis', 'sebagian')
+        ->assertJsonPath('data.jenis_label', 'Pembayaran Sebagian')
+        ->assertJsonPath('data.nominal_pokok', 2000000);
+
+    // Kode unik DITAMBAHKAN, sama seperti jenis lain — itu yang membuat
+    // pembayarannya bisa dikenali, dan ia tidak mengurangi tagihan.
+    $kodeUnik = $jawaban->json('data.kode_unik');
+    expect($kodeUnik)->toBeGreaterThanOrEqual(500)
+        ->and($jawaban->json('data.nominal'))->toBe(2000000 + $kodeUnik);
+
+    // Nomor tagihannya terbaca tanpa membuka barisnya: satu pesanan bisa
+    // meninggalkan beberapa setoran sebagian.
+    expect($jawaban->json('data.invoice'))->toContain('-SB-');
+
+    Http::assertSent(fn ($permintaan) => str_contains($permintaan->url(), '/checkout/v1/payment')
+        && $permintaan->data()['order']['amount'] === 2000000 + $kodeUnik);
+});
+
+test('nominal yang melebihi sisa tagihan DITOLAK, dengan sisanya disebut', function () {
+    /*
+     | Yang dicegah di sini bukan galat teknis melainkan kelebihan bayar yang
+     | lahir dari ketikan admin sendiri: uang yang sudah masuk gerbang tidak
+     | bisa ditarik kembali, ia harus dikembalikan atau disimpan jadi saldo —
+     | dua pekerjaan tambahan untuk satu digit yang kelewat.
+     */
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 9000000], kepalaDoku())
+        ->assertStatus(422)
+        ->assertJsonPath('pesan', fn ($pesan) => str_contains($pesan, 'Rp 8.000.000')
+            && str_contains($pesan, 'pelunasan'));
+
+    expect(PembayaranDoku::count())->toBe(0);
+    Http::assertNothingSent();
+});
+
+test('sisa tagihan dihitung sesudah uang yang sudah masuk, bukan dari total', function () {
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    KonfirmasiPembayaran::create([
+        'kode' => $daftar->kode, 'jenis' => 'dp', 'kanal' => 'transfer',
+        'nominal' => 6000000, 'tanggal_transfer' => now()->toDateString(),
+        'bank_pengirim' => 'BCA', 'atas_nama_pengirim' => 'Bu Sri', 'status' => 'diterima',
+    ]);
+
+    // Sisanya Rp 2.000.000: yang pas boleh, yang lebih sepeser pun tidak.
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 2000000], kepalaDoku())->assertCreated();
+
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 2000001], kepalaDoku())->assertStatus(422);
+});
+
+test('sebagian tanpa nominal ditolak sebelum menyentuh DOKU', function () {
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian'], kepalaDoku())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('nominal');
+
+    Http::assertNothingSent();
+});
+
+test('nominal yang kelewat kecil ditolak', function () {
+    // Di bawah seribu rupiah, kode uniknya lebih besar daripada pokoknya —
+    // dan DOKU sendiri menolak nominal sekecil itu.
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 500], kepalaDoku())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('nominal');
+});
+
+test('nominal yang dikirim pada jenis lain TIDAK menimpa angka hitungan Orcha', function () {
+    /*
+     | Penjagaan yang paling mudah hilang: begitu endpoint-nya menerima
+     | nominal, lemon yang keliru mengirimkannya pada jenis 'dp' bisa
+     | menentukan sendiri besar uang mukanya. Nominal hanya berlaku untuk
+     | 'sebagian'; di jenis lain ia diabaikan, bukan dipakai.
+     */
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    // Persennya dibaca dari config, bukan diketik: aturan DP milik Orcha, dan
+    // yang diuji di sini bukan besarnya DP melainkan bahwa angka dari
+    // pemanggil TIDAK dipakai.
+    $dp = 8000000 * (int) config('orcha.pembayaran.dp_persen') / 100;
+
+    $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'dp', 'nominal' => 1000], kepalaDoku())
+        ->assertCreated()
+        ->assertJsonPath('data.nominal_pokok', (int) $dp);
+});
+
+test('setoran sebagian yang dibayar tercatat sebagai pembayaran sebagian, bukan DP', function () {
+    /*
+     | Yang dibaca admin berikutnya adalah daftar Uang Masuk. Setoran di luar
+     | jadwal yang tercatat sebagai "Uang Muka (DP)" membuat satu pesanan
+     | tampak punya dua DP — dan yang memeriksanya kemudian tidak punya cara
+     | tahu mana yang sebenarnya uang muka.
+     */
+    dokuJawab();
+    $daftar = rombonganDoku();
+
+    $jawaban = $this->postJson("/api/v1/pendaftaran/{$daftar->id}/bayar-doku",
+        ['jenis' => 'sebagian', 'nominal' => 2000000], kepalaDoku())->assertCreated();
+
+    $bayar = PembayaranDoku::where('invoice', $jawaban->json('data.invoice'))->firstOrFail();
+
+    expect($bayar->jenis)->toBe('sebagian');
+    expect(config('orcha.jenis_pembayaran')[$bayar->jenis])->toBe('Pembayaran Sebagian');
+});

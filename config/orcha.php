@@ -822,13 +822,39 @@ return [
 
     /*
     | Jenis pembayaran yang bisa dikonfirmasi pelanggan lewat formulir.
+    |
+    | 'sebagian' TIDAK ikut di formulir publik — pilihannya disusun sendiri di
+    | konfirmasi-pembayaran (pilihanBayar()), dan nominalnya selalu dihitung
+    | dari tagihan supaya tidak ada yang bisa menentukan harganya sendiri.
+    | Yang memakainya admin, lewat Bantu Bayar di lemon: panitia yang menyetor
+    | "dua juta dulu" tidak punya tempat di dp/pelunasan/angsuran, dan sebelum
+    | ini satu-satunya jalan adalah transfer manual yang harus dicocokkan
+    | sendiri dengan mutasi rekening — pekerjaan yang justru hendak dihapus
+    | Bantu Bayar.
     */
     'jenis_pembayaran' => [
         'dp' => 'Uang Muka (DP)',
         'angsuran' => 'Angsuran',
         'pelunasan' => 'Pelunasan',
+        'sebagian' => 'Pembayaran Sebagian',
+        // Dibayar dari titipan pelanggan, bukan dari uang yang masuk hari itu.
+        // Jenisnya sendiri supaya laporan bisa memisahkan uang baru dari uang
+        // yang sebenarnya sudah lama ada di kas.
+        'saldo' => 'Titipan Saldo',
         'sewa' => 'Sewa Kendaraan',
         'lainnya' => 'Lainnya',
+    ],
+
+    /*
+    | Dari mana pembayarannya datang. Label ditulis SEKALI di sini: sebelum
+    | ada peta ini, dua tempat menebaknya dengan "bukan doku berarti transfer"
+    | — dan baris titipan saldo pun terbaca "Transfer Manual", sehingga admin
+    | mencari mutasi rekening untuk uang yang tidak pernah berpindah.
+    */
+    'kanal_pembayaran' => [
+        'transfer' => 'Transfer Manual',
+        'doku' => 'Pembayaran Online',
+        'saldo' => 'Titipan Saldo',
     ],
 
     'status_pembayaran' => [

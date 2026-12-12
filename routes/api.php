@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PaketWisata\PaketWisataController;
 use App\Http\Controllers\Api\PaketWisata\PembagianController;
 use App\Http\Controllers\Api\PaketWisata\PromoRombonganController;
 use App\Http\Controllers\Api\Pelanggan\PelangganController;
+use App\Http\Controllers\Api\Pelanggan\SaldoController;
 use App\Http\Controllers\Api\Rab\HariLiburController;
 use App\Http\Controllers\Api\Rab\KeuanganTripController;
 use App\Http\Controllers\Api\Rab\MasterHargaController;
@@ -192,6 +193,17 @@ Route::prefix('v1')
         Route::delete('/pendaftaran/{pendaftaran}/surat-penggantian-ttd', [PendaftaranController::class, 'hapusSuratPenggantian']);
         Route::get('/pendaftaran/{pendaftaran}/kwitansi', [PendaftaranController::class, 'kwitansi']);
 
+        /*
+         | Surat tagihan — pasangan kwitansi, bukan penggantinya.
+         |
+         | Kwitansi menjawab "berapa yang sudah dibayar"; yang ini menjawab
+         | "berapa yang harus saya cairkan sekarang", dan angkanya dipilih
+         | admin (?jenis=dp|pelunasan|angsuran|sebagian&nominal=...). Bendahara
+         | sekolah tidak bisa mengajukan pencairan untuk "seluruh sisanya" bila
+         | yang disepakati lewat telepon cuma dua juta dulu.
+         */
+        Route::get('/pendaftaran/{pendaftaran}/tagihan', [PendaftaranController::class, 'tagihan']);
+
         Route::get('/pembayaran', [PembayaranController::class, 'index']);
         // Sebelum /{pembayaran}: tanpa ini "menunggu" terbaca sebagai nomor.
         Route::get('/pembayaran/menunggu', [PembayaranController::class, 'menunggu']);
@@ -232,6 +244,16 @@ Route::prefix('v1')
          | DOKU, lewat jalur yang sama dengan pembayaran dari halaman publik.
          */
         Route::post('/pendaftaran/{pendaftaran}/bayar-doku', [PembayaranController::class, 'bayarDoku']);
+
+        /*
+         | Membayar dari titipan saldo pemesannya.
+         |
+         | Jalur sendiri, bukan lewat /pembayaran: yang ini juga MENUTUP baris
+         | titipannya. Lewat jalur manual, admin harus ingat menutupnya di
+         | layar lain — dan titipan yang sudah terpakai tetap tampil sebagai
+         | uang yang masih bisa dipakai.
+         */
+        Route::post('/pendaftaran/{pendaftaran}/pakai-saldo', [PembayaranController::class, 'pakaiSaldo']);
 
         /*
          | Rencana angsuran.
@@ -653,6 +675,19 @@ Route::prefix('v1')
          */
         Route::get('/pelanggan', [PelangganController::class, 'index']);
         Route::post('/pelanggan/kode-rujukan', [PelangganController::class, 'buatkanKode']);
+
+        /*
+         | Titipan saldo: uang pelanggan yang sudah masuk tetapi belum
+         | terpakai.
+         |
+         | Tabelnya berdiri sejak November 2026 dan selama ini HANYA DITULIS
+         | (oleh perpindahan paket yang kelebihan bayar), tidak pernah dibaca.
+         | Ketiga rute ini yang membuatnya bisa dilihat, dicatat tangan, dan
+         | dibetulkan — pemakaiannya ada di jalur pembayaran pendaftaran.
+         */
+        Route::get('/saldo', [SaldoController::class, 'index']);
+        Route::post('/saldo', [SaldoController::class, 'store']);
+        Route::delete('/saldo/{saldo:id}', [SaldoController::class, 'destroy']);
 
         Route::post('/destinasi', [EtalaseController::class, 'simpanDestinasi']);
         Route::match(['put', 'post'], '/destinasi/{destinasi:id}', [EtalaseController::class, 'perbaruiDestinasi']);

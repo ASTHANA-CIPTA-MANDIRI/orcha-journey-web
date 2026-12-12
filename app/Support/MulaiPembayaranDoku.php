@@ -25,19 +25,28 @@ use Illuminate\Support\Facades\Mail;
 class MulaiPembayaranDoku
 {
     /**
-     * @param  string  $jenis  dp | pelunasan | sewa | lainnya
+     * @param  string  $jenis  dp | pelunasan | angsuran | sebagian | sewa | lainnya
      * @param  array<int, string>  $metode  Channel DOKU yang dikunci, mis.
      *                                      ['VIRTUAL_ACCOUNT_BCA'] atau
      *                                      ['QRIS']. Kosong = pelanggan
      *                                      memilih sendiri di halaman DOKU.
+     * @param  int|null  $pokokDiminta  HANYA untuk jenis 'sebagian': nominal
+     *                                  yang disebut panitia sendiri. Wajib di
+     *                                  situ, dan diabaikan di jenis lain —
+     *                                  membiarkannya menimpa nominal dp atau
+     *                                  pelunasan berarti mengembalikan harga
+     *                                  ke tangan pemanggil, yaitu hal yang
+     *                                  justru dipindahkan ke kelas ini.
      *
      * @throws \RuntimeException bila tagihannya tidak bisa dihitung, sudah
-     *                           lunas, atau DOKU menolak
+     *                           lunas, nominal sebagiannya tidak masuk akal,
+     *                           atau DOKU menolak
      */
     public static function untuk(
         PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
         string $jenis,
         array $metode = [],
+        ?int $pokokDiminta = null,
     ): PembayaranDoku {
         $tagihan = TagihanPesanan::untuk($pesanan);
 
@@ -57,9 +66,45 @@ class MulaiPembayaranDoku
          | perhitungannya ke TagihanPesanan berarti menitipkan pengetahuan
          | tentang jadwal ke kelas yang tidak tahu apa-apa tentang jadwal.
          */
-        $pokok = $jenis === 'angsuran'
-            ? self::nominalTermin($pesanan)
-            : TagihanPesanan::nominalUntukJenis($tagihan, $jenis);
+        /*
+         | 'sebagian' adalah SATU-SATUNYA jenis yang nominalnya datang dari
+         | pemanggil, dan itu tetap bukan "angka dari peramban".
+         |
+         | Yang menyebut angkanya adalah admin yang sedang menelepon panitia
+         | ("dua juta dulu ya, sisanya minggu depan") — bukan pembeli di
+         | halaman publik, yang pilihannya disusun pilihanBayar() dan tidak
+         | pernah memuat jenis ini. Karena itu ia tetap dijaga dua sisi:
+         | tidak boleh di bawah seribu rupiah (DOKU menolak, dan kode uniknya
+         | akan lebih besar daripada pokoknya), dan TIDAK BOLEH MELEBIHI SISA.
+         |
+         | Yang kedua itu yang penting: tagihan lebih besar daripada sisa
+         | berarti kelebihan bayar yang lahir dari ketikan admin sendiri, dan
+         | uang yang masuk tidak bisa ditarik kembali — ia harus dikembalikan
+         | atau disimpan jadi saldo, keduanya pekerjaan tambahan untuk
+         | kesalahan yang bisa dicegah di sini.
+         */
+        if ($jenis === 'sebagian') {
+            if ($pokokDiminta === null) {
+                throw new \RuntimeException('Sebutkan dulu berapa yang mau ditagih.');
+            }
+
+            if ($pokokDiminta < 1000) {
+                throw new \RuntimeException('Nominalnya terlalu kecil untuk ditagihkan — minimal Rp 1.000.');
+            }
+
+            if ($pokokDiminta > (int) $tagihan['sisa']) {
+                throw new \RuntimeException(
+                    'Nominalnya lebih besar daripada sisa tagihan ('.$tagihan['sisa_teks'].'). '
+                    .'Kalau memang mau menagih seluruhnya, pilih pelunasan.'
+                );
+            }
+        }
+
+        $pokok = match (true) {
+            $jenis === 'angsuran' => self::nominalTermin($pesanan),
+            $jenis === 'sebagian' => $pokokDiminta,
+            default => TagihanPesanan::nominalUntukJenis($tagihan, $jenis),
+        };
 
         if (! $pokok || $pokok < 1000) {
             throw new \RuntimeException('Tidak ada tagihan yang bisa dibayar untuk pilihan itu.');

@@ -123,6 +123,21 @@ class KonfirmasiPembayaran extends Model
         ];
     }
 
+    /**
+     * Dari mana uang ini datang, dalam kata yang bisa dibaca admin.
+     *
+     * Dulu disusun di resource dengan satu ternary: 'doku' atau 'Transfer
+     * Manual'. Begitu kanal ketiga lahir — titipan saldo — baris titipan ikut
+     * terbaca "Transfer Manual", dan admin yang membacanya mencari mutasi
+     * rekening untuk uang yang memang tidak pernah berpindah hari itu.
+     */
+    public function getKanalLabelAttribute(): string
+    {
+        $kanal = $this->kanal ?: 'transfer';
+
+        return config('orcha.kanal_pembayaran')[$kanal] ?? 'Transfer Manual';
+    }
+
     /** Dibayar lewat gerbang, bukan lewat bukti yang diperiksa manusia. */
     public function getLewatGerbangAttribute(): bool
     {

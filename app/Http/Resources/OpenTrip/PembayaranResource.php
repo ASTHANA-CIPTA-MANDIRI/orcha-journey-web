@@ -34,9 +34,7 @@ class PembayaranResource extends JsonResource
              | mencari gambar bukti yang memang tidak akan pernah ada.
              */
             'kanal' => $this->kanal ?? 'transfer',
-            'kanal_label' => ($this->kanal ?? 'transfer') === 'doku'
-                ? 'Pembayaran Online'
-                : 'Transfer Manual',
+            'kanal_label' => $this->kanal_label,
             'nominal' => $this->nominal,
             'nominal_formatted' => $this->nominal_formatted,
 

@@ -9,6 +9,7 @@ use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
 use App\Support\MulaiPembayaranDoku;
+use App\Support\PakaiSaldo;
 use App\Support\StatusPendaftaran;
 use App\Support\TagihanPesanan;
 use Illuminate\Database\Eloquent\Builder;
@@ -269,6 +270,65 @@ class PembayaranController extends ApiController
     }
 
     /**
+     * Membayar sebuah pendaftaran dari titipan saldo pemesannya.
+     *
+     * Jalur tersendiri, BUKAN lewat catatManual. Keduanya memang melahirkan
+     * baris pembayaran, tetapi yang dikerjakan berbeda di satu hal yang
+     * menentukan: ini juga MENUTUP baris titipan. Membiarkannya lewat jalur
+     * manual berarti admin mencatat pembayarannya di satu layar lalu diminta
+     * mengingat untuk menutup titipannya di layar lain — dan langkah kedua
+     * itulah yang akan terlewat, sehingga titipan yang sudah terpakai tetap
+     * tampil sebagai uang yang masih bisa dipakai.
+     *
+     * Nominal opsional: kosong berarti sebanyak yang muat. Aturannya ditulis
+     * di PakaiSaldo, bukan di sini — ia yang dipanggil uji, dan controller ini
+     * hanya menerjemahkan penolakannya jadi 422 yang bisa dibaca admin.
+     */
+    public function pakaiSaldo(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nominal' => ['nullable', 'integer', 'min:1000', 'max:10000000000'],
+        ], [], ['nominal' => 'nominal']);
+
+        try {
+            $hasil = PakaiSaldo::untuk(
+                $pendaftaran,
+                isset($data['nominal']) ? (int) $data['nominal'] : null,
+                $request->attributes->get('admin_pemanggil'),
+            );
+        } catch (\RuntimeException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        $this->catat($request, 'pakai titipan saldo', [
+            'kode' => $pendaftaran->kode,
+            'nominal' => $hasil['terpakai'],
+            'baris_titipan' => collect($hasil['baris'])->pluck('id')->implode(', '),
+        ]);
+
+        // Statusnya ikut maju, sama seperti pembayaran lain yang diterima:
+        // uang dari titipan bukan uang setengah: ia sudah ada di kas kantor
+        // sejak pesanan sebelumnya.
+        $pesan = 'Titipan '.$hasil['terpakai_teks'].' dipakai.';
+        $statusBaru = StatusPendaftaran::selaraskan($pendaftaran->fresh());
+
+        if ($statusBaru) {
+            $label = config('orcha.status_pendaftaran')[$statusBaru] ?? $statusBaru;
+            $pesan .= " Status pesanan ikut menjadi {$label}.";
+
+            $this->catat($request, 'status pesanan menyesuaikan pembayaran', [
+                'kode' => $pendaftaran->kode,
+                'ke' => $statusBaru,
+            ]);
+        }
+
+        return response()->json([
+            'pesan' => $pesan,
+            'data' => $hasil + ['status_pendaftaran' => $pendaftaran->fresh()->status],
+        ], 201);
+    }
+
+    /**
      * Membuatkan halaman bayar DOKU ATAS NAMA pelanggan, dari sisi admin.
      *
      * Alurnya nyata dan sudah berjalan tanpa alat: pelanggan bertanya lewat
@@ -302,7 +362,22 @@ class PembayaranController extends ApiController
              | Daftarnya tidak ditulis ulang: MulaiPembayaranDoku yang tahu
              | mana yang punya nominal, dan ia menolak sendiri yang tidak.
              */
-            'jenis' => ['required', 'string', 'in:dp,pelunasan,angsuran'],
+            'jenis' => ['required', 'string', 'in:dp,pelunasan,angsuran,sebagian'],
+
+            /*
+             | Nominal HANYA untuk 'sebagian', dan di situ wajib.
+             |
+             | Panitia yang menyetor "dua juta dulu" tidak punya tempat di
+             | dp/pelunasan/angsuran: ketiganya nominalnya dihitung Orcha, dan
+             | memang harus begitu. Sebelum ini jalan satu-satunya adalah
+             | transfer manual yang harus dicocokkan sendiri dengan mutasi
+             | rekening — pekerjaan yang justru hendak dihapus Bantu Bayar.
+             |
+             | Batas atasnya (tidak melebihi sisa tagihan) ditegakkan
+             | MulaiPembayaranDoku, bukan di sini: ia yang tahu sisanya, dan
+             | aturan yang sama harus berlaku untuk pemanggil mana pun.
+             */
+            'nominal' => ['nullable', 'integer', 'min:1000', 'required_if:jenis,sebagian'],
 
             /*
              | Boleh kosong, dan itu BUKAN kelalaian.
@@ -316,6 +391,7 @@ class PembayaranController extends ApiController
         ], [], [
             'jenis' => 'jenis pembayaran',
             'metode' => 'cara bayar',
+            'nominal' => 'nominal yang ditagih',
         ]);
 
         try {
@@ -323,6 +399,7 @@ class PembayaranController extends ApiController
                 $pendaftaran,
                 $data['jenis'],
                 array_filter([$data['metode'] ?? null]),
+                isset($data['nominal']) ? (int) $data['nominal'] : null,
             );
         } catch (\RuntimeException $galat) {
             /*
@@ -352,6 +429,11 @@ class PembayaranController extends ApiController
                 'invoice' => $bayar->invoice,
                 'url' => $bayar->url,
                 'jenis' => $bayar->jenis,
+                // Labelnya ikut dipulangkan, bukan disusun ulang di lemon:
+                // pesan WhatsApp di sana menyebut jenisnya dalam kalimat
+                // ("tautan pembayaran uang muka"), dan dua daftar jenis di dua
+                // aplikasi akan menyimpang begitu salah satu bertambah.
+                'jenis_label' => config('orcha.jenis_pembayaran')[$bayar->jenis] ?? 'Pembayaran',
                 'nominal' => $bayar->nominal,
                 'nominal_teks' => 'Rp '.number_format((int) $bayar->nominal, 0, ',', '.'),
                 'nominal_pokok' => $bayar->nominal_pokok,

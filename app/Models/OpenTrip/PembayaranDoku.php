@@ -71,6 +71,11 @@ class PembayaranDoku extends Model
         $singkatan = [
             'dp' => 'DP',
             'pelunasan' => 'PL',
+            // Setoran sebagian punya singkatannya sendiri supaya nomor
+            // tagihannya terbaca tanpa membuka barisnya: satu pesanan bisa
+            // meninggalkan beberapa setoran sebagian, dan semuanya bernama
+            // 'LN' membuat daftar tagihan tidak bisa dibedakan satu sama lain.
+            'sebagian' => 'SB',
             'sewa' => 'SW',
             'lainnya' => 'LN',
         ][$jenis] ?? 'LN';

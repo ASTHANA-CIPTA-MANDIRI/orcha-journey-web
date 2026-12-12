@@ -4,9 +4,31 @@ use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
 use App\Support\PaketWisata\ItineraryTeks;
 use Database\Seeders\TravelPackageSeeder;
+use Illuminate\Support\Carbon;
 use Livewire\Volt\Volt;
 
 beforeEach(function () {
+    /*
+     | WAKTUNYA DIBEKUKAN, dan itu bukan kerapian — tanpa ini berkas ini
+     | menjadi merah oleh kalender saja.
+     |
+     | Isinya memeriksa paket NYATA dari poster Open Trip Banyuwangi, lengkap
+     | dengan tanggalnya: 19–21 Oktober 2026, pelunasan 14 Oktober. Angka itu
+     | tidak boleh dibuat relatif — yang diuji justru bahwa yang tersimpan sama
+     | dengan yang tercetak di poster.
+     |
+     | Tetapi halaman publiknya menolak paket yang sudah berakhir (404, lihat
+     | public/paket-wisata/detail: abort_unless($paket->sedang_tayang)). Begitu
+     | hari ini melewati 21 Oktober 2026, tiga ujinya gagal — bukan karena ada
+     | yang rusak, melainkan karena waktu berjalan. Dan uji yang merah tanpa
+     | ada yang salah mengajari orang mengabaikan merah; itu kerugian yang jauh
+     | lebih besar daripada yang dijaga ketiga uji ini.
+     |
+     | Dibekukan di satu hari ketika paketnya masih tayang, jadi yang diperiksa
+     | tetap perilakunya.
+     */
+    $this->travelTo(Carbon::parse('2026-09-15 08:00:00'));
+
     (new TravelPackageSeeder)->run();
 
     $this->banyuwangi = TravelPackage::where('name', 'Open Trip Banyuwangi')->firstOrFail();
