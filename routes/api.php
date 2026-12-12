@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\OpenTrip\AngsuranController;
 use App\Http\Controllers\Api\OpenTrip\PembatalanController;
 use App\Http\Controllers\Api\OpenTrip\PembayaranController;
 use App\Http\Controllers\Api\OpenTrip\PendaftaranController;
+use App\Http\Controllers\Api\OpenTrip\SetoranController;
 use App\Http\Controllers\Api\PaketWisata\DaftarTungguController;
 use App\Http\Controllers\Api\PaketWisata\KeuntunganController;
 use App\Http\Controllers\Api\PaketWisata\PaketWisataController;
@@ -254,6 +255,33 @@ Route::prefix('v1')
          | uang yang masih bisa dipakai.
          */
         Route::post('/pendaftaran/{pendaftaran}/pakai-saldo', [PembayaranController::class, 'pakaiSaldo']);
+
+        /*
+         | Setoran per PESERTA: siapa di rombongan yang sudah menyetor ke
+         | panitianya.
+         |
+         | Pembukuan panitia, BUKAN pembayaran kepada kami — uangnya masih di
+         | tangan panitia sampai ia mentransfernya, dan transfer itulah yang
+         | dicatat lewat /pembayaran. Karena itu rutenya terpisah: dua hal yang
+         | dijumlahkan jadi satu membuat laporan mengakui uang yang belum
+         | pernah masuk rekening.
+         */
+        Route::get('/pendaftaran/{pendaftaran}/setoran', [SetoranController::class, 'index']);
+        Route::post('/pendaftaran/{pendaftaran}/setoran', [SetoranController::class, 'store']);
+        /*
+         | {setoran} TANPA :id, dan itu disengaja.
+         |
+         | Bentuk bersarang dengan kunci eksplisit ({setoran:id}) menyuruh
+         | Laravel menyaring anaknya lewat relasi bernama setorans() di
+         | pendaftaran — dan penyaringan itu TIDAK BISA bekerja di sini, sebab
+         | sambungannya lewat KODE pendaftaran, bukan id. Hasilnya galat
+         | "Call to undefined method", bukan 404 yang dimaksud.
+         |
+         | Yang menahan setoran pesanan lain terhapus lewat alamat ini adalah
+         | pemeriksaan di controller-nya, dan itu memang tempatnya: nomor di
+         | alamat bisa diganti siapa pun yang bisa memanggil API.
+         */
+        Route::delete('/pendaftaran/{pendaftaran}/setoran/{setoran}', [SetoranController::class, 'destroy']);
 
         /*
          | Rencana angsuran.

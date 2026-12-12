@@ -23,6 +23,7 @@ use App\Support\Rab\PaketDariRab;
 use App\Support\RencanaAngsuran;
 use App\Support\RincianBiaya;
 use App\Support\Rujukan;
+use App\Support\SetoranRombongan;
 use App\Support\SuratPenggantian;
 use App\Support\SuratTagihan;
 use App\Support\TagihanPesanan;
@@ -446,6 +447,22 @@ class PendaftaranController extends ApiController
          | ditolak tanpa sebab yang terlihat berhenti memercayai tombolnya.
          */
         $data['saldo_pemesan'] = PakaiSaldo::ringkas($pendaftaran);
+
+        /*
+         | Setoran per peserta: siapa yang sudah menyetor ke panitianya.
+         |
+         | RINGKASANNYA saja, bukan riwayat transaksinya. Yang dibutuhkan saat
+         | layar dibuka cuma dua hal — berapa yang sudah terkumpul per orang,
+         | dan berapa orang yang belum menyetor sama sekali. Riwayat tiap kali
+         | setor diambil tersendiri lewat /setoran saat panelnya dibuka;
+         | rombongan 45 orang yang menyetor dua kali masing-masing berarti 90
+         | baris yang ikut terkirim di setiap pembukaan halaman, untuk daftar
+         | yang tidak tampil sebelum ada yang mengetuknya.
+         |
+         | Angkanya TIDAK dijumlahkan ke tagihan — uangnya masih di tangan
+         | panitia. Lihat SetoranRombongan.
+         */
+        $data['setoran'] = SetoranRombongan::untuk($pendaftaran);
 
         $pembatalan = Pembatalan::where('kode_pendaftaran', $pendaftaran->kode)->latest('id')->first();
 
