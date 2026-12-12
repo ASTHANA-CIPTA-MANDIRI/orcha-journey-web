@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PaketWisata\KeuntunganController;
 use App\Http\Controllers\Api\PaketWisata\PaketWisataController;
 use App\Http\Controllers\Api\PaketWisata\PembagianController;
 use App\Http\Controllers\Api\PaketWisata\PromoRombonganController;
+use App\Http\Controllers\Api\PaketWisata\RombonganController;
 use App\Http\Controllers\Api\Pelanggan\PelangganController;
 use App\Http\Controllers\Api\Pelanggan\SaldoController;
 use App\Http\Controllers\Api\Rab\HariLiburController;
@@ -641,6 +642,29 @@ Route::prefix('v1')
          | keberangkatannya — memaksa nomor paketnya ikut berarti lemon
          | memanggil satu jalur tambahan hanya untuk merakit alamat.
          */
+        /*
+         | Satu rombongan dari sudut KEBERANGKATANNYA, bukan dari sudut
+         | pesanan — berikut absensi hari H.
+         |
+         | Seluruh layar yang sudah ada menyusun data menurut pendaftaran: satu
+         | baris satu pemesanan. Yang tidak terjawab di mana pun adalah
+         | pertanyaan tour leader di parkiran — "rombongan 4–6 Desember itu
+         | siapa saja, dari belasan pemesanan, dan siapa yang sudah naik".
+         | Sampai hari ini jawabannya di kertas, dan peserta yang tertinggal
+         | baru diketahui setelah bus jalan.
+         */
+        Route::get('/keberangkatan/{keberangkatan:id}/rombongan', [RombonganController::class, 'index']);
+
+        /*
+         | Satu panggilan SATU ORANG, bukan penyimpanan seluruh daftar.
+         |
+         | Yang memakainya berdiri di parkiran dengan satu tangan, bergerak,
+         | jaringannya buruk. Kiriman yang memuat seluruh rombongan berarti
+         | satu kali gagal mengirim membatalkan sepuluh centang yang sudah ia
+         | kerjakan — dan ia tidak akan tahu yang mana.
+         */
+        Route::post('/keberangkatan/{keberangkatan:id}/absensi', [RombonganController::class, 'absen']);
+
         Route::get('/keberangkatan/{keberangkatan:id}/pembagian', [PembagianController::class, 'index']);
         Route::patch('/keberangkatan/{keberangkatan:id}/pembagian', [PembagianController::class, 'simpan']);
         Route::post('/keberangkatan/{keberangkatan:id}/pembagian/otomatis', [PembagianController::class, 'otomatis']);

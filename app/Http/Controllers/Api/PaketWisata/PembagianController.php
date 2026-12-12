@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\OpenTrip\RiwayatKesehatan;
 use App\Models\PaketWisata\Keberangkatan;
+use App\Support\KunciPeserta;
 use App\Support\PembagianKelompok;
 use App\Support\TataKursi;
 use Carbon\Carbon;
@@ -541,7 +542,12 @@ class PembagianController extends ApiController
                     // Bukan dari nama: dua peserta bernama sama dalam satu
                     // rombongan bukan hal aneh (ayah dan anak), dan kunci
                     // bernama membuat keduanya menempati satu kursi.
-                    'kunci' => $satu->id.':'.$urutan,
+                    //
+                    // Aturannya pindah ke KunciPeserta sejak absensi hari H
+                    // ikut memakainya: dua tempat yang merakit kunci sendiri
+                    // akan menempelkan centang kehadiran pada orang yang salah
+                    // begitu salah satunya berubah, tanpa satu pun galat.
+                    'kunci' => KunciPeserta::buat($satu->id, $urutan),
                     'pendaftaran_id' => $satu->id,
                     'urutan' => $urutan,
                     'kode' => $satu->kode,
