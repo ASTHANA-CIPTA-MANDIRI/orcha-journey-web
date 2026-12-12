@@ -6,7 +6,11 @@
      di dalam suratnya — kalau memakai tautan gambar biasa, banyak klien surat
      memblokirnya sampai penerima menekan "tampilkan gambar". --}}
 @php
-    $logo = $message->embed(public_path('orcha-logo-surat.png'));
+    // Lambang bujur sangkar; alasan memilihnya ada di App\Support\LogoBerkas.
+    // Berkasnya bisa saja tidak ada — surat tetap terkirim tanpa logo, karena
+    // nama mereknya di kop sudah berupa teks.
+    $berkasLogo = \App\Support\LogoBerkas::tanda();
+    $logo = $berkasLogo ? $message->embed($berkasLogo) : null;
     $navy = '#0f2d4a';
     $ocean = '#1d6fa5';
     $emas = '#ffc74e';
@@ -51,10 +55,24 @@
                         <td style="background:{{ $navy }};background-image:linear-gradient(135deg,{{ $ocean }} 0%,{{ $navy }} 70%);padding:28px 32px;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
-                                    <td width="52" valign="middle" style="padding-right:14px;">
-                                        <img src="{{ $logo }}" width="52" height="52" alt="Orcha Journey"
-                                            style="display:block;width:52px;height:52px;border:0;">
-                                    </td>
+                                    @if ($logo)
+                                        <td width="52" valign="middle" style="padding-right:14px;">
+                                            {{-- Keping putih di belakang lambang. Lambangnya berlatar
+                                                 tembus dan hijau tuanya cuma 2,2:1 di atas navy; tanpa
+                                                 keping ini ia nyaris lenyap. Dipasang sebagai TABEL,
+                                                 bukan div ber-border-radius: sebagian klien surat
+                                                 membuang radiusnya — kepingnya jadi kotak, bukan hilang. --}}
+                                            <table role="presentation" cellpadding="0" cellspacing="0" border="0"
+                                                style="background:#ffffff;border-radius:10px;">
+                                                <tr>
+                                                    <td style="padding:5px;line-height:0;font-size:0;">
+                                                        <img src="{{ $logo }}" width="42" height="42" alt="Orcha Journey"
+                                                            style="display:block;width:42px;height:42px;border:0;">
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                    @endif
                                     <td valign="middle">
                                         <p
                                             style="margin:0;color:#ffffff;font-size:19px;font-weight:800;letter-spacing:.3px;line-height:1.2;">

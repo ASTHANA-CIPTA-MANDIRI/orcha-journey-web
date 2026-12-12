@@ -5,6 +5,7 @@ use App\Models\OpenTrip\PembayaranDoku;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
 use App\Support\BerkasKwitansi;
+use App\Support\LogoBerkas;
 use App\Support\RincianBiaya;
 use App\Support\TerimaNotifikasiDoku;
 use Illuminate\Support\Facades\Mail;
@@ -589,9 +590,10 @@ test('surat memuat logo yang ikut terkirim, bukan tautan gambar luar', function 
         ->and($html)->not->toContain('http://127.0.0.1:8000/orcha-logo')
         ->and($html)->toContain('<img');
 
-    // Berkas logonya memang ada dan ringan — surat yang berat gampang tertahan
-    expect(file_exists(public_path('orcha-logo-surat.png')))->toBeTrue()
-        ->and(filesize(public_path('orcha-logo-surat.png')))->toBeLessThan(60_000);
+    // Berkas mana yang dipakai dan apakah bentuknya benar dijaga terpusat di
+    // LogoBerkasTest, untuk SEMUA berkas resmi sekaligus. Di sini cukup bahwa
+    // surat ini memang menyisipkan logo, bukan menggantung tautan.
+    expect(LogoBerkas::tanda())->not->toBeNull();
 });
 
 test('kwitansi memakai stempel dan tanda tangan bila berkasnya ada', function () {

@@ -10,6 +10,7 @@ use App\Models\Rab\MusimHarga;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\RiwayatHarga;
 use App\Models\Rab\Vendor;
+use App\Support\LogoBerkas;
 use App\Support\RincianBiaya;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -269,7 +270,7 @@ class MasterHargaController extends ApiController
                 'instagram' => config('orcha.instagram'),
                 'alamat' => config('orcha.alamat'),
             ],
-            'logo' => file_exists(public_path('orcha-logo-surat.png')) ? public_path('orcha-logo-surat.png') : null,
+            'logo' => LogoBerkas::tanda(),
         ])->setPaper('a4')->output();
 
         return response($isi, 200, [

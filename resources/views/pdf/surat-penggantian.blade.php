@@ -13,7 +13,8 @@
     $langit = '#7fb4d6';
     $emas = '#ffc74e';
     $kabut = '#f4f8fb';
-    $logo = public_path('orcha-logo-surat.png');
+    // Lambang bujur sangkar; alasan memilihnya ada di App\Support\LogoBerkas.
+    $logo = \App\Support\LogoBerkas::tanda();
 
     $terbit = now();
 
@@ -149,8 +150,15 @@
     <div class="kepala-luar">
     <table width="100%" cellpadding="0" cellspacing="0" class="pita-kepala">
         <tr>
-            <td width="50" valign="middle">
-                <img src="{{ $logo }}" width="44" height="44" alt="">
+            <td width="52" valign="middle">
+                {{-- Keping putih di belakang lambang: DISENGAJA, bukan sisa latar
+                     PNG seperti sebelumnya. Hijau tua lambangnya hanya 2,2:1 di
+                     atas navy — di atas keping ini terbaca penuh. --}}
+                @if ($logo)
+                    <div style="width:44px;height:44px;background-color:#fff;border-radius:9px;">
+                        <img src="{{ $logo }}" width="36" height="36" alt="" style="margin:4px;">
+                    </div>
+                @endif
             </td>
             <td valign="middle">
                 <div class="merek">ORCHA <span>JOURNEY</span></div>
@@ -482,7 +490,12 @@
                     <table cellpadding="0" cellspacing="0">
                         <tr>
                             <td width="34" valign="middle">
-                                <img src="{{ $logo }}" width="26" height="26" alt="">
+                                {{-- Keping yang sama seperti di kop, diperkecil. --}}
+                                @if ($logo)
+                                    <div style="width:28px;height:28px;background-color:#fff;border-radius:6px;">
+                                        <img src="{{ $logo }}" width="22" height="22" alt="" style="margin:3px;">
+                                    </div>
+                                @endif
                             </td>
                             <td valign="middle" style="padding-left:9px;">
                                 <div class="kaki-merek">ORCHA <span>JOURNEY</span></div>

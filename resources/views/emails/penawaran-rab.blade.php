@@ -11,7 +11,11 @@
      penerima menekan "tampilkan gambar", dan surat yang gambarnya bolong
      terbaca seperti surat sampah. --}}
 @php
-    $logo = $message->embed(public_path('orcha-logo-surat.png'));
+    // Di sini lambang MEMANJANG (lambang + tulisan): kop surat ini tidak
+    // punya teks "ORCHA JOURNEY" di sebelahnya, jadi tulisannya harus datang
+    // dari gambarnya. Digambar pada nisbah aslinya — tinggi tidak dipatok.
+    $berkasLogo = \App\Support\LogoBerkas::memanjang();
+    $logo = $berkasLogo ? $message->embed($berkasLogo) : null;
     $navy = '#0f2d4a';
     $ocean = '#1d6fa5';
 
@@ -51,8 +55,25 @@
 
                     <tr>
                         <td style="background:{{ $navy }};padding:20px 24px;" align="left">
-                            <img src="{{ $logo }}" alt="Orcha Journey" width="132"
-                                style="display:block;border:0;outline:none;">
+                            {{-- Panel putih: lambang memanjang ini bertulisan hijau tua,
+                                 yang di atas navy praktis tidak terbaca. Kop surat ini
+                                 tidak punya teks merek cadangan, jadi kalau berkasnya
+                                 hilang namanya harus tetap muncul — itu @else di bawah. --}}
+                            @if ($logo)
+                                <table role="presentation" cellpadding="0" cellspacing="0" border="0"
+                                    style="background:#ffffff;border-radius:10px;">
+                                    <tr>
+                                        <td style="padding:10px 14px;line-height:0;font-size:0;">
+                                            <img src="{{ $logo }}" alt="Orcha Journey" width="132"
+                                                style="display:block;border:0;outline:none;">
+                                        </td>
+                                    </tr>
+                                </table>
+                            @else
+                                <span style="color:#ffffff;font-size:19px;font-weight:800;letter-spacing:.3px;">
+                                    ORCHA <span style="color:#ffc74e;">JOURNEY</span>
+                                </span>
+                            @endif
                         </td>
                     </tr>
 

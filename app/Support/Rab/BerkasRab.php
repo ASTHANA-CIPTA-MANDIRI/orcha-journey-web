@@ -3,6 +3,7 @@
 namespace App\Support\Rab;
 
 use App\Models\Rab\Rab;
+use App\Support\LogoBerkas;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 
@@ -52,7 +53,7 @@ class BerkasRab
                 'instagram' => config('orcha.instagram'),
                 'alamat' => config('orcha.alamat'),
             ],
-            'logo' => file_exists(public_path('orcha-logo-surat.png')) ? public_path('orcha-logo-surat.png') : null,
+            'logo' => LogoBerkas::tanda(),
             'sorotan' => self::sorotan($rab),
             'rute' => self::rute($rab),
         ];

@@ -7,6 +7,7 @@ use App\Models\Rab\MasterHarga;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Support\LogoBerkas;
 use App\Support\Rab\HitungRab;
 use App\Support\RincianBiaya;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -262,7 +263,7 @@ class VendorController extends ApiController
                 'instagram' => config('orcha.instagram'),
                 'alamat' => config('orcha.alamat'),
             ],
-            'logo' => file_exists(public_path('orcha-logo-surat.png')) ? public_path('orcha-logo-surat.png') : null,
+            'logo' => LogoBerkas::tanda(),
         ])->setPaper('a4')->output();
 
         return response($isi, 200, [

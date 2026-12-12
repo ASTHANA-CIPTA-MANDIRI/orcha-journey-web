@@ -127,6 +127,8 @@
     <div class="kaki">
         <table><tr>
             <td style="width:44px">
+                {{-- Pita kaki berlatar krem terang: lambang berlatar tembus
+                     terbaca apa adanya, keping putih justru jadi tambalan. --}}
                 @if ($logo)<img src="{{ $logo }}" style="width:34px; height:34px">@endif
             </td>
             <td>
@@ -146,7 +148,13 @@
 <div class="kepala">
     <table><tr>
         <td style="width:44px; vertical-align:middle">
-            @if ($logo)<img src="{{ $logo }}" style="width:36px; height:36px">@endif
+            {{-- Keping putih WAJIB di atas navy: hijau tua lambangnya cuma
+                 2,2:1 di sana, dan lambang yang tak terlihat sama saja tidak ada. --}}
+            @if ($logo)
+                <div style="width:40px; height:40px; background-color:#fff; border-radius:8px">
+                    <img src="{{ $logo }}" style="width:32px; height:32px; margin:4px">
+                </div>
+            @endif
         </td>
         <td style="vertical-align:middle; padding-left:8px">
             <div class="merek">ORCHA <span>JOURNEY</span></div>

@@ -31,23 +31,8 @@
     $aman = fn ($teks) => strtr((string) $teks, [
         '→' => '->', '←' => '<-', '−' => '-', '–' => '-', '\u{2022}' => '·',
     ]);
-    /*
-     | Lambangnya saja (512x512, berlatar tembus), BUKAN lockup bertulisan.
-     |
-     | Dulu di sini orcha-logo-surat.png: 560x180, yaitu lambang DITAMBAH
-     | tulisan "Orcha Journey". Ketiga tempat yang memakainya menggambarnya
-     | sebagai BUJUR SANGKAR (44x44 dan 26x26), jadi gambar selebar 3,1:1
-     | dipenyet jadi 1:1 — tulisannya tidak terbaca dan lambangnya berubah
-     | bentuk. Berkas itu juga RGB tanpa alfa, sehingga latar putihnya ikut
-     | tercetak sebagai kotak putih di atas pita navy.
-     |
-     | Tulisannya memang tidak hilang: kop dan kaki sudah mencetak "ORCHA
-     | JOURNEY" sebagai teks di sebelahnya, jadi lockup di situ menduakan
-     | tulisan yang sama.
-     */
-    $logo = file_exists(public_path('orcha-logo-only-v2.png'))
-        ? public_path('orcha-logo-only-v2.png')
-        : public_path('orcha-logo-surat.png');
+    // Lambang bujur sangkar; alasan memilihnya ada di App\Support\LogoBerkas.
+    $logo = \App\Support\LogoBerkas::tanda();
 
     // Stempel dan tanda tangan bersifat pilihan: begitu berkasnya ditaruh di
     // public/, keduanya langsung ikut tercetak. Selama belum ada, blok tanda
@@ -210,10 +195,12 @@
                 {{-- Keping putih di belakang lambang: DISENGAJA, bukan sisa
                      latar PNG seperti sebelumnya. Hijau tua lambangnya hanya
                      2,2:1 di atas navy — di atas keping ini terbaca penuh. --}}
-                <div style="width:44px;height:44px;background-color:#fff;border-radius:9px;">
-                    <img src="{{ $logo }}" width="36" height="36" alt=""
-                        style="margin:4px;">
-                </div>
+                @if ($logo)
+                    <div style="width:44px;height:44px;background-color:#fff;border-radius:9px;">
+                        <img src="{{ $logo }}" width="36" height="36" alt=""
+                            style="margin:4px;">
+                    </div>
+                @endif
             </td>
             <td valign="middle">
                 <div class="merek">ORCHA <span>JOURNEY</span></div>
@@ -607,7 +594,7 @@
                         @if ($stempel)
                             <img src="{{ $stempel }}" width="74" height="74" alt=""
                                 style="position:absolute;top:0;left:50%;margin-left:-37px;opacity:.85;">
-                        @else
+                        @elseif ($logo)
                             <img src="{{ $logo }}" width="44" height="44" alt=""
                                 style="position:absolute;top:22px;left:50%;margin-left:-22px;">
                         @endif
@@ -651,10 +638,12 @@
                         <tr>
                             <td width="34" valign="middle">
                                 {{-- Keping yang sama seperti di kop, diperkecil. --}}
-                                <div style="width:28px;height:28px;background-color:#fff;border-radius:6px;">
-                                    <img src="{{ $logo }}" width="22" height="22" alt=""
-                                        style="margin:3px;">
-                                </div>
+                                @if ($logo)
+                                    <div style="width:28px;height:28px;background-color:#fff;border-radius:6px;">
+                                        <img src="{{ $logo }}" width="22" height="22" alt=""
+                                            style="margin:3px;">
+                                    </div>
+                                @endif
                             </td>
                             <td valign="middle" style="padding-left:9px;">
                                 <div class="kaki-merek">ORCHA <span>JOURNEY</span></div>

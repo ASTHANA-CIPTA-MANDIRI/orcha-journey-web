@@ -237,7 +237,12 @@
 <div class="kepala">
     <table><tr>
         <td style="width:48px; vertical-align:middle">
-            @if ($logo)<img src="{{ $logo }}" style="width:40px; height:40px">@endif
+            {{-- Keping putih WAJIB di atas navy — lihat pdf/daftar-orcha. --}}
+            @if ($logo)
+                <div style="width:44px; height:44px; background-color:#fff; border-radius:9px">
+                    <img src="{{ $logo }}" style="width:36px; height:36px; margin:4px">
+                </div>
+            @endif
         </td>
         <td style="vertical-align:middle; padding-left:10px">
             <div class="merek">ORCHA <span>JOURNEY</span></div>
