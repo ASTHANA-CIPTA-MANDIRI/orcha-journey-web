@@ -1250,17 +1250,123 @@ test('pendaftaran bisa disaring per paket', function () {
 });
 
 test('rujukan membawa daftar paket untuk pemilih saringan', function () {
+    /*
+     | Tanggalnya DIHITUNG dari hari ini, bukan ditulis mati.
+     |
+     | Dulu "2026-09-22" — angka yang benar saat ujinya ditulis dan jadi masa
+     | lalu beberapa bulan kemudian. Sejak paket yang sudah berakhir tidak
+     | lagi ditawarkan di pemilih, uji bertanggal mati seperti itu berubah
+     | sendiri artinya seiring kalender berjalan.
+     */
+    $berangkat = now()->addMonth()->toDateString();
+
     TravelPackage::create([
         'name' => 'Study Tour Bali', 'category' => 'study_tour',
         'price' => 1600000, 'minimal_peserta' => 10,
-        'tanggal_berangkat' => '2026-09-22',
+        'tanggal_berangkat' => $berangkat,
     ]);
 
     $this->getJson('/api/v1/rujukan', kirim())
         ->assertOk()
         ->assertJsonPath('data.paket_wisata.0.nama', 'Study Tour Bali')
         ->assertJsonPath('data.paket_wisata.0.kategori', 'study_tour')
-        ->assertJsonPath('data.paket_wisata.0.tanggal_berangkat', '2026-09-22');
+        ->assertJsonPath('data.paket_wisata.0.tanggal_berangkat', $berangkat);
+});
+
+test('paket yang sudah berakhir tidak lagi ditawarkan di pemilih saringan', function () {
+    /*
+     | Permintaan pemilik proyek dari layar sungguhan: pemilih "Keberangkatan"
+     | tumbuh jadi daftar belasan baris yang separuhnya trip tahun lalu.
+     |
+     | Paket yang harinya sudah lewat tidak bisa lagi jadi tujuan perpindahan
+     | maupun wadah pendaftaran baru, jadi menawarkannya cuma memperpanjang
+     | daftar yang harus dibaca setiap kali.
+     |
+     | Akibat yang disadari dan diterima: pendaftaran milik paket itu tidak
+     | bisa lagi disaring lewat pemilih ini. Mereka tetap ada di tab "Semua"
+     | dan tetap bisa dicari lewat nama atau kodenya.
+     */
+    TravelPackage::create([
+        'name' => 'Open Trip Banyuwangi', 'category' => 'open_trip',
+        'price' => 500000, 'minimal_peserta' => 4,
+        'tanggal_berangkat' => now()->subMonth()->toDateString(),
+    ]);
+
+    TravelPackage::create([
+        'name' => 'Open Trip Dieng', 'category' => 'open_trip',
+        'price' => 500000, 'minimal_peserta' => 4,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+    ]);
+
+    $nama = collect($this->getJson('/api/v1/rujukan', kirim())->assertOk()
+        ->json('data.paket_wisata'))->pluck('nama');
+
+    expect($nama)->toContain('Open Trip Dieng')
+        ->and($nama)->not->toContain('Open Trip Banyuwangi');
+});
+
+test('paket draf dan arsip TIDAK ikut terbuang — keduanya bukan "berakhir"', function () {
+    /*
+     | Yang diminta cuma membuang yang sudah berakhir. Draf justru sedang
+     | disiapkan, dan arsip masih dipakai menyaring pendaftaran lamanya.
+     | Membuang keduanya sekalian adalah pelebaran diam-diam yang tidak
+     | diminta siapa pun.
+     */
+    TravelPackage::create([
+        'name' => 'Paket Draf', 'category' => 'open_trip', 'status' => 'draf',
+        'price' => 500000, 'minimal_peserta' => 4,
+        'tanggal_berangkat' => now()->subMonth()->toDateString(),
+    ]);
+
+    TravelPackage::create([
+        'name' => 'Paket Arsip', 'category' => 'open_trip', 'status' => 'arsip',
+        'price' => 500000, 'minimal_peserta' => 4,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+    ]);
+
+    $nama = collect($this->getJson('/api/v1/rujukan', kirim())->assertOk()
+        ->json('data.paket_wisata'))->pluck('nama');
+
+    expect($nama)->toContain('Paket Draf')->toContain('Paket Arsip');
+});
+
+test('rombongan yang harinya lewat tidak ikut, yang DITUTUP tetap ikut', function () {
+    /*
+     | Dua hal yang gampang disamakan, dan perbedaannya disengaja.
+     |
+     | "Ditutup" (aktif = false) berarti penjualannya dihentikan untuk
+     | rombongan yang MASIH akan berangkat — pendaftarnya ada, dan daftar yang
+     | tidak bisa menyaring mereka sama saja dengan tidak ada. Itu keputusan
+     | lama, dan tetap berlaku.
+     |
+     | "Lewat" berarti harinya sudah terjadi. Ia tidak bisa jadi tujuan
+     | perpindahan maupun tanggal pendaftaran baru.
+     */
+    $paket = TravelPackage::create([
+        'name' => 'Open Trip Dieng Sunrise', 'category' => 'open_trip',
+        'price' => 500000, 'minimal_peserta' => 4,
+        'tanggal_berangkat' => now()->addMonths(2)->toDateString(),
+    ]);
+
+    $paket->keberangkatan()->create([
+        'tanggal_berangkat' => now()->subWeek()->toDateString(),
+        'tanggal_pulang' => now()->subWeek()->toDateString(),
+        'kuota' => 20, 'aktif' => true,
+    ]);
+
+    $paket->keberangkatan()->create([
+        'tanggal_berangkat' => now()->addWeek()->toDateString(),
+        'tanggal_pulang' => now()->addWeek()->toDateString(),
+        'kuota' => 20, 'aktif' => false,
+    ]);
+
+    $kb = collect($this->getJson('/api/v1/rujukan', kirim())->assertOk()
+        ->json('data.paket_wisata'))
+        ->firstWhere('nama', 'Open Trip Dieng Sunrise')['keberangkatan'];
+
+    expect($kb)->toHaveCount(1)
+        ->and($kb[0]['aktif'])->toBeFalse()
+        ->and($kb[0]['tanggal_berangkat'])->toBe(now()->addWeek()->toDateString());
 });
 
 /* ------------------ MELENGKAPI DAFTAR PESERTA ------------------ */
@@ -2212,4 +2318,44 @@ test('jalur perhatian tidak terbaca sebagai nomor pendaftaran', function () {
     // "perhatian" ditangkap sebagai nomor dan jawabannya 404.
     $this->getJson('/api/v1/pendaftaran/perhatian', kirim())
         ->assertOk()->assertJsonStructure(['data' => ['baru', 'dihubungi', 'telat_lunas']]);
+});
+
+test('paket yang kolom tanggalnya tertinggal di masa lalu TIDAK ikut terbuang kalau rombongannya masih ada', function () {
+    /*
+     | Cacat yang baru ketahuan saat menyaring "berakhir", dan ia LEBIH TUA
+     | daripada penyaringnya.
+     |
+     | scopeStatusTayang('berakhir') memutuskan hanya dari kolom
+     | tanggal_berangkat milik paket — kolom peninggalan yang pada paket
+     | berombongan banyak menunjuk tanggal TERAWAL, termasuk yang sudah lewat.
+     | scopeTayang() tidak begitu: ia melihat keberangkatannya. Jadi satu paket
+     | bisa berstatus "berakhir" sekaligus masih tayang di katalog — persis
+     | keadaan paket 7 di produksi yang dicatat di scopeTayang().
+     |
+     | Tanpa penjaga ini, menyaring "berakhir" di pemilih berarti menghapus
+     | paket yang masih berjualan dari layar admin.
+     */
+    $paket = TravelPackage::create([
+        'name' => 'Open Trip Dua Rombongan', 'category' => 'open_trip',
+        'price' => 500000, 'minimal_peserta' => 4,
+        // Kolom paketnya menunjuk rombongan TERAWAL, yang sudah lewat.
+        'tanggal_berangkat' => now()->subWeek()->toDateString(),
+    ]);
+
+    $paket->keberangkatan()->create([
+        'tanggal_berangkat' => now()->subWeek()->toDateString(),
+        'tanggal_pulang' => now()->subWeek()->toDateString(),
+        'kuota' => 20, 'aktif' => true,
+    ]);
+
+    $paket->keberangkatan()->create([
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+        'tanggal_pulang' => now()->addMonth()->toDateString(),
+        'kuota' => 20, 'aktif' => true,
+    ]);
+
+    $nama = collect($this->getJson('/api/v1/rujukan', kirim())->assertOk()
+        ->json('data.paket_wisata'))->pluck('nama');
+
+    expect($nama)->toContain('Open Trip Dua Rombongan');
 });

@@ -174,6 +174,50 @@ class MetaController extends ApiController
                 // rujukan — yang sudah disimpan sebentar di sisi sana — bukan
                 // lewat panggilan sendiri tiap kali halaman digambar.
                 'paket_wisata' => TravelPackage::query()
+                    /*
+                     | Yang sudah BERAKHIR tidak ikut.
+                     |
+                     | Pemilih "Keberangkatan" di lemon tumbuh jadi daftar
+                     | belasan baris yang separuhnya trip tahun lalu — dan
+                     | paket yang sudah lewat tidak bisa lagi jadi tujuan
+                     | perpindahan maupun wadah pendaftaran baru, jadi
+                     | menawarkannya cuma memperpanjang daftar yang harus
+                     | dibaca setiap kali.
+                     |
+                     | Aturannya BUKAN diketik ulang di sini: scopeStatusTayang()
+                     | yang sama dipakai saringan daftar paket admin, dan dua
+                     | tempat yang memutuskan "berakhir" dengan caranya sendiri
+                     | pasti berbeda jawabannya suatu hari.
+                     |
+                     | Yang TIDAK ikut dibuang: paket draf, arsip, dan
+                     | terjadwal — ketiganya bukan "berakhir", dan yang draf
+                     | justru sedang disiapkan.
+                     |
+                     | SYARAT KEDUA, dan tanpanya perubahan ini menghapus
+                     | paket yang masih berjualan: scopeStatusTayang('berakhir')
+                     | memutuskan HANYA dari kolom tanggal_berangkat milik
+                     | paket — kolom peninggalan yang pada paket berombongan
+                     | banyak menunjuk tanggal TERAWAL, termasuk yang sudah
+                     | lewat. scopeTayang() tidak begitu: ia melihat
+                     | keberangkatannya. Jadi sebuah paket bisa berstatus
+                     | "berakhir" sekaligus masih tayang di katalog — persis
+                     | keadaan paket 7 di produksi yang dicatat di scopeTayang().
+                     | Selama kedua aturan itu belum disatukan, syarat kedua di
+                     | sini yang menahannya: yang masih punya rombongan
+                     | bertanggal hari ini atau sesudahnya TIDAK dibuang.
+                     |
+                     | Rombongan yang DITUTUP ikut menahan — sengaja. Ditutup
+                     | berarti penjualannya dihentikan, bukan harinya lewat,
+                     | dan pendaftarnya masih ada.
+                     |
+                     | Akibat yang disadari: pendaftaran milik paket yang
+                     | sudah berakhir tidak bisa lagi disaring lewat pemilih
+                     | ini. Mereka tetap terlihat di tab "Semua" dan tetap
+                     | bisa dicari lewat nama atau kodenya.
+                     */
+                    ->whereNot(fn ($q) => $q->statusTayang('berakhir')
+                        ->whereDoesntHave('keberangkatan', fn ($k) => $k
+                            ->whereDate('tanggal_berangkat', '>=', today())))
                     ->with(['keberangkatan' => fn ($k) => $k->orderBy('tanggal_berangkat')])
                     ->orderBy('name')
                     /*
@@ -318,16 +362,28 @@ class MetaController extends ApiController
                          | Yang sudah DITUTUP tetap dikirim: pendaftarnya masih
                          | ada, dan daftar yang tidak bisa menyaring mereka
                          | sama saja dengan tidak ada.
+                         |
+                         | Yang sudah LEWAT tanggalnya lain perkara, dan itu
+                         | perbedaan yang disengaja: "ditutup" berarti
+                         | penjualannya dihentikan untuk rombongan yang MASIH
+                         | akan berangkat — ia tetap dikirim. "Lewat" berarti
+                         | harinya sudah terjadi; ia tidak bisa lagi jadi
+                         | tujuan perpindahan maupun tanggal pendaftaran baru,
+                         | dan di pemilih ia cuma memperpanjang daftar.
                          */
-                        'keberangkatan' => $paket->keberangkatan->map(fn ($k) => [
-                            'id' => $k->id,
-                            'rentang_tanggal' => $k->rentang_tanggal,
-                            'tanggal_berangkat' => $k->tanggal_berangkat?->toDateString(),
-                            'aktif' => (bool) $k->aktif,
-                            'penuh' => $k->penuh,
-                            'sisa_kursi' => $k->sisa_kursi,
+                        'keberangkatan' => $paket->keberangkatan
+                            ->filter(fn ($k) => $k->tanggal_berangkat === null
+                                || $k->tanggal_berangkat->gte(today()))
+                            ->values()
+                            ->map(fn ($k) => [
+                                'id' => $k->id,
+                                'rentang_tanggal' => $k->rentang_tanggal,
+                                'tanggal_berangkat' => $k->tanggal_berangkat?->toDateString(),
+                                'aktif' => (bool) $k->aktif,
+                                'penuh' => $k->penuh,
+                                'sisa_kursi' => $k->sisa_kursi,
 
-                            /*
+                                /*
                              | Harga TANGGAL INI, yang menang atas harga paket.
                              |
                              | Akhir pekan dan musim ramai dijual lebih mahal
@@ -344,11 +400,11 @@ class MetaController extends ApiController
                              | menjual dua belas tanggal membayar dua belas
                              | kueri untuk angka yang sudah dimiliki.
                              */
-                            'harga' => (int) ($k->price ?? $paket->price),
-                            'harga_modal' => ($k->harga_modal ?? $paket->harga_modal) !== null
-                                ? (int) ($k->harga_modal ?? $paket->harga_modal)
-                                : null,
-                        ])->values()->all(),
+                                'harga' => (int) ($k->price ?? $paket->price),
+                                'harga_modal' => ($k->harga_modal ?? $paket->harga_modal) !== null
+                                    ? (int) ($k->harga_modal ?? $paket->harga_modal)
+                                    : null,
+                            ])->values()->all(),
                     ])
                     ->all(),
                 'status_tayang' => config('orcha.status_tayang'),
