@@ -13,6 +13,7 @@ use App\Support\TagihanPesanan;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 
 /**
@@ -887,6 +888,101 @@ test('bukti transfer manual tetap dikirim tanpa rincian gerbang', function () {
 
     expect($pembayaran[0]['kanal'])->toBe('transfer')
         ->and($pembayaran[0]['rincian'])->toBeNull();
+});
+
+/* ------------------- ALAMAT BUKTI DI LAYAR PESANAN ------------------- */
+
+/** Satu pembayaran manual yang punya bukti, dengan berkasnya ada di disk. */
+function bayarBerbukti(PendaftaranOpenTrip $pendaftaran): KonfirmasiPembayaran
+{
+    Storage::fake('rahasia');
+    Storage::disk('rahasia')->put('bukti-bayar/mutasi.webp', 'tangkapan layar mutasi');
+
+    config()->set('orcha.api.kunci', 'kunci-uji-bukti');
+
+    return KonfirmasiPembayaran::create([
+        'kode' => $pendaftaran->kode,
+        'jenis' => 'dp',
+        'nominal' => 600000,
+        'tanggal_transfer' => now()->toDateString(),
+        'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Budi Santoso',
+        'bukti' => '/storage/bukti-bayar/mutasi.webp',
+        'status' => 'diterima',
+    ]);
+}
+
+/** Alamat bukti yang dikirim endpoint detail pendaftaran. */
+function alamatBuktiDetail(PendaftaranOpenTrip $pendaftaran): ?string
+{
+    return test()->getJson(
+        '/api/v1/pendaftaran/'.$pendaftaran->id,
+        ['X-Orcha-Key' => 'kunci-uji-bukti', 'Accept' => 'application/json'],
+    )->assertOk()->json('data.pembayaran.0.bukti');
+}
+
+test('alamat bukti di detail pendaftaran bertanda tangan, bukan jalur simpanannya', function () {
+    /*
+     | Cacat nyata, dan admin melihatnya sebagai ikon gambar pecah di kartu
+     | "Uang Masuk".
+     |
+     | Berkas bukti pindah ke disk PRIVAT — di luar public/storage — sehingga
+     | jalur tersimpannya ("/storage/bukti-bayar/x.webp") tidak menunjuk apa
+     | pun lagi lewat peramban. PembayaranResource sudah melewatkannya ke
+     | BerkasRahasia::tautan(); endpoint ini tertinggal dan mengirim jalur
+     | mentahnya. Lemon menempelkan jalur itu ke asal Orcha, peramban dapat
+     | 404, dan tidak ada satu pun galat yang terlihat di mana pun.
+     |
+     | Ini kelalaian yang KEDUA pada kolom yang sama di endpoint ini —
+     | 'kanal' lebih dulu, lihat tes di atas. Dua tempat menyusun daftar
+     | pembayaran, dan yang lupa disalin tidak pernah merah.
+     */
+    $pendaftaran = $this->pendaftaran;
+    bayarBerbukti($pendaftaran);
+
+    $alamat = alamatBuktiDetail($pendaftaran);
+
+    expect($alamat)
+        ->toContain('/berkas-rahasia/bukti-bayar/mutasi.webp')
+        ->toContain('signature=')
+        // Jalur mentahnya TIDAK boleh ikut terkirim: lemon memakai apa pun
+        // yang diterimanya apa adanya.
+        ->not->toContain('/storage/bukti-bayar');
+});
+
+test('alamat bukti dari detail pendaftaran benar-benar bisa dibuka', function () {
+    /*
+     | Penjaga di atas memeriksa BENTUK alamatnya; yang ini memeriksa bahwa
+     | alamat itu menghasilkan gambar. Keduanya perlu: alamat bertanda tangan
+     | yang jalurnya salah tetap lulus pemeriksaan bentuk, dan gejalanya di
+     | layar sama saja — gambar yang tidak muncul.
+     */
+    $pendaftaran = $this->pendaftaran;
+    bayarBerbukti($pendaftaran);
+
+    $this->get(alamatBuktiDetail($pendaftaran))->assertOk();
+});
+
+test('pembayaran tanpa bukti tetap mengirim null, bukan alamat bertanda tangan', function () {
+    /*
+     | Pembayaran lewat gerbang dan titipan saldo memang tidak punya bukti,
+     | dan layar pesanan memakai null itu untuk MENYEMBUNYIKAN kotak buktinya.
+     | Alamat bertanda tangan yang menunjuk berkas kosong akan membuat
+     | kotaknya muncul lalu gagal dimuat.
+     */
+    config()->set('orcha.api.kunci', 'kunci-uji-bukti');
+
+    KonfirmasiPembayaran::create([
+        'kode' => $this->pendaftaran->kode,
+        'jenis' => 'pelunasan',
+        'nominal' => 400000,
+        'tanggal_transfer' => now()->toDateString(),
+        'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Budi Santoso',
+        'status' => 'diterima',
+    ]);
+
+    expect(alamatBuktiDetail($this->pendaftaran))->toBeNull();
 });
 
 /* -------------------------------------------------------------------------

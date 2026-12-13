@@ -15,6 +15,7 @@ use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\Rab\Rab;
 use App\Models\Umum\TautanPendek;
 use App\Support\BerkasKwitansi;
+use App\Support\BerkasRahasia;
 use App\Support\NomorTelepon;
 use App\Support\PakaiSaldo;
 use App\Support\PerkiraanPotongan;
@@ -451,7 +452,24 @@ class PendaftaranController extends ApiController
                 'tanggal_transfer' => $bayar->tanggal_transfer?->toDateString(),
                 'bank_pengirim' => $bayar->bank_pengirim,
                 'atas_nama_pengirim' => $bayar->atas_nama_pengirim,
-                'bukti' => $bayar->bukti,
+
+                /*
+                 | Alamat BERTANDA TANGAN, bukan jalur simpanannya.
+                 |
+                 | Berkasnya ada di disk privat (BerkasRahasia::FOLDER), di
+                 | luar public/storage — jadi jalur mentah "/storage/bukti-
+                 | bayar/x.webp" yang dikirim apa adanya tidak menunjuk apa
+                 | pun: lemon menempelkannya ke asal Orcha, peramban dapat
+                 | 404, dan yang terlihat admin hanyalah ikon gambar rusak
+                 | tanpa satu pun pesan galat.
+                 |
+                 | Ini kali KEDUA endpoint ini tertinggal dari
+                 | PembayaranResource untuk kolom yang sama — pertama 'kanal',
+                 | sekarang 'bukti'. Dua tempat menyusun daftar pembayaran;
+                 | yang lupa disalin tidak menghasilkan galat, ia cuma
+                 | menampilkan hal yang salah, diam-diam.
+                 */
+                'bukti' => BerkasRahasia::tautan($bayar->bukti),
                 'catatan' => $bayar->catatan,
                 'status' => $bayar->status,
                 'status_label' => $bayar->status_label,
