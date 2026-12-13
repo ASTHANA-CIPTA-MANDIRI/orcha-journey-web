@@ -26,6 +26,7 @@ use App\Support\Rujukan;
 use App\Support\SetoranRombongan;
 use App\Support\SuratPenggantian;
 use App\Support\SuratTagihan;
+use App\Support\TagihanDokuHidup;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -328,6 +329,28 @@ class PendaftaranController extends ApiController
         $data = (new PendaftaranResource($pendaftaran))->resolve();
 
         $data['tagihan'] = TagihanPesanan::untuk($pendaftaran);
+
+        /*
+         | Tagihan DOKU yang MASIH bisa dibayar, kalau ada.
+         |
+         | Tautan Bantu Bayar di lemon sampai sekarang hanya ada di layar yang
+         | membuatnya: ia disimpan di properti Livewire, dan menyegarkan
+         | halaman membuangnya. Admin yang membukanya lagi tidak menemukan apa
+         | pun, lalu menekan "Buatkan Tagihan" sekali lagi karena menyangka
+         | yang tadi gagal — padahal tautannya hidup, sudah terkirim ke
+         | pelanggan, dan sedang ditunggu pembayarannya.
+         |
+         | Dikirim di show(), TIDAK di daftar: satu kueri tambahan per
+         | pendaftaran, dan daftar dua puluh baris tidak boleh membayar dua
+         | puluh kueri untuk tautan yang tidak tampil di sana. Alasan yang sama
+         | dipakai kelamin_kesehatan di bawah.
+         |
+         | Null berarti tidak ada yang bisa dibayar sekarang — bukan berarti
+         | belum pernah ada tagihan. Yang sudah dibayar, dibatalkan, atau mati
+         | jamnya memang tidak boleh disodorkan sebagai tautan siap kirim.
+         */
+        $hidup = TagihanDokuHidup::untuk($pendaftaran);
+        $data['tagihan_doku'] = $hidup ? TagihanDokuHidup::ringkas($hidup) : null;
 
         /*
          | Tautan berkas dibuat DI SINI, bukan di resource.

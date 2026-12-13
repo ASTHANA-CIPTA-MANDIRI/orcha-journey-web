@@ -11,6 +11,7 @@ use App\Support\KabarPembayaran;
 use App\Support\MulaiPembayaranDoku;
 use App\Support\PakaiSaldo;
 use App\Support\StatusPendaftaran;
+use App\Support\TagihanDokuHidup;
 use App\Support\TagihanPesanan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -420,28 +421,19 @@ class PembayaranController extends ApiController
             'metode' => $bayar->metode,
         ]);
 
-        $label = collect(config('doku.pilihan_metode'))
-            ->firstWhere('kode', $data['metode'] ?? null)['label'] ?? null;
-
+        /*
+         | Bentuknya disusun TagihanDokuHidup, bukan di sini.
+         |
+         | Panel hasil di lemon digambar dari dua sumber: jawaban ini, dan
+         | kunci tagihan_doku di GET /pendaftaran/{id} yang memulangkan tagihan
+         | yang sudah ada saat halamannya dibuka lagi. Dua penyusun bentuk
+         | berarti panel yang berbeda antara "baru dibuat" dan "dibuka lagi",
+         | dan perbedaannya tidak akan ketahuan sampai satu petak di layar
+         | berubah jadi tanda pisah.
+         */
         return response()->json([
             'pesan' => 'Halaman pembayaran dibuatkan.',
-            'data' => [
-                'invoice' => $bayar->invoice,
-                'url' => $bayar->url,
-                'jenis' => $bayar->jenis,
-                // Labelnya ikut dipulangkan, bukan disusun ulang di lemon:
-                // pesan WhatsApp di sana menyebut jenisnya dalam kalimat
-                // ("tautan pembayaran uang muka"), dan dua daftar jenis di dua
-                // aplikasi akan menyimpang begitu salah satu bertambah.
-                'jenis_label' => config('orcha.jenis_pembayaran')[$bayar->jenis] ?? 'Pembayaran',
-                'nominal' => $bayar->nominal,
-                'nominal_teks' => 'Rp '.number_format((int) $bayar->nominal, 0, ',', '.'),
-                'nominal_pokok' => $bayar->nominal_pokok,
-                'kode_unik' => $bayar->kode_unik,
-                'metode' => $bayar->metode,
-                'metode_label' => $label,
-                'kedaluwarsa_pada' => $bayar->kedaluwarsa_pada?->toIso8601String(),
-            ],
+            'data' => TagihanDokuHidup::ringkas($bayar),
         ], 201);
     }
 
