@@ -11,6 +11,7 @@ use App\Models\Etalase\WilayahTambahan;
 use App\Models\PaketWisata\TravelPackage;
 use App\Models\Rab\Rab;
 use App\Support\Pemeriksaan;
+use App\Support\Rab\HitungRab;
 use App\Support\SewaKendaraan\KatalogKendaraan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -82,10 +83,23 @@ class MetaController extends ApiController
          | bisa ditunjuk lebih dari satu RAB — salinan penawaran yang dibuat
          | ulang meninggalkan yang lama apa adanya.
          */
+        /*
+         | Baris diambil UTUH, tanpa daftar kolom — dan itu bukan kelalaian.
+         |
+         | HitungRab membaca harga_nego, margin_jenis, margin_nilai,
+         | pembulatan, dan harga_dasar. Memilih kolom di sini pernah
+         | memulangkan harga yang SALAH tanpa satu pun galat: kolom yang
+         | tidak ikut terambil terbaca null, dan RAB nego Rp 395.000 tampil
+         | Rp 406.250 dengan untung Rp 0. Jebakan yang sama sudah menggigit
+         | di rabCocok() dan di siapPendaftaran().
+         |
+         | Relasinya ikut karena ringkas() menjumlah baris biayanya.
+         */
         $rabPaket = Rab::query()
             ->whereNotNull('travel_package_id')
+            ->with('biaya.master', 'itinerary', 'pemasukan')
             ->orderBy('id')
-            ->get(['id', 'kode', 'judul', 'status', 'jenis', 'travel_package_id'])
+            ->get()
             ->keyBy('travel_package_id');
 
         return response()->json([
@@ -256,6 +270,39 @@ class MetaController extends ApiController
                             'jenis' => $r->jenis,
                             'jenis_label' => $r->jenis === 'open' ? 'Open Trip' : 'Private Trip',
                             'per_keberangkatan' => $r->jenis === 'open',
+
+                            /*
+                             | TIGA ANGKA UANG RAB-nya, dan ini yang membuat
+                             | blok ini lebih dari sekadar penanda asal-usul.
+                             |
+                             | Urutan kerja yang disepakati pemilik: RAB dan
+                             | itinerary disusun DULU, paketnya menyusul
+                             | sebagai wadah. Maka angka yang sah untuk
+                             | rombongan yang masuk ke paket ini sudah ada
+                             | sejak awal di RAB-nya — dan selama lemon tidak
+                             | bisa membacanya, layar Daftarkan Rombongan
+                             | cuma bisa menyodorkan kotak kosong. Yang
+                             | diketik di kotak kosong adalah angka dari
+                             | INGATAN, dan laporan keuntungan lalu memakai
+                             | angka yang tidak pernah disetujui siapa pun.
+                             |
+                             | Nama kuncinya sama persis dengan yang dipakai
+                             | /rab/siap-pendaftaran, dan sumbernya pun sama
+                             | (untuk_pendaftaran) supaya kedua jalur tidak
+                             | mungkin bercerita berbeda.
+                             |
+                             | harga_modal di sini modal yang BERTAMBAH tiap
+                             | kepala, bukan modal per kepala yang dipajang
+                             | layar RAB — yang kedua sudah menanggung bagian
+                             | biaya tetap, dan menjumlahkannya lagi dengan
+                             | biaya_tetap berarti menghitung carter bus dua
+                             | kali.
+                             */
+                            'angka' => ($a = HitungRab::ringkas($r)['untuk_pendaftaran']) ? [
+                                'harga_jual' => (int) $a['harga_jual'],
+                                'harga_modal' => (int) $a['harga_modal'],
+                                'biaya_tetap' => (int) $a['biaya_tetap'],
+                            ] : null,
                         ] : null,
 
                         /*
