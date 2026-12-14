@@ -60,6 +60,26 @@ class PembatalanResource extends JsonResource
             // ketiga, kesepakatan menjadwal ulang).
             'perkiraan' => PerkiraanPotongan::untuk($this->pesanan(), $this->potongan_ditetapkan),
             'potongan_ditetapkan' => $this->potongan_ditetapkan,
+
+            /*
+             | Transfer pengembaliannya, sebagai PERISTIWA yang sudah terjadi.
+             |
+             | Dibedakan dari 'perkiraan' dan 'potongan_ditetapkan' di atas:
+             | keduanya niat dan boleh berubah, yang ini uang yang sudah
+             | berangkat dan tidak boleh berubah tanpa jejak. Dikirim
+             | terpisah supaya layar tidak mungkin menampilkan yang satu
+             | sambil mengira itu yang lain.
+             */
+            'pengembalian' => [
+                'nominal' => $this->nominal_dikembalikan,
+                'nominal_teks' => $this->nominal_dikembalikan === null
+                    ? null
+                    : 'Rp '.number_format($this->nominal_dikembalikan, 0, ',', '.'),
+                'pada' => $this->dikembalikan_pada?->toDateString(),
+                'bukti' => BerkasRahasia::tautan($this->bukti_transfer),
+                'dicatat_oleh' => $this->dicatat_oleh,
+                'tercatat' => $this->resource->pengembalianTercatat(),
+            ],
             'pendaftaran' => $this->whenLoaded('pendaftaran', fn () => [
                 'kode' => $this->pendaftaran?->kode,
                 'nama_paket' => $this->pendaftaran?->nama_paket,

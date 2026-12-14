@@ -291,6 +291,13 @@ test('pembatalan bisa dilihat lengkap dengan catatan admin', function () {
         ->assertJsonPath('data.rekening.bank', 'BCA')
         ->assertJsonPath('data.pendaftaran.nama_paket', 'Open Trip Banyuwangi');
 
+    // 'dana_dikirim' sekarang menuntut jejak transfernya lebih dulu; uji ini
+    // menguji bentuk balasan detail, bukan pagarnya.
+    $pembatalan->update([
+        'nominal_dikembalikan' => 0,
+        'dikembalikan_pada' => now()->toDateString(),
+    ]);
+
     $this->patchJson("/api/v1/pembatalan/{$pembatalan->id}/status", [
         'status' => 'dana_dikirim',
         'catatan_admin' => 'Potongan 50%, sudah ditransfer.',

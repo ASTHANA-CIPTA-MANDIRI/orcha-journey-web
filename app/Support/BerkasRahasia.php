@@ -35,7 +35,7 @@ class BerkasRahasia
      * dulu sebelum dinyatakan rahasia — sedangkan daftar hitam membuat folder
      * sensitif yang lupa didaftarkan diam-diam jadi publik.
      */
-    public const FOLDER = ['bukti-bayar', 'jaminan'];
+    public const FOLDER = ['bukti-bayar', 'jaminan', 'pengembalian'];
 
     /**
      * Berapa lama satu alamat berlaku.

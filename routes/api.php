@@ -302,6 +302,8 @@ Route::prefix('v1')
         Route::get('/pembatalan/perhatian', [PembatalanController::class, 'perhatian']);
         Route::get('/pembatalan/{pembatalan}', [PembatalanController::class, 'show']);
         Route::patch('/pembatalan/{pembatalan}/status', [PembatalanController::class, 'ubahStatus']);
+        // POST, bukan PATCH: badannya multipart (bukti transfer ikut).
+        Route::post('/pembatalan/{pembatalan}/pengembalian', [PembatalanController::class, 'catatPengembalian']);
 
         /* --------------------------- SEWA KENDARAAN --------------------------- */
         Route::get('/penyewaan', [PenyewaanController::class, 'index']);

@@ -29,12 +29,35 @@ class Pembatalan extends Model
         'status',
         'catatan_admin',
         'potongan_ditetapkan',
+        'nominal_dikembalikan',
+        'dikembalikan_pada',
+        'bukti_transfer',
+        'dicatat_oleh',
     ];
 
     protected $casts = [
         'jumlah_dibatalkan' => 'integer',
         'potongan_ditetapkan' => 'integer',
+        'nominal_dikembalikan' => 'integer',
+        'dikembalikan_pada' => 'date',
     ];
+
+    /**
+     * Apakah transfer pengembaliannya sudah punya jejak yang bisa dibantahkan?
+     *
+     * Bukti tidak dituntut saat yang kembali Rp 0: tidak ada transfer untuk
+     * dibuktikan, dan menuntutnya akan memaksa admin mengunggah berkas
+     * karangan supaya statusnya bisa maju — jejak palsu lebih buruk daripada
+     * tidak ada jejak, karena ia dipercaya.
+     */
+    public function pengembalianTercatat(): bool
+    {
+        if ($this->nominal_dikembalikan === null || $this->dikembalikan_pada === null) {
+            return false;
+        }
+
+        return $this->nominal_dikembalikan === 0 || filled($this->bukti_transfer);
+    }
 
     public function pendaftaran(): BelongsTo
     {

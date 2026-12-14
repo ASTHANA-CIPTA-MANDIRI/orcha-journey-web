@@ -134,6 +134,17 @@ test('pembatalan yang disetujui ikut membatalkan sewa kendaraan', function () {
     $sewa = sewaBaru();
     $batal = ajukanBatal($sewa->kode);
 
+    /*
+     | Jejak transfernya dipasang lebih dulu karena 'dana_dikirim' sekarang
+     | menuntutnya — lihat ApiPengembalianDanaPembatalanTest. Dipasang lewat
+     | model, bukan lewat endpoint pengembalian, supaya uji ini tetap menguji
+     | SATU hal: penjalaran status ke sewanya, bukan jalur unggah buktinya.
+     */
+    $batal->update([
+        'nominal_dikembalikan' => 0,
+        'dikembalikan_pada' => now()->toDateString(),
+    ]);
+
     $this->patchJson("/api/v1/pembatalan/{$batal->id}/status", ['status' => 'dana_dikirim'], kepala())
         ->assertOk();
 

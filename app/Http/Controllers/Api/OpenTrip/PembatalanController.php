@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api\OpenTrip;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembatalanResource;
 use App\Models\OpenTrip\Pembatalan;
+use App\Support\GambarWebp;
 use App\Support\SelaraskanPembatalan;
+use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 class PembatalanController extends ApiController
 {
@@ -81,6 +84,27 @@ class PembatalanController extends ApiController
             'potongan_ditetapkan' => 'nullable|integer|min:0',
         ]);
 
+        /*
+         | 'dana_dikirim' adalah PERNYATAAN bahwa uang sudah berangkat, jadi ia
+         | tidak boleh bisa dipasang tanpa jejaknya.
+         |
+         | Sebelum ini statusnya bisa dimajukan dengan satu klik dan tidak
+         | tersisa satu angka pun di belakangnya: berapa yang benar-benar
+         | ditransfer, hari apa, dan buktinya. Saat pelanggan menagih kedua
+         | kali, tidak ada yang bisa membantahnya — dan yang menandatangani
+         | kerugiannya adalah orang yang tidak pernah melihat transfer itu.
+         |
+         | Dipagari di sini, bukan di lemon: muatan bisa dikirim langsung ke
+         | endpoint ini tanpa pernah melewati layar mana pun.
+         */
+        if (($data['status'] ?? null) === 'dana_dikirim' && ! $pembatalan->pengembalianTercatat()) {
+            return response()->json([
+                'pesan' => 'Catat dulu pengembalian dananya — nominal, tanggal transfer, '
+                    .'dan buktinya — sebelum menandainya sebagai Dana Dikirim.',
+                'errors' => ['status' => ['Pengembalian dananya belum dicatat.']],
+            ], 422);
+        }
+
         $sebelum = $pembatalan->status;
         $pembatalan->update($data);
 
@@ -99,5 +123,88 @@ class PembatalanController extends ApiController
             'data' => (new PembatalanResource($pembatalan->fresh()->load(['pendaftaran.paket', 'penyewaan'])))->resolve(),
             'pesan' => 'Status pembatalan diperbarui.',
         ]);
+    }
+
+    /**
+     * Mencatat transfer pengembalian dana: berapa, kapan, dan buktinya.
+     *
+     * Dipisahkan dari ubahStatus dengan sengaja. Keduanya peristiwa yang
+     * berbeda: status adalah keputusan, ini adalah uang yang benar-benar
+     * berpindah. Menyatukannya berarti satu permintaan bisa memajukan status
+     * sambil menuliskan angka transfernya dalam satu tarikan — dan kalau
+     * angkanya salah ketik, keduanya terlanjur tercatat bersama.
+     */
+    public function catatPengembalian(Pembatalan $pembatalan, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nominal_dikembalikan' => 'required|integer|min:0',
+            'dikembalikan_pada' => 'required|date',
+            'bukti' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+        ]);
+
+        /*
+         | Tidak boleh melebihi yang pernah MASUK.
+         |
+         | Pengembalian yang lebih besar daripada uang yang pernah diterima
+         | selalu salah ketik — satu nol kelebihan mengubah 500.000 jadi
+         | 5.000.000, dan uangnya sudah berangkat sebelum ada yang membaca
+         | ulang angkanya. Dipagari di server karena inilah satu-satunya
+         | tempat yang tahu berapa yang pernah dibayar.
+         */
+        $dibayar = (int) (TagihanPesanan::untuk($pembatalan->pesanan(), hanyaDiterima: true)['sudah'] ?? 0);
+
+        if ($data['nominal_dikembalikan'] > $dibayar) {
+            return response()->json([
+                'pesan' => 'Nominalnya melebihi yang pernah dibayar pelanggan '
+                    .'(Rp '.number_format($dibayar, 0, ',', '.').'). Periksa lagi angkanya.',
+                'errors' => ['nominal_dikembalikan' => ['Melebihi yang pernah dibayar.']],
+            ], 422);
+        }
+
+        // Bukti wajib begitu ada uang yang benar-benar berangkat. Rp 0 tidak
+        // punya transfer untuk dibuktikan — lihat Pembatalan::pengembalianTercatat().
+        $bukti = $request->file('bukti');
+
+        if ($data['nominal_dikembalikan'] > 0 && ! $bukti && blank($pembatalan->bukti_transfer)) {
+            return response()->json([
+                'pesan' => 'Lampirkan bukti transfernya. Pengembalian tanpa bukti '
+                    .'tidak bisa dibantahkan saat ditagih kedua kali.',
+                'errors' => ['bukti' => ['Bukti transfer belum dilampirkan.']],
+            ], 422);
+        }
+
+        $pembatalan->update([
+            'nominal_dikembalikan' => $data['nominal_dikembalikan'],
+            'dikembalikan_pada' => $data['dikembalikan_pada'],
+            'bukti_transfer' => $bukti ? self::simpanBukti($bukti) : $pembatalan->bukti_transfer,
+            'dicatat_oleh' => $request->attributes->get('admin_pemanggil') ?: 'tidak diketahui',
+        ]);
+
+        $this->catat($request, 'catat pengembalian dana pembatalan', [
+            'kode' => $pembatalan->kode_pendaftaran,
+            'nominal' => $data['nominal_dikembalikan'],
+            'tanggal' => $data['dikembalikan_pada'],
+        ]);
+
+        return response()->json([
+            'data' => (new PembatalanResource($pembatalan->fresh()->load(['pendaftaran.paket', 'penyewaan'])))->resolve(),
+            'pesan' => 'Pengembalian dana tercatat.',
+        ]);
+    }
+
+    /**
+     * PDF disimpan apa adanya; gambar dijadikan webp.
+     *
+     * Sama persis dengan bukti bayar RAB, dan alasannya sama: GambarWebp
+     * menamai berkas yang tidak terbaca sebagai gambar dengan ".webp" lebih
+     * dulu, dan kwitansi PDF bernama .webp tidak mau dibuka aplikasi mana pun.
+     */
+    private static function simpanBukti(UploadedFile $berkas): string
+    {
+        if (strtolower((string) $berkas->getClientOriginalExtension()) === 'pdf') {
+            return '/storage/'.$berkas->store('pengembalian', 'rahasia');
+        }
+
+        return GambarWebp::simpan($berkas, 'pengembalian');
     }
 }
