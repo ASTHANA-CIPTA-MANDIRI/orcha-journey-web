@@ -629,52 +629,76 @@ class TravelPackage extends Model
          | selama belum lewat, dan basis data baru ditanya pada satu-satunya
          | keadaan yang memang tidak bisa dijawab tanpa bertanya.
          */
-        if ($this->relationLoaded('keberangkatan') && $this->keberangkatan->isNotEmpty()) {
-            return $this->keberangkatan
-                ->where('aktif', true)
-                ->contains(fn ($k) => $k->tanggal_berangkat?->gte(today()));
+        /*
+         | KEBERANGKATANNYA yang menentukan bila paket ini punya — kolom
+         | tanggal_berangkat milik paket hanya dipakai saat tidak ada
+         | keberangkatan sama sekali.
+         |
+         | Urutan itu bukan selera, dan dulu terbalik: kolomnya dipercaya
+         | LEBIH DULU, lalu keberangkatan baru ditanya kalau kolomnya sudah
+         | lewat. Dua keadaan nyata lolos dari susunan itu, keduanya karena
+         | kolom tersebut peninggalan yang tidak selalu selaras:
+         |
+         |   - kolom LEWAT, rombongan masih ada ke depan → paket 7 di
+         |     produksi; tertolong oleh pertanyaan terakhir, jadi benar.
+         |   - kolom MASA DEPAN, seluruh rombongan sudah lewat → dijawab
+         |     "tayang" tanpa pernah menengok rombongannya. SALAH, dan
+         |     lencana admin ikut salah sementara katalog membuangnya.
+         |
+         | Dengan keberangkatan didahulukan, keduanya terjawab oleh aturan
+         | yang sama — dan aturan itu sama persis dengan scopeTayang().
+         */
+        if ($this->relationLoaded('keberangkatan')) {
+            if ($this->keberangkatan->isNotEmpty()) {
+                return $this->keberangkatan
+                    ->where('aktif', true)
+                    ->contains(fn ($k) => $k->tanggal_berangkat?->gte(today()));
+            }
+
+            return $this->tanpaKeberangkatanMasihTayang($sekarang);
         }
 
-        // Kosong berarti paket ini memang belum punya tanggal di mana pun —
-        // penyelaras menjamin kolom ini terisi begitu ada keberangkatan.
+        /*
+         | Relasinya belum dimuat: SATU pertanyaan yang menjawab keduanya
+         | sekaligus — ada berapa rombongan, dan berapa yang masih akan
+         | berangkat.
+         |
+         | Satu, bukan dua: daftar yang membaca ini per baris sudah pernah
+         | melahirkan N+1 yang punya penjaganya sendiri di
+         | DaftarRabPenandaTest, dan dua query per baris berarti melipatkannya.
+         | Pemanggil yang peduli tetap sebaiknya memuat relasinya lebih dulu —
+         | cabang di atas menjawab tanpa query sama sekali.
+         */
+        $hitung = $this->keberangkatan()
+            ->selectRaw('COUNT(*) AS semua')
+            ->selectRaw('SUM(CASE WHEN aktif = 1 AND DATE(tanggal_berangkat) >= ? THEN 1 ELSE 0 END) AS siap',
+                [today()->toDateString()])
+            ->first();
+
+        if ((int) ($hitung->semua ?? 0) > 0) {
+            return (int) ($hitung->siap ?? 0) > 0;
+        }
+
+        return $this->tanpaKeberangkatanMasihTayang($sekarang);
+    }
+
+    /**
+     * Paket yang TIDAK punya keberangkatan sama sekali: kolom tanggalnya yang
+     * menentukan.
+     *
+     * Dibandingkan dengan awal hari BESOK, bukan "> hari ini" — alasan yang
+     * sama dengan yang ditulis di scopeTayang(): paket yang berangkat HARI
+     * INI tidak lagi tayang, dan MySQL menyimpan kolom ini sebagai DATE
+     * sementara SQLite menyimpannya sebagai teks berjam.
+     */
+    private function tanpaKeberangkatanMasihTayang(Carbon $sekarang): bool
+    {
+        // Kosong berarti paket ini memang belum punya tanggal di mana pun.
         if (! $this->tanggal_berangkat) {
             return true;
         }
 
-        // Dibandingkan dengan awal hari besok — alasan yang sama dengan yang
-        // ditulis di scopeTayang(): paket yang berangkat HARI INI tidak lagi
-        // tayang.
-        if ($this->tanggal_berangkat->gte($sekarang->copy()->addDay()->startOfDay())) {
-            return true;
-        }
-
-        /*
-         | Kolomnya sudah lewat — tetapi rombongan berikutnya bisa saja masih
-         | dibuka. Inilah keadaan paket 7: kolomnya 27 November, rombongannya
-         | 4–6 dan 11–13 Desember. Tanpa pertanyaan terakhir ini, paket itu
-         | menghilang dari katalog sepuluh hari sebelum trip pertamanya.
-         */
-        /*
-         | Keberangkatannya SUDAH dimuat dan kosong: paket ini tidak punya
-         | rombongan mana pun, jadi jawabannya pasti tidak. Bertanya ke basis
-         | data di sini cuma mengulang yang sudah di tangan — satu query untuk
-         | setiap baris daftar.
-         |
-         | Keadaannya nyata dan tidak langka: kolom tanggal_berangkat adalah
-         | peninggalan yang tidak diselaraskan, jadi paket lama yang kolomnya
-         | sudah lewat dan belum punya keberangkatan jatuh ke sini. Pada daftar
-         | RAB itu satu query per baris, dan dijaga oleh penjaga N+1 di
-         | DaftarRabPenandaTest.
-         |
-         | keberangkatanTersedia() adalah HIMPUNAN BAGIAN keberangkatan()
-         | (aktif, tanggalnya belum lewat) — kosongnya yang satu menjamin
-         | kosongnya yang lain.
-         */
-        if ($this->relationLoaded('keberangkatan')) {
-            return false;
-        }
-
-        return $this->keberangkatanTersedia()->exists();
+        return $this->tanggal_berangkat->gte($sekarang->copy()->addDay()->startOfDay());
     }
 
     /**

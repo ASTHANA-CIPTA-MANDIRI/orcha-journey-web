@@ -751,30 +751,21 @@ test('rujukan paket membawa daftar rombongannya untuk pemilih di lemon', functio
         ->and($isi['keberangkatan'][0]['rentang_tanggal'])->toBe('4 Desember 2026');
 });
 
-test('CACAT TERCATAT: kolom tanggal yang tertinggal di MASA DEPAN masih dipercaya lencana', function () {
+test('kolom tanggal yang tertinggal di MASA DEPAN tidak lagi dipercaya lencana', function () {
     /*
-     | Ditemukan saat menyatukan aturan "berakhir" dengan aturan "tayang", dan
-     | SENGAJA belum diperbaiki — uji ini merekam perilaku yang sekarang
-     | terjadi, bukan yang seharusnya. Begitu diperbaiki, ia harus DIBALIK.
+     | Uji ini DIBALIK. Sebelumnya ia merekam perilaku yang salah: paket yang
+     | seluruh rombongannya sudah lewat tetapi kolom tanggalnya menunjuk masa
+     | depan dijawab "tayang" — lencana admin menulis "Tayang" untuk paket
+     | yang sudah tidak ada di website.
      |
-     | Keadaannya kebalikan paket 7: kolom tanggal_berangkat milik paket
-     | menunjuk masa depan sementara SELURUH rombongannya sudah lewat.
+     | Sebabnya urutan di getSedangTayangAttribute: kolom paket dipercaya
+     | LEBIH DULU, dan keberangkatan baru ditanya kalau kolomnya sudah lewat.
+     | Kolom itu peninggalan yang tidak selalu selaras, jadi mempercayainya
+     | lebih dulu berarti menjawab tanpa menengok rombongannya sama sekali.
      |
-     |   scopeTayang()  : paket yang punya rombongan dinilai dari rombongannya
-     |                    → tidak tayang. Katalog publik membuangnya. BENAR.
-     |   sedang_tayang  : mempercayai kolom paket lebih dulu — kolomnya masa
-     |                    depan, jadi dijawab "tayang" tanpa menengok
-     |                    rombongan. SALAH, dan lencana admin ikut salah.
-     |
-     | Kenapa belum diperbaiki sekarang: jalur murah itu disengaja. Accessor
-     | ini dibaca per baris di daftar katalog dan daftar RAB, dan bertanya ke
-     | basis data di sini pernah jadi N+1 yang punya penjaganya sendiri
-     | (DaftarRabPenandaTest). Membetulkannya berarti menyusun ulang urutan
-     | pertanyaannya tanpa menghidupkan lagi N+1 itu — satu putaran sendiri.
-     |
-     | Ruginya: tampilan, bukan uang. Lencana admin menulis "Tayang" untuk
-     | paket yang sudah tidak ada di website. Yang menentukan apa yang
-     | BENAR-BENAR tayang tetap scopeTayang().
+     | Sekarang keberangkatan yang didahulukan — sama persis dengan
+     | scopeTayang() — dan kolomnya hanya dipakai saat tidak ada keberangkatan
+     | sama sekali.
      */
     $paket = paketUji([
         'status' => 'terbit', 'berakhir_otomatis' => true,
@@ -793,9 +784,65 @@ test('CACAT TERCATAT: kolom tanggal yang tertinggal di MASA DEPAN masih dipercay
 
     $segar = TravelPackage::find($paket->id);
 
-    // Yang benar: tidak tayang, dan katalog memang membuangnya.
-    expect(TravelPackage::tayang()->pluck('id')->contains($segar->id))->toBeFalse();
+    expect(TravelPackage::tayang()->pluck('id')->contains($segar->id))->toBeFalse()
+        ->and($segar->sedang_tayang)->toBeFalse()
+        ->and($segar->status_tayang)->toBe('berakhir');
+});
 
-    // Yang terjadi sekarang: lencananya tetap menulis "tayang".
-    expect($segar->status_tayang)->toBe('tayang');
+test('relasi yang SUDAH dimuat dijawab tanpa query tambahan', function () {
+    /*
+     | Jalur murahnya tetap ada, dan itu yang menahan N+1: daftar yang memuat
+     | keberangkatannya lebih dulu dijawab dari data yang sudah di tangan.
+     |
+     | Dijaga dengan menghitung query, bukan dengan percaya pada bentuk kode —
+     | satu baris yang lupa memuat relasinya tidak kelihatan dari membaca.
+     */
+    $paket = paketUji([
+        'status' => 'terbit', 'berakhir_otomatis' => true,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+    ]);
+
+    Keberangkatan::create([
+        'travel_package_id' => $paket->id,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(), 'aktif' => true,
+    ]);
+
+    $dimuat = TravelPackage::with('keberangkatan')->find($paket->id);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    expect($dimuat->sedang_tayang)->toBeTrue()
+        ->and($dimuat->status_tayang)->toBe('tayang');
+
+    expect(DB::getQueryLog())->toHaveCount(0, 'membaca sedang_tayang menembak query padahal relasinya sudah dimuat');
+
+    DB::disableQueryLog();
+});
+
+test('yang BELUM dimuat cukup satu query, bukan dua', function () {
+    /*
+     | Pertanyaannya ada dua — ada berapa rombongan, dan berapa yang masih
+     | akan berangkat — tetapi dijawab satu kueri. Dua kueri per baris berarti
+     | melipatduakan N+1 yang sudah dijaga DaftarRabPenandaTest.
+     */
+    $paket = paketUji([
+        'status' => 'terbit', 'berakhir_otomatis' => true,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+    ]);
+
+    Keberangkatan::create([
+        'travel_package_id' => $paket->id,
+        'tanggal_berangkat' => now()->subWeek()->toDateString(), 'aktif' => true,
+    ]);
+
+    $segar = TravelPackage::find($paket->id);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    expect($segar->sedang_tayang)->toBeFalse();
+    expect(DB::getQueryLog())->toHaveCount(1);
+
+    DB::disableQueryLog();
 });
