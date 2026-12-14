@@ -846,3 +846,32 @@ test('yang BELUM dimuat cukup satu query, bukan dua', function () {
 
     DB::disableQueryLog();
 });
+
+test('kolom yang KOSONG dijawab tanpa query — itu yang menahan N+1', function () {
+    /*
+     | Jalan pintas ini punya alasan, dan alasannya terukur: tanpa ia, daftar
+     | paket yang kolom tanggalnya memang belum diisi menembak satu query per
+     | baris. Penjaganya sudah ada sejak lama (PenayanganPaketTest), dan
+     | perbaikan "keberangkatan didahulukan" sempat MELANGGARNYA — lima paket
+     | jadi lima query.
+     |
+     | Yang membuatnya sah: penyelaras menjamin kolom ini terisi begitu
+     | paketnya punya keberangkatan. Kosong karena itu berarti memang tidak
+     | ada rombongan yang bisa membantahnya. Kolom yang BERISI tidak dapat
+     | kemurahan yang sama — justru isinya yang bisa tertinggal.
+     */
+    $paket = collect(range(1, 5))->map(fn () => paketUji([
+        'status' => 'terbit', 'tanggal_berangkat' => null,
+    ]));
+
+    $dimuat = TravelPackage::whereIn('id', $paket->pluck('id'))->get();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $dimuat->each(fn ($p) => $p->sedang_tayang);
+
+    expect(DB::getQueryLog())->toHaveCount(0);
+
+    DB::disableQueryLog();
+});

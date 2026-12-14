@@ -659,6 +659,23 @@ class TravelPackage extends Model
         }
 
         /*
+         | Kolomnya KOSONG: dijawab tanpa bertanya.
+         |
+         | Penyelaras menjamin kolom ini terisi begitu paketnya punya
+         | keberangkatan, jadi kosong berarti paket ini memang belum punya
+         | tanggal di mana pun — tidak ada rombongan yang bisa membantahnya.
+         | Jalan pintas inilah yang menahan N+1 pada daftar paket yang
+         | kolomnya memang belum diisi, dan ia dijaga PenayanganPaketTest.
+         |
+         | Kolom yang BERISI tidak mendapat kemurahan yang sama: justru
+         | isinya yang bisa tertinggal, dan mempercayainya tanpa menengok
+         | rombongan adalah cacat yang sedang diperbaiki di sini.
+         */
+        if (! $this->tanggal_berangkat) {
+            return true;
+        }
+
+        /*
          | Relasinya belum dimuat: SATU pertanyaan yang menjawab keduanya
          | sekaligus — ada berapa rombongan, dan berapa yang masih akan
          | berangkat.
