@@ -241,6 +241,42 @@ test('saringan keadaan penayangan sepakat dengan lencana yang tergambar', functi
     $buat(['status' => 'terbit', 'tanggal_berangkat' => now()->subWeek()->toDateString(), 'berakhir_otomatis' => true]);
     $buat(['status' => 'terbit', 'tanggal_berangkat' => now()->addMonth()->toDateString()]);
 
+    /*
+     | DUA keadaan yang dulu membuat keduanya berbeda jawabannya, dan
+     | keduanya nyata di produksi.
+     |
+     | Kolom tanggal_berangkat milik paket adalah peninggalan: pada paket
+     | berombongan banyak ia menunjuk tanggal TERAWAL, termasuk yang sudah
+     | lewat. scopeTayang() sudah lama melihat keberangkatannya; lencana dan
+     | saringan "berakhir" dulu tidak — jadi paket 7 tayang di katalog
+     | SEKALIGUS berlencana "Berakhir".
+     */
+    $masihJalan = $buat([
+        'status' => 'terbit', 'berakhir_otomatis' => true,
+        'tanggal_berangkat' => now()->subWeek()->toDateString(),
+    ]);
+    Keberangkatan::create([
+        'travel_package_id' => $masihJalan->id,
+        'tanggal_berangkat' => now()->subWeek()->toDateString(), 'aktif' => true,
+    ]);
+    Keberangkatan::create([
+        'travel_package_id' => $masihJalan->id,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(), 'aktif' => true,
+    ]);
+
+    /*
+     | Kolomnya ditulis LANGSUNG, melewati penyelaras.
+     |
+     | Membuat keberangkatan lewat model akan menyelaraskan kolom paketnya ke
+     | tanggal terdekat yang masih akan datang — jadi keadaan yang mau diuji
+     | tidak bisa dibuat lewat jalur biasa. Baris seperti ini memang ada di
+     | produksi: paket 7 dibuat sebelum penyelarasnya ada, kolomnya
+     | tertinggal di 27 November sementara rombongan yang dijual 4–6 dan
+     | 11–13 Desember.
+     */
+    DB::table('tbl_travel_package')->where('id', $masihJalan->id)
+        ->update(['tanggal_berangkat' => now()->subWeek()->toDateString()]);
+
     foreach (['tayang', 'terjadwal', 'berakhir', 'draf', 'arsip'] as $keadaan) {
         $lewatSql = TravelPackage::statusTayang($keadaan)->pluck('id')->sort()->values();
         $lewatLencana = TravelPackage::all()
@@ -713,4 +749,53 @@ test('rujukan paket membawa daftar rombongannya untuk pemilih di lemon', functio
 
     expect($isi['keberangkatan'])->toHaveCount(2)
         ->and($isi['keberangkatan'][0]['rentang_tanggal'])->toBe('4 Desember 2026');
+});
+
+test('CACAT TERCATAT: kolom tanggal yang tertinggal di MASA DEPAN masih dipercaya lencana', function () {
+    /*
+     | Ditemukan saat menyatukan aturan "berakhir" dengan aturan "tayang", dan
+     | SENGAJA belum diperbaiki — uji ini merekam perilaku yang sekarang
+     | terjadi, bukan yang seharusnya. Begitu diperbaiki, ia harus DIBALIK.
+     |
+     | Keadaannya kebalikan paket 7: kolom tanggal_berangkat milik paket
+     | menunjuk masa depan sementara SELURUH rombongannya sudah lewat.
+     |
+     |   scopeTayang()  : paket yang punya rombongan dinilai dari rombongannya
+     |                    → tidak tayang. Katalog publik membuangnya. BENAR.
+     |   sedang_tayang  : mempercayai kolom paket lebih dulu — kolomnya masa
+     |                    depan, jadi dijawab "tayang" tanpa menengok
+     |                    rombongan. SALAH, dan lencana admin ikut salah.
+     |
+     | Kenapa belum diperbaiki sekarang: jalur murah itu disengaja. Accessor
+     | ini dibaca per baris di daftar katalog dan daftar RAB, dan bertanya ke
+     | basis data di sini pernah jadi N+1 yang punya penjaganya sendiri
+     | (DaftarRabPenandaTest). Membetulkannya berarti menyusun ulang urutan
+     | pertanyaannya tanpa menghidupkan lagi N+1 itu — satu putaran sendiri.
+     |
+     | Ruginya: tampilan, bukan uang. Lencana admin menulis "Tayang" untuk
+     | paket yang sudah tidak ada di website. Yang menentukan apa yang
+     | BENAR-BENAR tayang tetap scopeTayang().
+     */
+    $paket = paketUji([
+        'status' => 'terbit', 'berakhir_otomatis' => true,
+        'tanggal_berangkat' => now()->addMonth()->toDateString(),
+    ]);
+
+    Keberangkatan::create([
+        'travel_package_id' => $paket->id,
+        'tanggal_berangkat' => now()->subWeek()->toDateString(), 'aktif' => true,
+    ]);
+
+    // Penyelaras menarik kolomnya ke rombongan terdekat; dikembalikan ke
+    // keadaan baris lama yang memang ada di produksi.
+    DB::table('tbl_travel_package')->where('id', $paket->id)
+        ->update(['tanggal_berangkat' => now()->addMonth()->toDateString()]);
+
+    $segar = TravelPackage::find($paket->id);
+
+    // Yang benar: tidak tayang, dan katalog memang membuangnya.
+    expect(TravelPackage::tayang()->pluck('id')->contains($segar->id))->toBeFalse();
+
+    // Yang terjadi sekarang: lencananya tetap menulis "tayang".
+    expect($segar->status_tayang)->toBe('tayang');
 });

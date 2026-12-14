@@ -506,7 +506,6 @@ class TravelPackage extends Model
         }
 
         $sekarang = now();
-        $besok = $sekarang->copy()->addDay()->toDateString();
 
         return match ($nilai) {
             'draf' => $query->where('status', 'draf'),
@@ -517,15 +516,27 @@ class TravelPackage extends Model
                 ->whereNotNull('tayang_mulai')
                 ->where('tayang_mulai', '>', $sekarang),
 
-            // Terbit, jendelanya sudah dibuka, tetapi sudah lewat batasnya —
-            // entah oleh tayang_sampai atau oleh hari keberangkatan.
+            /*
+             | Terbit, jendelanya sudah dibuka, tetapi sudah lewat batasnya.
+             |
+             | Sisanya TIDAK dihitung ulang di sini, melainkan diambil sebagai
+             | kebalikan scopeTayang(). Dulu memang dihitung ulang — dan
+             | hitungan itu cuma membaca kolom tanggal_berangkat milik paket,
+             | padahal scopeTayang() sudah lama tahu bahwa yang menentukan
+             | adalah KEBERANGKATANNYA bila paket itu punya.
+             |
+             | Akibat perbedaan itu nyata: paket 7 di produksi — kolom
+             | paketnya tertinggal di 27 November sementara rombongan yang
+             | dijual 4–6 dan 11–13 Desember — tayang di katalog SEKALIGUS
+             | berlencana "Berakhir" di layar admin. Admin yang mencari sebab
+             | paket "berakhir" yang masih menerima pendaftar tidak akan
+             | menemukan apa pun, karena tidak ada yang salah di paketnya.
+             |
+             | Sebagai kebalikan, keduanya tidak bisa lagi berbeda.
+             */
             'berakhir' => $query->where('status', 'terbit')
                 ->where(fn ($q) => $q->whereNull('tayang_mulai')->orWhere('tayang_mulai', '<=', $sekarang))
-                ->where(fn ($q) => $q
-                    ->where(fn ($r) => $r->whereNotNull('tayang_sampai')->where('tayang_sampai', '<', $sekarang))
-                    ->orWhere(fn ($r) => $r->where('berakhir_otomatis', true)
-                        ->whereNotNull('tanggal_berangkat')
-                        ->where('tanggal_berangkat', '<', $besok))),
+                ->whereNot(fn ($q) => $q->tayang()),
 
             'tayang' => $query->tayang(),
 
@@ -688,19 +699,21 @@ class TravelPackage extends Model
             return 'berakhir';
         }
 
-        // Begitu hari keberangkatan tiba, pendaftaran tutup — paket tidak perlu
-        // tampil lagi. Karena itu batasnya tanggal berangkat, bukan pulang.
-        //
-        // `?? true` penting: pada data yang baru dibuat tanpa menyebut kolom
-        // ini, nilainya masih null di memori walau di basis data sudah true.
-        // Tanpa itu, lencana bisa menulis "Tayang" untuk paket yang justru
-        // sudah disaring keluar oleh scopeTayang().
-        if (($this->berakhir_otomatis ?? true) && $this->tanggal_berangkat
-            && $this->tanggal_berangkat->startOfDay()->lte(now()->startOfDay())) {
-            return 'berakhir';
-        }
-
-        return 'tayang';
+        /*
+         | Sisanya DITANYAKAN ke sedang_tayang, bukan dihitung ulang di sini.
+         |
+         | Yang dulu ditulis di tempat ini cuma membaca kolom tanggal_berangkat
+         | milik paket — kolom peninggalan yang pada paket berombongan banyak
+         | menunjuk tanggal TERAWAL, termasuk yang sudah lewat. sedang_tayang
+         | (dan scopeTayang yang sepadan dengannya) sudah lama tahu bahwa yang
+         | menentukan adalah keberangkatannya bila paket itu punya.
+         |
+         | Perbedaannya nyata, bukan teoretis: paket 7 di produksi tayang di
+         | katalog sekaligus berlencana "Berakhir" di layar admin. Satu
+         | pertanyaan, dua jawaban, dan yang mencari sebabnya tidak akan
+         | menemukan apa pun karena tidak ada yang salah di paketnya.
+         */
+        return $this->sedang_tayang ? 'tayang' : 'berakhir';
     }
 
     public function getStatusTayangLabelAttribute(): string
