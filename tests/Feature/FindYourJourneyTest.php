@@ -44,8 +44,29 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      |    membukanya dari menu hanya bisa kembali lewat tombol kembali
      |    peramban — yang di layar sentuh booth tidak selalu ada.
      |
-     | Selain keduanya, tidak ada tampilan, teks, gaya, maupun alur kuis yang
-     | diubah.
+     | 15 Des 2026 ditambahkan perbaikan tata letak — DIMINTA pemilik proyek,
+     | semuanya lahir dari cacat yang terukur, bukan dari selera:
+     |
+     | 3. Kartu pos naik ke pita atas dan lebarnya ditahan 230px. Sebelumnya
+     |    ia menimpa maskot: 223x103 px di lebar 1440, 252x90 px di 1280.
+     | 4. Maskot layar pembuka turun di >=761px. Badan orca memotong nama kota
+     |    titik berangkat — "Yogyakarta" terbaca "Yogy" di 1440x900.
+     | 5. Di <=760px maskot pindah ke kiri (kartu tetap di kanan). Sebelumnya
+     |    keduanya tindih 80x164 px di 390px.
+     | 6. Ikon kendaraan digeser 42px ke kiri pin SAAT PARKIR saja, supaya
+     |    badannya tidak menutupi nama kota (terukur 23% di 1440).
+     | 7. Kompas disembunyikan di <=760px — panel menimbunnya seluruhnya.
+     | 8. Maskot mengecil di layar <=760px yang tingginya <=820px, supaya
+     |    halaman tidak menggulir hanya untuk pita kosong.
+     | 9. Gambar kartu Yogyakarta diganti Tugu Pal Putih. Sebelumnya gambar
+     |    senja berpohon cemara yang tidak menyebut Jogja sama sekali.
+ | 10. Nama tujuan tidak lagi ditulis di judul pertanyaan saat tombol
+     |    ditekan, melainkan saat kendaraannya MENDARAT. Terukur: nama muncul
+     |    3 ms sesudah klik sementara pesawatnya baru mendarat 3,7 detik
+     |    kemudian, jadi perjalanannya terbaca seperti melompat. Selama
+     |    terbang judulnya "Menuju singgahan N dari 5…".
+     |
+     | Selain itu, tidak ada teks maupun alur kuis yang diubah.
      |
      | Sidik jari berkas ASLI dari artifact, untuk rujukan bila suatu saat
      | perlu dibandingkan:
@@ -55,7 +76,7 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      | dengan sidik jari yang baru. Ujinya memang dimaksudkan memaksa
      | penggantian itu dilakukan sadar, bukan diam-diam.
      */
-    $sidik = 'c1ab5f116e7825eab16fc558de0ca3eddea1c20e756c887a94c97e5b0e53e85a';
+    $sidik = '90af7870467badab6f936f86fa361614de063f44e33dd6c90bbf546d8736c19e';
 
     expect(hash_file('sha256', public_path('find-your-journey/index.html')))->toBe($sidik);
 });
@@ -122,4 +143,76 @@ test('ada jalan pulang ke situs dari halaman kuis', function () {
      | titik-titiknya saling menempel dan tidak lagi terbaca sebagai kemajuan.
      */
     expect($isi)->toContain('.pulang-teks{display:none}');
+});
+
+test('aturan ponsel tidak tersangkut di blok bersyarat tinggi layar', function () {
+    /*
+     | Cacat nyata, 15 Des 2026. Satu aturan untuk layar PENDEK disisipkan ke
+     | TENGAH blok @media(max-width:760px) dengan menutup blok itu lebih awal.
+     | Akibatnya seluruh aturan ponsel sesudah titik sisip — letak kartu pos,
+     | penyembunyian cap "Start", lebar logo kepala — ikut tersyarat
+     | max-height:820px. Di jendela setinggi 821px semuanya mati sekaligus:
+     | kartu pos melompat ke posisi desktop dan menimpa rel rute perjalanan.
+     |
+     | Yang membuatnya jahat: di layar yang lebih pendek halamannya BENAR, jadi
+     | pengukuran di 390x844 maupun 572x790 sama-sama hijau. Hanya satu pita
+     | tinggi tertentu yang rusak.
+     |
+     | Yang diperiksa: aturan ponsel yang menentukan LETAK tidak boleh berada
+     | di dalam blok @media yang menyebut tinggi layar.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    // Komentar dibuang DULU. Komentar di berkas itu menjelaskan cacat ini dan
+    // ikut menuliskan "@media(max-width:760px)" di dalam kalimatnya — tanpa
+    // dibuang, pengurai di bawah menganggapnya awal blok dan memungut potongan
+    // berkas yang bukan aturan apa pun.
+    $isi = preg_replace('#/\*.*?\*/#s', '', $isi);
+
+    // Kumpulkan setiap blok @media beserta syaratnya, dengan menghitung kurung
+    // — bukan regex: isinya sendiri penuh kurung kurawal.
+    $blok = [];
+    $pos = 0;
+    while (($awal = strpos($isi, '@media', $pos)) !== false) {
+        $buka = strpos($isi, '{', $awal);
+        $syarat = trim(substr($isi, $awal + 6, $buka - $awal - 6));
+        $dalam = 1;
+        $i = $buka + 1;
+        while ($i < strlen($isi) && $dalam > 0) {
+            if ($isi[$i] === '{') {
+                $dalam++;
+            } elseif ($isi[$i] === '}') {
+                $dalam--;
+            }
+            $i++;
+        }
+        $blok[] = ['syarat' => $syarat, 'isi' => substr($isi, $buka + 1, $i - $buka - 2)];
+        $pos = $i;
+    }
+
+    // Penjaga yang lolos hampa tidak menjaga apa pun.
+    expect(count($blok))->toBeGreaterThanOrEqual(3);
+
+    $wajibLebarSaja = [
+        '.postcard .stamp{display:none}' => 'penyembunyian cap "Start" pada kartu pos',
+        'top:96px' => 'letak kartu pos di ponsel',
+        'header img{width:88px}' => 'lebar logo di kepala halaman',
+        '.pulang-teks{display:none}' => 'penyingkatan tombol "Kembali ke situs"',
+    ];
+
+    foreach ($wajibLebarSaja as $potongan => $sebut) {
+        $ketemu = false;
+        foreach ($blok as $b) {
+            if (! str_contains($b['isi'], $potongan)) {
+                continue;
+            }
+            $ketemu = true;
+            expect(str_contains($b['syarat'], 'height'))->toBeFalse(
+                "Aturan ponsel untuk $sebut berada di dalam @media {$b['syarat']} — ".
+                'ia menyebut tinggi layar, jadi aturannya mati di jendela yang '.
+                'lebih tinggi dan tata letaknya melompat ke bentuk desktop.'
+            );
+        }
+        expect($ketemu)->toBeTrue("Aturan ponsel untuk $sebut tidak ditemukan sama sekali.");
+    }
 });

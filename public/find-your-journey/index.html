@@ -44,7 +44,28 @@ body{margin:0;background:#8fd0cd;color:var(--ink);font:16px/1.55 Montserrat,syst
 .pinlbl{font-family:Montserrat,sans-serif;font-weight:700;fill:#2E4A3F;paint-order:stroke;stroke:#fbf4ea;stroke-linejoin:round}
 #photo{z-index:2;position:absolute;inset:0;background:url(bg.jpg) center/cover no-repeat;opacity:0;transform:scale(1.08);transition:opacity 1.3s ease,transform 6s ease-out}
 #photo.on{opacity:1;transform:scale(1)}
-.postcard{position:fixed;top:clamp(90px,14vh,140px);right:max(3vw,16px);width:clamp(150px,20vw,270px);background:#fffaf2;padding:10px 10px 12px;border-radius:6px;box-shadow:0 18px 40px rgba(20,40,35,.3);transform:rotate(4deg) translateY(-20px) scale(.8);opacity:0;transition:transform .6s cubic-bezier(.3,1.5,.5,1),opacity .4s;z-index:3;pointer-events:none}
+/* Kartu pos DUDUK DI SUDUK ATAS, dan ukurannya ditahan — keduanya demi satu
+   hal: ia tidak boleh menimpa maskot.
+
+   Sebabnya terukur. Maskot rata kanan pada petak .screen yang lebarnya dibatasi
+   1240px dan dipusatkan, sedangkan kartu ini position:fixed rata kanan LAYAR.
+   Jarak di antara keduanya = (100vw - 1240px)/2 - 3vw, dan itu baru cukup
+   untuk kartu selebar 270px pada layar ~1900px ke atas. Di bawah itu kartu
+   masuk ke wilayah maskot: terukur 223 x 103 px pada 1440, dan 252 x 90 px
+   pada 1280 — sudut kiri-bawah kartu memotong sirip punggung orca, dan ujung
+   tongkat selfie-nya hilang di belakang kartu.
+
+   z-index BUKAN jawabannya. Menaikkan maskot ke depan cuma menukar siapa yang
+   tertimpa: wilayah tindihnya persis bagian kartu tempat nama destinasinya
+   ditulis, jadi "Yogyakarta" yang hilang.
+
+   Yang dikerjakan: kartu naik ke pita atas yang memang kosong (kepala halaman
+   berakhir di x=1082 pada 1440, kartu mulai 1117) dan lebarnya ditahan 230px.
+   Tingginya ikut turun karena gambarnya 3:2 — dan tinggi itulah yang
+   menentukan: kaki kartu harus berhenti di atas ubun-ubun maskot.
+
+   Pada <=760px aturan ini ditimpa blok ponsel di bawah, yang menatanya ulang. */
+.postcard{position:fixed;top:clamp(18px,2.4vh,30px);right:max(3vw,16px);width:clamp(170px,16vw,230px);background:#fffaf2;padding:10px 10px 12px;border-radius:6px;box-shadow:0 18px 40px rgba(20,40,35,.3);transform:rotate(4deg) translateY(-20px) scale(.8);opacity:0;transition:transform .6s cubic-bezier(.3,1.5,.5,1),opacity .4s;z-index:3;pointer-events:none}
 .postcard.on{opacity:1;transform:rotate(4deg)}
 .postcard svg{display:block;width:100%;height:auto;border-radius:3px}
 .postcard b{display:block;font:italic 400 clamp(18px,2vw,24px)/1.1 "Instrument Serif",serif;color:#2E4A3F;margin-top:8px}
@@ -78,6 +99,14 @@ h2{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 18px;text-wrap:bal
 .mascot{display:flex;justify-content:flex-end;align-items:flex-end;position:relative}
 .mascot img{width:min(100%,280px);height:auto;animation:bob 3.4s ease-in-out infinite;filter:drop-shadow(0 4px 0 #fbf4ea) drop-shadow(0 -2px 0 #fbf4ea) drop-shadow(3px 0 0 #fbf4ea) drop-shadow(-3px 0 0 #fbf4ea) drop-shadow(0 14px 14px rgba(0,0,0,.25))}
 #start .mascot img{width:min(100%,400px)}
+/* Maskot di layar pembuka DITURUNKAN. Terukur di 1440x900: badan orca
+   menutupi nama kota titik berangkat — label "Yogyakarta" 919..1002 x 423..441
+   terpotong jadi "Yogy" oleh siripnya (75% kotaknya tertimpa). Yang digeser
+   maskotnya, bukan namanya: nama kota melekat pada pinnya, dan memindahnya ke
+   sisi lain membuat orang menghubungkan nama itu ke pin yang salah begitu pin
+   berikutnya muncul. Turun, bukan mengecil: maskot yang dikecilkan sampai
+   bebas jadi terlalu kecil untuk tetap terbaca sebagai sambutan. */
+@media(min-width:761px){#start .mascot{top:clamp(0px,13vh,118px)}}
 .mascot.flip img{transform:scaleX(-1);animation:none}
 @keyframes bob{50%{translate:0 -10px}}
 @media(prefers-reduced-motion:reduce){.screen.show,.mascot img{animation:none!important}}
@@ -123,8 +152,22 @@ body.admin .postcard{display:none}
 @media(max-width:760px){
  .screen.show{grid-template-columns:1fr;margin:auto 0 0}
  #start.show{margin:auto 0}
- #start .mascot{order:-1;justify-content:center}#start .mascot img{width:min(58vw,240px)}
+ /* Maskot DIGESER KE KIRI di ponsel, bukan di tengah. Kartu tujuan itu
+    position:fixed di kanan atas, dan di 390px ia terukur 228..380 x 91..275
+    sementara maskot yang di tengah 82..308 x 112..348 — tindih 80x164 px
+    (13.096 px persegi) tepat di wajah maskot. Menaikkan kartunya tidak
+    menolong: maskot sudah mulai di y=112, sedangkan tinggi kartu ~184px.
+    Mengecilkan maskot juga tidak — 44vw pun masih sampai x=281, sedang kartu
+    mulai di x=240. Yang menyelesaikannya cuma memisahkan kolomnya. */
+ #start .mascot{order:-1;justify-content:flex-start;margin-top:34px}#start .mascot img{width:min(38vw,150px)}
  #q .mascot,#form .mascot,#result .mascot{display:none}
+ /* Kompas DISEMBUNYIKAN di ponsel. Terukur: panel 16..374 x 351..759 menimbun
+    kompas 14..84 x 664..734 SELURUHNYA di 390px, dan 64x56 px-nya di 572px.
+    Ia hiasan, jadi yang hilang cuma hiasan — sedang yang tersisa kalau
+    dibiarkan adalah lingkaran yang menyembul setengah di balik sudut panel,
+    terbaca sebagai cacat tata letak, bukan sebagai hiasan. Di >=761px ia tidak
+    tertimpa apa pun (panel berakhir di y=700, kompas mulai 735) dan tetap ada. */
+ .compass{display:none}
  #q.show,#result.show{margin-top:34vh}
  .opts,form{grid-template-columns:1fr}
  header img{width:88px}.route{margin-right:0}
@@ -133,6 +176,21 @@ body.admin .postcard{display:none}
  .pulang{padding:0 14px}
  .pulang-teks{display:none}
  .postcard{top:auto;bottom:auto;top:96px;width:140px;padding:6px 6px 8px}.postcard b{font-size:16px}.postcard .stamp{display:none}
+}
+/* Layar ponsel yang PENDEK (jendela peramban kecil, bukan HP tegak biasa):
+   kepala 112 + maskot 211 + panel 408 + kaki 42 melewati tinggi 790 sebanyak
+   35px, jadi halamannya menggulir — padahal petanya position:fixed, jadi
+   menggulir tidak memperlihatkan apa pun selain pita kosong. Maskotnya yang
+   mengalah: ia hiasan, panel dan tombolnya yang harus utuh.
+
+   BLOK TERPISAH, DI BAWAH, dan isinya SATU baris saja. Pernah salah sekali:
+   aturan ini disisipkan ke TENGAH blok @media(max-width:760px) di atas dengan
+   menutup blok itu lebih awal, sehingga SELURUH aturan ponsel sesudahnya —
+   termasuk letak kartu pos dan penyembunyian cap "Start" — ikut tersyarat
+   tinggi <=820px. Di jendela setinggi 821px aturan itu mati dan kartunya
+   melompat ke posisi desktop, menimpa rel rute. */
+@media(max-width:760px) and (max-height:820px){
+ #start .mascot img{width:min(32vw,124px)}
 }
 </style>
 </head>
@@ -292,7 +350,12 @@ const DEST=[
   {name:"Pulau Padar",sub:"Labuan Bajo, NTT",ll:[119.58,-8.65],via:"plane",scene:"padar"}
 ];
 const SC={
- jogja:`<rect width="300" height="200" fill="#f6c27a"/><rect y="120" width="300" height="80" fill="#e9a15a"/><circle cx="220" cy="80" r="34" fill="#fbe3b0"/><g fill="#2E4A3F"><path d="M60 150 L78 60 L84 40 L90 60 L108 150Z"/><path d="M120 150 L134 80 L140 62 L146 80 L160 150Z"/><path d="M20 150 L32 96 L36 84 L40 96 L52 150Z"/><path d="M170 150 L180 104 L184 94 L188 104 L198 150Z"/></g><rect y="150" width="300" height="50" fill="#2E4A3F" opacity=".85"/>`,
+ // Yogyakarta = Tugu Pal Putih. Sebelumnya di sini gambar senja berpohon
+ // cemara yang dipakai bersama kota lain: ia tidak menyebut Jogja sama
+ // sekali, padahal kartunya muncul tepat saat orang memilih titik
+ // berangkat. Palet tetap palet halaman (#f6c27a langit, #e9a15a jalan,
+ // #fbf4ea pilar, #F1A139 bola emas, #2E4A3F aspal).
+ jogja:`<rect width="300" height="200" fill="#f6c27a"/><circle cx="54" cy="58" r="26" fill="#fbe3b0"/><rect y="132" width="300" height="68" fill="#e9a15a"/><g fill="#2E4A3F" opacity=".22"><rect x="0" y="96" width="46" height="36" rx="3"/><rect x="52" y="108" width="34" height="24" rx="3"/><rect x="214" y="104" width="40" height="28" rx="3"/><rect x="260" y="92" width="40" height="40" rx="3"/><path d="M96 132 L104 112 L108 104 L112 112 L120 132Z"/><path d="M188 132 L194 116 L197 110 L200 116 L206 132Z"/></g><g fill="#fbf4ea"><path d="M150 26 L157 62 L143 62Z"/><rect x="142" y="62" width="16" height="52"/><rect x="134" y="114" width="32" height="30"/><rect x="126" y="144" width="48" height="12" rx="2"/><rect x="116" y="156" width="68" height="10" rx="2"/></g><g fill="#e4cfae"><rect x="153" y="62" width="5" height="52"/><rect x="158" y="114" width="8" height="30"/><rect x="164" y="144" width="10" height="12"/><rect x="174" y="156" width="10" height="10"/></g><g fill="#F1A139"><circle cx="150" cy="22" r="9"/><path d="M150 4 L153 13 L147 13Z"/><rect x="138" y="58" width="24" height="5" rx="1"/><rect x="130" y="110" width="40" height="5" rx="1"/></g><rect y="176" width="300" height="24" fill="#2E4A3F" opacity=".85"/><g stroke="#fbf4ea" stroke-width="3" stroke-dasharray="14 12" opacity=".7"><path d="M0 188 H300"/></g>`,
  kjw:`<rect width="300" height="200" fill="#bfe8f2"/><rect y="90" width="300" height="110" fill="#2B9EA0"/><path d="M0 120 Q150 100 300 125 V200 H0Z" fill="#7fd6cf"/><path d="M0 160 Q160 135 300 170 V200 H0Z" fill="#fbf1de"/><path d="M215 165 Q205 110 225 70" stroke="#7a5a3a" stroke-width="7" fill="none"/><g fill="#2E4A3F"><path d="M225 70 q-40 -6 -58 18 q30 -14 58 -18z"/><path d="M225 70 q40 -8 58 14 q-30 -10 -58 -14z"/><path d="M225 70 q-10 -30 -40 -36 q26 12 40 36z"/><path d="M225 70 q20 -28 46 -26 q-28 6 -46 26z"/></g><path d="M60 118 h46 l-8 10 h-32z" fill="#F1A139"/><path d="M80 118 v-20 l14 18z" fill="#fbf4ea"/>`,
  bwi:`<rect width="300" height="200" fill="#cfe7ee"/><path d="M40 130 L150 38 Q160 30 170 38 L290 130Z" fill="#6f8f8a"/><path d="M128 56 L150 38 Q160 30 170 38 L190 56 Q160 48 128 56Z" fill="#8aa8a2"/><rect y="125" width="300" height="75" fill="#e2b864"/><path d="M0 150 Q150 135 300 155 V200 H0Z" fill="#d1a24c"/><g fill="#2E4A3F"><rect x="68" y="120" width="4" height="30"/><ellipse cx="70" cy="118" rx="28" ry="9"/><rect x="208" y="128" width="4" height="26"/><ellipse cx="210" cy="126" rx="22" ry="7"/><rect x="250" y="138" width="3" height="18"/><ellipse cx="251" cy="136" rx="14" ry="5"/></g>`,
  penida:`<rect width="300" height="200" fill="#1f6f9a"/><rect width="300" height="200" fill="url(#none)"/><path d="M300 0 V200 H190 Q170 170 150 150 Q120 120 110 92 Q104 70 120 60 Q140 50 160 64 Q170 40 200 30 Q240 10 300 0Z" fill="#4f8a3f"/><path d="M110 92 Q104 70 120 60 Q140 50 160 64 Q150 90 140 120 Q120 110 110 92Z" fill="#6aa84f"/><path d="M190 200 Q170 170 150 150 L170 200Z" fill="#c9a56a"/><path d="M0 160 Q60 150 120 172" stroke="#8fd3f0" stroke-width="3" fill="none" opacity=".6"/><path d="M180 196 q30 -6 60 0" stroke="#fff" stroke-width="5" fill="none" opacity=".8"/>`,
@@ -320,19 +383,40 @@ const mob=()=>innerWidth<=760;
  $("deco").innerHTML=[[101.26,-1.7],[98.4,2.8],[110.44,-7.54],[112.95,-7.94],[115.51,-8.34],[116.46,-8.41],[119.9,-3.3],[124.8,1.4],[129.88,-4.52],[137.2,-4.1],[114.2,-7.9],[107.6,-7.1],[120.3,-8.6]].map((p,i)=>U("mtn",p,i%3?1.1:1.5)).join("")
   +T([101.5,-0.2],"Sumatra","reg",120,-42)+T([114,0.6],"Kalimantan","reg",130)+T([121.3,-1.6],"Sulawesi","reg",90,-10)+T([138.5,-4.6],"Papua","reg",130)+T([109.3,-7.15],"Jawa","reg",60,-6)+T([128.2,-3.0],"Maluku","reg",70)+T([121.5,-9.4],"Nusa Tenggara","reg",60,-6)
   +T([111.5,-5.0],"Laut Jawa","sea",64)+T([106,-10.2],"Samudra Hindia","sea",80)+T([127.5,-6.2],"Laut Banda","sea",64)+T([122.5,3.2],"Laut Sulawesi","sea",58)+T([119.6,-7.2],"Laut Flores","sea",48)+T([118,-2.4],"Selat Makassar","sea",44,-62)+T([131.5,2.2],"Samudra Pasifik","sea",70)}
-let cam={x:2500,y:1050,w:4200,fx:.6,fy:.5},token=0,legs=[],vehPos=PT(DEST[0].ll),vehAng=0,vehType="plane";
+let cam={x:2500,y:1050,w:4200,fx:.6,fy:.5},token=0,legs=[],vehPos=PT(DEST[0].ll),vehAng=0,vehType="plane",vehParkir=true;
 function overview(){return mob()?{x:2550,y:1150,w:3000,fx:.5,fy:.3}:{x:2600,y:1050,w:4400,fx:.6,fy:.47}}
 function focus(ll){const [x,y]=PT(ll);return mob()?{x,y,w:520,fx:.42,fy:.22}:{x,y,w:620,fx:.63,fy:.48}}
 function span(a,b){const vw=innerWidth,vh=innerHeight,dx=Math.abs(a[0]-b[0]),dy=Math.abs(a[1]-b[1]);
   const w=Math.max(dx*1.7,dy*1.9*vw/vh,1300);return mob()?{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w:Math.max(w,dx*2.2),fx:.5,fy:.25}:{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w,fx:.62,fy:.47}}
 let dz=[];
 function apply(){if(!dz.length)dz=[...document.querySelectorAll('.dz')];const vw=innerWidth,vh=innerHeight,h=cam.w*vh/vw,s=cam.w/vw;
+  // Ikon kendaraan DIGESER KE SAMPING KIRI pin saat parkir, supaya tidak
+  // menutupi nama kotanya. Cacat nyata: pesawat parkir di titik berangkat
+  // terukur 876..935 x 407..457 pada lebar 1440, sedang label "Yogyakarta"
+  // 919..1002 x 423..441 — 23% nama kotanya tertutup badan pesawat.
+  // Yang dipindah ikonnya, BUKAN namanya: nama kota melekat pada pinnya, dan
+  // memindahnya ke sisi lain membuat orang menghubungkan nama itu ke pin yang
+  // salah begitu pin berikutnya muncul.
+  // KIRI, bukan atas: namanya ditulis di kanan pin, jadi kiri satu-satunya
+  // sisi yang kosong — dan sebaris dengan pin, ikonnya terbaca sebagai
+  // "berangkat dari sini", bukan melayang entah di mana.
+  // 42px: setengah lebar ikon (30) + jari-jari pin (8) + sela.
+  // HANYA saat parkir. Sepanjang perjalanan kendaraannya mengikuti rel rute,
+  // dan "via" bisa bus atau mobil — menggesernya terus-menerus membuat bus
+  // berjalan di samping jalan.
+  // Di layar lebar ikonnya digeser KE KIRI pin; di ponsel DIANGKAT.
+  // Sebabnya ruang yang tersedia berbeda. Di ponsel maskot berdiri di kolom
+  // kiri dan pin ada di dekatnya: terukur di 390px, pesawat parkir 91..149 x
+  // 161..211 seluruhnya di balik badan orca — ikonnya hilang sama sekali.
+  // Yang kosong di sana pita DI ATAS pin, antara kepala halaman dan pinnya.
+  const geserVeh=(vehParkir&&!mob())?42*s:0, naikVeh=(vehParkir&&mob())?52*s:0;
   svg.setAttribute("viewBox",`${cam.x-cam.w*cam.fx} ${cam.y-h*cam.fy} ${cam.w} ${h}`);
-  $("veh").setAttribute("transform",`translate(${vehPos[0]} ${vehPos[1]}) rotate(${vehAng}) scale(${s*1.25})`);
+  $("veh").setAttribute("transform",`translate(${vehPos[0]-geserVeh} ${vehPos[1]-naikVeh}) rotate(${vehAng}) scale(${s*1.25})`);
   $("veh").setAttribute("href","#"+vehType);
   for(const g of dz)g.setAttribute("transform",`translate(${g.dataset.x} ${g.dataset.y}) rotate(${g.dataset.r}) scale(${g.dataset.k*s*(g.firstChild.tagName==="text"?.28:1)})`);
   document.querySelectorAll(".pin").forEach(g=>{const c=g.firstChild,t=g.lastChild,pu=g.querySelector(".pulse");c.setAttribute("r",8*s);c.setAttribute("stroke-width",3*s);if(pu){pu.setAttribute("r",8*s);pu.setAttribute("stroke-width",3*s)}t.style.opacity=(pu||cam.w<2000)?1:0;
-    t.setAttribute("font-size",14*s);t.setAttribute("stroke-width",4*s);t.setAttribute("x",+g.dataset.x+12*s);t.setAttribute("y",+g.dataset.y+5*s)})}
+    t.setAttribute("font-size",14*s);t.setAttribute("stroke-width",4*s);
+    t.setAttribute("x",+g.dataset.x+12*s);t.setAttribute("y",+g.dataset.y+5*s)})}
 const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
 function tween(to,ms){const my=token,from={...cam};if(reduce)ms=1;
   return new Promise(res=>{const t0=performance.now();const f=now=>{if(my!==token)return res(false);
@@ -349,29 +433,37 @@ const pathD=p=>p.length?"M"+p.map(q=>q[0].toFixed(0)+" "+q[1].toFixed(0)).join("
 function trailUpTo(n){let d="";for(let i=1;i<=n;i++)if(DEST[i])d+=pathD(legPts(i));return d}
 function pins(n){$("pins").innerHTML=DEST.map((d,i)=>{if(!d||i>n)return"";const [x,y]=PT(d.ll);
   return `<g class="pin" data-x="${x}" data-y="${y}"><circle cx="${x}" cy="${y}" fill="${i===n?"#F1A139":"#2E4A3F"}" stroke="#fbf4ea"/>${i===n?`<circle class="pulse" cx="${x}" cy="${y}"/>`:""}<text class="pinlbl">${esc(d.name)}</text></g>`}).join("");apply()}
+/* Dipanggil saat kendaraan MENDARAT di destinasi i — dari card(), satu-satunya
+   titik yang sudah menandai kedatangan di kedua jalur run(): terbang biasa dan
+   lompat langsung (tombol kembali / reset). Hanya menulis kalau layar kuis yang
+   sedang tampil DAN destinasinya memang milik pertanyaan yang sedang dijawab;
+   kalau tidak, judulnya milik langkah lain dan menimpanya justru menyesatkan. */
+function judulTiba(i){const d=DEST[i];
+  if(!d||!$("q").classList.contains("show")||i!==step+1)return;
+  $("qn").textContent=`Titik singgah ${i} dari ${Q.length} · ${d.name}`}
 function card(i){const d=DEST[i];const c=$("card");c.classList.remove("on");if(!d||i===7)return;
   $("cscene").innerHTML=d.photo?`<img src="${d.photo}" alt="${esc(d.name)}" style="display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px">`:`<svg viewBox="0 0 300 200">${SC[d.scene]}</svg>`;$("cname").textContent=d.name;$("csub").textContent=d.sub;
-  $("cstamp").innerHTML=i?"Stop<br>"+i:"Start";requestAnimationFrame(()=>c.classList.add("on"))}
+  $("cstamp").innerHTML=i?"Stop<br>"+i:"Start";judulTiba(i);requestAnimationFrame(()=>c.classList.add("on"))}
 function lastDest(n){for(let i=n;i>=0;i--)if(DEST[i])return i;return 0}
 /* pindah ke layar n: zoom out → kendaraan jalan → zoom in → kartu pos */
 let at=0;
 function go(n){lod(false);const p=run(n),my=token;p.then(()=>{if(my===token)lod(true)})}
-async function run(n){const my=++token,from=at;at=n;$("card").classList.remove("on");
+async function run(n){const my=++token,from=at;at=n;vehParkir=true;$("card").classList.remove("on");
   $("photo").classList.toggle("on",false);
   const d=DEST[n];
   if(!d){/* peta utuh */setTrail(trailUpTo(n));pins(lastDest(n));await tween(overview(),1400);return}
   if(n!==from+1&&!(n===7&&from===6)||n===0){/* lompat langsung (kembali / reset) */
-    const li=lastDest(n);vehPos=PT(DEST[li].ll);vehType=DEST[li].via||"plane";vehAng=0;
+    const li=lastDest(n);vehPos=PT(DEST[li].ll);vehType=DEST[li].via||"plane";vehAng=0;vehParkir=true;
     setTrail(trailUpTo(n));pins(n);await tween(focus(d.ll),1000);if(my===token)card(n);return}
   const prev=DEST[lastDest(n-1)],pts=legPts(n);
   setTrail(trailUpTo(n-1));pins(n-1);
   if(!await tween(span(PT(prev.ll),PT(d.ll)),900))return;
-  vehType=d.via;const base=trailUpTo(n-1);
+  vehType=d.via;vehParkir=false;const base=trailUpTo(n-1);
   await new Promise(res=>{const t0=performance.now(),ms=reduce?1:(d.via==="plane"?1700:2000);
     const f=now=>{if(my!==token)return res();const t=Math.min(1,(now-t0)/ms),e=ease(t),k=Math.min(pts.length-1,Math.floor(e*(pts.length-1)));
       vehPos=pts[k];const q=pts[Math.min(k+1,pts.length-1)],p=pts[Math.max(k-1,0)];vehAng=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;
       setTrail(base+pathD(pts.slice(0,k+1)));apply();t<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
-  if(my!==token)return;pins(n);
+  if(my!==token)return;vehParkir=true;pins(n);
   if(!await tween(focus(d.ll),1100))return;
   if(n===7){$("photo").classList.add("on");$("credit").textContent="Foto: Pulau Padar, Labuan Bajo · Orcha Journey"}else card(n);
 }
@@ -391,7 +483,13 @@ $("kapan").innerHTML=KAPAN.map(v=>chip("kapan","radio",v)).join("");
 $("korporat").innerHTML=KORP.map(v=>chip("korporat","radio",v)).join("");
 
 function renderQ(){const q=Q[step];
-  $("qn").textContent=`Titik singgah ${step+1} dari ${Q.length} · ${DEST[step+1].name}`;$("qt").textContent=q.t;
+  /* Nama tujuan BELUM ditulis di sini. Sebelumnya baris ini langsung
+     menyebutnya, dan terukur ia muncul 3 milidetik sesudah tombol ditekan —
+     sementara pesawatnya baru mulai terbang dan baru mendarat 3,7 detik
+     kemudian. Mata sudah membaca "Karimunjawa" saat orca masih di atas Laut
+     Jawa, jadi perjalanannya kehilangan artinya: terbaca seperti melompat.
+     Namanya ditulis judulTiba() saat kartu destinasinya terbit. */
+  $("qn").textContent=`Menuju singgahan ${step+1} dari ${Q.length}…`;$("qt").textContent=q.t;
   $("opts").innerHTML=q.o.map((o,i)=>`<button class="opt" data-k="${o[1]}"><span class="dot">${"ABCD"[i]}</span>${esc(o[0])}</button>`).join("");
   show("q");stage(step+1)}
 $("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;ans[step]=b.dataset.k;step++;
