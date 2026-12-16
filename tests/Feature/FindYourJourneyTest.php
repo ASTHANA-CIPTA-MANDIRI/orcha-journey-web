@@ -607,3 +607,46 @@ test('setiap medan yang DITERIMA server benar-benar dikirim halaman', function (
         'halaman tidak mengirim medan yang diterima server: '.implode(', ', $tertinggal)
     );
 });
+
+test('halaman kuis tidak boleh disimpan peramban tanpa ditanyakan ulang', function () {
+    /*
+     | CACAT NYATA, 16 Des 2026: tablet booth menjalankan halaman versi LAMA
+     | berjam-jam setelah perbaikannya terpasang — layar hasilnya bentuk lama
+     | dan muatan POST-nya muatan lama, sehingga kolom "Destinasi" di admin
+     | tetap kosong untuk setiap peserta yang mengisi di tablet itu. Tidak ada
+     | galat di mana pun; dari sisi server semuanya tampak normal.
+     |
+     | Sebabnya index.html tidak punya Cache-Control sama sekali, jadi peramban
+     | memakai tebakan kesegarannya sendiri — lazimnya 10% dari usia berkas.
+     | Berkas yang disunting sepuluh hari lalu dianggap segar seharian penuh
+     | TANPA menanyakan ulang.
+     |
+     | Halaman ini beda dari halaman lain di situs: seluruh CSS dan JS-nya ada
+     | DI DALAM berkas ini, bukan di berkas terpisah yang namanya bersidik
+     | jari. Jadi tidak ada apa pun yang bisa memaksanya segar selain berkas
+     | ini sendiri.
+     */
+    $jalur = public_path('find-your-journey/.htaccess');
+
+    expect(is_file($jalur))->toBeTrue(
+        'aturan cache halaman kuis hilang — tablet booth akan menjalankan versi kemarin'
+    );
+
+    $isi = file_get_contents($jalur);
+
+    expect($isi)->toContain('no-cache');
+    expect($isi)->toContain('must-revalidate');
+
+    /*
+     | Wajib dibungkus <IfModule>. Tanpa itu, server yang tidak punya
+     | mod_headers membalas 500 untuk SELURUH jalur ini — halaman kuisnya mati
+     | total, bukan sekadar kehilangan aturan cachenya.
+     */
+    expect($isi)->toContain('<IfModule mod_headers.c>');
+
+    // Dan TIDAK boleh berubah jadi cache panjang seperti aset bersidik jari.
+    expect($isi)->not->toContain('immutable');
+    expect(preg_match('/max-age=\d{4,}/', $isi))->toBe(0,
+        'halaman kuis diberi masa simpan panjang — itu persis cacat yang diperbaiki'
+    );
+});

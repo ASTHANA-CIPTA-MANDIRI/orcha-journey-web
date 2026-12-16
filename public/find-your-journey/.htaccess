@@ -1,0 +1,33 @@
+# ============ HALAMAN KUIS WAJIB DITANYAKAN ULANG ============
+#
+# Lahir dari kejadian nyata, 16 Des 2026: tablet booth menjalankan halaman
+# kuis versi LAMA berjam-jam setelah perbaikannya terpasang. Layar hasilnya
+# masih bentuk lama, dan muatan yang dikirimnya masih muatan lama — sehingga
+# kolom "Destinasi" di admin tetap kosong untuk setiap peserta yang mengisi
+# di tablet itu. Tidak ada galat di mana pun; dari sisi server semuanya
+# tampak normal.
+#
+# Sebabnya: index.html tidak punya Cache-Control sama sekali, jadi peramban
+# memakai TEBAKAN kesegarannya sendiri — lazimnya 10% dari usia berkas sejak
+# Last-Modified. Berkas yang disunting sepuluh hari lalu dianggap segar
+# seharian penuh TANPA menanyakan ulang. Untuk pameran tiga hari itu berarti:
+# perbaikan dipasang pagi hari, tablet tetap memakai versi kemarin sampai
+# pamerannya selesai.
+#
+# Halaman ini beda dari halaman lain di situs: seluruh CSS dan JS-nya ada DI
+# DALAM berkas ini, bukan di berkas terpisah yang namanya bersidik jari. Jadi
+# tidak ada apa pun yang bisa memaksanya segar selain berkas ini sendiri.
+#
+# no-cache BUKAN "jangan simpan": peramban tetap menyimpannya dan tetap
+# menanyakan "masih sama?" — kalau sama, server membalas 304 tanpa isi. Jadi
+# yang dibayar cuma satu perjalanan bolak-balik, bukan 96 KB. Yang dibeli
+# dengan itu: tablet booth tidak pernah menjalankan kuis versi kemarin.
+#
+# Dibungkus <IfModule>: kalau modulnya tidak ada di server, blok ini
+# diabaikan begitu saja. .htaccess yang memuat perintah tak dikenal membuat
+# SELURUH jalur ini balas galat 500, bukan cuma bagian ini.
+<IfModule mod_headers.c>
+    <FilesMatch "\.html$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
