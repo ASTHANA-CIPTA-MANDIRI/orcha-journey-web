@@ -237,3 +237,112 @@ test('destinasi pilihan ikut terbaca daftar peserta di lemon', function () use (
         ->assertJsonPath('data.0.wilayah', 'Banyuwangi')
         ->assertJsonPath('data.0.tempat', 'Kawah Ijen');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Satu peserta, untuk layar rinci di lemon
+|--------------------------------------------------------------------------
+|
+| Sebelum ini lemon cuma punya daftar. Staf yang menelepon satu peserta
+| membaca barisnya di tabel — dan baris tabel tidak muat memuat lima jawaban
+| kuis, sehingga satu-satunya hal yang BENAR-BENAR diketahui tentang peserta
+| itu (apa yang ia cari dari liburan) tidak pernah sampai ke orang yang
+| meneleponnya.
+*/
+
+test('satu peserta bisa dibaca lewat kode vouchernya', function () use ($kiriman) {
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+    $kepala = ['X-Orcha-Key' => 'kunci-uji-fyj', 'Accept' => 'application/json'];
+
+    $this->postJson('/api/find-your-journey/peserta', $kiriman)->assertCreated();
+
+    $r = $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-AB12C', $kepala)->assertOk();
+
+    expect($r->json('data.nama'))->toBe('Peserta Pameran');
+    expect($r->json('data.voucher'))->toBe('ORCHA-AB12C');
+    expect($r->json('data.minat'))->toBe(['Open trip', 'Study tour']);
+});
+
+test('layar rinci menerima jawaban kuis yang sudah bisa dibaca', function () use ($kiriman) {
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+    $kepala = ['X-Orcha-Key' => 'kunci-uji-fyj', 'Accept' => 'application/json'];
+
+    $this->postJson('/api/find-your-journey/peserta', $kiriman)->assertCreated();
+
+    $r = $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-AB12C', $kepala)->assertOk();
+
+    /*
+     | "EEFKT" lima huruf dan tidak berarti apa pun bagi staf penjualan.
+     | Yang dikirim harus pertanyaan DAN jawaban yang sungguh dipilih — dan
+     | keduanya dibaca dari halaman kuisnya sendiri, bukan disalin ke PHP,
+     | supaya tidak pernah ada dua versi pertanyaan yang berbeda.
+     */
+    $rinci = $r->json('data.jawaban_rinci');
+
+    expect($rinci)->toHaveCount(5);
+    expect($rinci[0]['pertanyaan'])->toBe('Liburan idealmu itu seperti apa?');
+    expect($rinci[0]['jawaban'])->toBe('Pantai dan pulau eksotis');
+    expect($rinci[0]['tipe_nama'])->toBe('Si Penjelajah');
+    // Huruf ketiga 'F' → pertanyaan ketiga, pilihan bertipe F.
+    expect($rinci[2]['jawaban'])->toBe('Makanan khas yang dicoba');
+});
+
+test('jawaban yang pertanyaannya sudah tidak ada tetap ditampilkan', function () use ($kiriman) {
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+    $kepala = ['X-Orcha-Key' => 'kunci-uji-fyj', 'Accept' => 'application/json'];
+
+    /*
+     | Peserta lama menjawab kuis yang pertanyaannya lebih sedikit — atau
+     | lebih banyak, kalau nanti ada yang dihapus. Jawaban tanpa pasangan
+     | pertanyaan DIBUANG berarti peserta itu kehilangan jejak bahwa ia
+     | pernah menjawabnya, dan jumlah jawabannya diam-diam berbeda dari yang
+     | tersimpan.
+     */
+    $this->postJson('/api/find-your-journey/peserta', ['jawaban' => 'EEFKTTT'] + $kiriman)->assertCreated();
+
+    $rinci = $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-AB12C', $kepala)
+        ->assertOk()->json('data.jawaban_rinci');
+
+    expect($rinci)->toHaveCount(7);
+    expect($rinci[6]['pertanyaan'])->toBeNull();
+    // Tipenya tetap terbaca walau pertanyaannya tidak ada lagi.
+    expect($rinci[6]['tipe_nama'])->toBe('Si Kapten Tim');
+});
+
+test('layar rinci tidak membocorkan alamat IP peserta', function () use ($kiriman) {
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+    $kepala = ['X-Orcha-Key' => 'kunci-uji-fyj', 'Accept' => 'application/json'];
+
+    $this->postJson('/api/find-your-journey/peserta', $kiriman)->assertCreated();
+
+    /*
+     | IP dicatat untuk menelusuri penyalahgunaan pembatas laju, bukan untuk
+     | dibaca staf penjualan. Tidak ada satu pun pekerjaan di layar admin yang
+     | membutuhkannya, dan data yang tidak dibutuhkan tapi terkirim adalah
+     | data yang suatu saat ikut tersalin ke tempat yang tidak dijaga.
+     */
+    $data = $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-AB12C', $kepala)
+        ->assertOk()->json('data');
+
+    expect(array_key_exists('ip', $data))->toBeFalse();
+});
+
+test('voucher yang tidak ada membalas 404, bukan daftar penuh', function () {
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+    $kepala = ['X-Orcha-Key' => 'kunci-uji-fyj', 'Accept' => 'application/json'];
+
+    $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-ZZZ99', $kepala)->assertNotFound();
+
+    /*
+     | Dan rute daftarnya TIDAK boleh ikut tertangkap pola voucher. Kalau
+     | tertangkap, "/peserta" membalas 404 dan seluruh layar daftar di lemon
+     | mati — bukan karena datanya hilang, tapi karena urutan rutenya salah.
+     */
+    $this->getJson('/api/v1/find-your-journey/peserta', $kepala)->assertOk();
+});
+
+test('layar rinci tetap terkunci kunci API', function () use ($kiriman) {
+    $this->postJson('/api/find-your-journey/peserta', $kiriman)->assertCreated();
+
+    $this->getJson('/api/v1/find-your-journey/peserta/ORCHA-AB12C')->assertStatus(401);
+});

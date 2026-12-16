@@ -29,6 +29,13 @@ yarn-error.log
 # kembar sebuah MIGRASI justru ikut dijalankan, karena Laravel memindai isi
 # direktori dan bukan nama kelasnya.
 *\ [0-9].*
+# Nomor DUA ANGKA juga. iCloud menomori salinan konfliknya berurutan, dan
+# repo ini sudah sampai "packages 13.php" — pola satu angka di atas
+# melewatkan semuanya sejak nomor 10. Ketahuan saat membersihkan 62 salinan
+# konflik pada 16 Des 2026: pencarian dengan pola satu angka melaporkan nol
+# sisa, padahal tujuh masih ada dan salah satunya butuh 147 DETIK untuk
+# dibaca — cukup untuk membunuh `php artisan serve` di batas 30 detik.
+*\ [0-9][0-9].*
 
 # Berkas asli hero: yang dikirim ke pengunjung versi .jpg-nya, dipakai
 # halaman lewat images/HERO/*.jpg. PNG mentahnya berukuran 2 MB lebih dan
@@ -54,4 +61,5 @@ yarn-error.log
 * [0-9].php
 * [0-9][0-9].php
 * [0-9].blade.php
+* [0-9][0-9].blade.php
 * [0-9][0-9].blade.php

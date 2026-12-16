@@ -85,6 +85,16 @@ Route::prefix('v1')
         /* ------------------ FIND YOUR JOURNEY (baca) ------------------ */
         Route::get('/find-your-journey/peserta', [PesertaController::class, 'index']);
 
+        /*
+         | Satu peserta, dikunci VOUCHER.
+         |
+         | Didaftarkan SESUDAH rute daftarnya dan dengan pembatas pola, supaya
+         | "/peserta" sendiri tidak pernah ikut tertangkap sebagai voucher
+         | kosong. Polanya sama dengan yang divalidasi saat menyimpan.
+         */
+        Route::get('/find-your-journey/peserta/{voucher}', [PesertaController::class, 'tampil'])
+            ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
+
         /* ------------------------------- UMUM ------------------------------- */
         Route::get('/ping', [MetaController::class, 'ping']);
         Route::get('/menu', [MetaController::class, 'menu']);

@@ -126,7 +126,16 @@ button:focus-visible,.chip input:focus-visible+span,.consent input:focus-visible
 #popts{gap:8px}
 #popts .opt{min-height:56px;padding:11px 14px;font:600 16px/1.3 Montserrat,sans-serif}
 #bopts .opt{min-height:56px;padding:11px 14px;font:600 16px/1.3 Montserrat,sans-serif}
-#popts .opt .dot{width:28px;height:28px;font-size:13px;flex:none}
+#popts .opt .dot{width:30px;height:30px;font-size:15px;flex:none;background:transparent}
+#popts .opt{align-items:flex-start}
+.opt-teks{display:flex;flex-direction:column;gap:1px;min-width:0}
+.opt-teks b{font-weight:600}
+.opt-teks small{font:500 12px/1.3 Montserrat,sans-serif;color:var(--soft)}
+/* Tujuh tempat dalam dua kolom menyisakan satu sel kosong di baris terakhir —
+   lubang di tata letak, dan `wadahKosong` memang menghitungnya. Jumlah tempat
+   per wilayah 5–8, jadi ini terjadi pada 16 dari 26 wilayah. Yang terakhir
+   melebar memenuhi barisnya; tidak ada sel yang perlu dikosongkan. */
+#popts .opt:last-child:nth-child(odd){grid-column:1/-1}
 .opt{font:500 17px/1.35 Montserrat,sans-serif;text-align:left;color:var(--ink);background:var(--bg);border:2px solid transparent;border-radius:20px;padding:16px 18px;min-height:80px;cursor:pointer;display:flex;gap:14px;align-items:center;box-shadow:0 2px 0 var(--line);transition:transform .15s,border-color .15s}
 .opt:hover{transform:translateY(-2px);border-color:var(--tosca)}
 .opt .dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-weight:700;color:var(--tosca)}
@@ -168,11 +177,32 @@ input:focus{border-color:var(--tosca);outline:none}
   #result.show{grid-template-columns:1fr}
   #result .mascot{display:none}
 }
-#result #rtitle{font-size:clamp(34px,4.4vw,52px)}
+#result #rdest{font-size:clamp(34px,4.4vw,52px);margin-bottom:2px}
 #result .kicker{font-size:clamp(24px,3vw,32px)}
-#result #rdesc{font-size:15px;margin-bottom:10px !important}
+/* "mulai dari <tempat>" dipisah dari judulnya. Digabung, judulnya jadi
+   "Labuan Bajo & Komodo — mulai dari Pulau Padar": 44 huruf dalam serif 52px,
+   yang membungkus tiga baris di 768px dan mendorong tombolnya ke bawah
+   lipatan lagi. Dipisah, nama wilayahnya tetap jadi hal terbesar di layar. */
+#result .rmulai{font:600 15px Montserrat,sans-serif;color:var(--soft);margin:0 0 10px}
+#result #rwhy{font-size:16px}
+/* Paket punya kotaknya sendiri karena ia satu-satunya baris yang BISA DIKLIK
+   dan satu-satunya yang menyebut harga. Sebagai baris "Label: isi" di antara
+   empat baris sejenis ia tidak terbaca sebagai tautan sama sekali. */
+#result .kotak-paket{border:1px solid rgba(0,0,0,.14);border-left:4px solid var(--em);border-radius:12px;padding:10px 14px;margin:0 0 12px;background:rgba(255,255,255,.5)}
+#result .kotak-paket small{display:block;font:700 11px/1.4 Montserrat,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--em);margin-bottom:3px}
+#result .kotak-paket span{font-size:15px;line-height:1.5}
+#result .kotak-paket a{font-weight:700}
 #result #rsave{margin-top:8px;margin-bottom:8px}
-#ralt-baris,#result .rec:last-of-type{font-size:15px}
+/* Tombol WhatsApp sengaja BUKAN .sun. Satu layar satu tindakan utama; yang
+   utama di sini tetap "Selesai, giliran berikutnya" karena itu yang menjaga
+   antrean booth tetap jalan. */
+.btn.wa{background:var(--card);color:var(--em);border:2px solid var(--em);box-shadow:none}
+.btn.wa:hover{background:var(--em);color:#fbf4ea}
+/* Tipe pelancong turun jadi keterangan: ia menjelaskan DARI MANA saran ini,
+   bukan apa sarannya. Paragraf panjang "Si Penjelajah suka…" dihapus karena
+   "Kenapa ke sana" sudah mengatakan hal yang sama memakai jawaban sungguhan. */
+#result .rpersona{font-size:14px;color:var(--soft)}
+#ralt-baris{font-size:15px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
 .muted{color:var(--soft);font-size:14px}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px max(4vw,16px) 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -343,7 +373,7 @@ body.admin .postcard{display:none}
         <div class="f full"><span class="lbl">Rencana trip berikutnya</span><div class="chips" id="kapan"></div></div>
         <div class="f full"><span class="lbl">Kantor/instansimu punya agenda gathering atau outbound tahun depan?</span><div class="chips" id="korporat"></div></div>
         <p class="err full" id="err" role="alert"></p>
-        <div class="full row" style="margin-top:0"><button class="btn ghost" type="button" id="back2">← Kembali</button><button class="btn" id="kirim" type="submit">Terbang ke destinasi terakhir ✈</button></div>
+        <div class="full row" style="margin-top:0"><button class="btn ghost" type="button" id="back2">← Kembali</button><button class="btn" id="kirim" type="submit">Lihat hasil &amp; vouchermu ✦</button></div>
       </form>
     </div>
     <div class="mascot"><img src="globe.png" alt="Maskot orca memegang bola salju mercusuar"></div>
@@ -352,20 +382,22 @@ body.admin .postcard{display:none}
   <section class="screen" id="result">
     <div class="panel">
       <span class="pill" id="rname"></span>
-      <p class="kicker script">Kamu adalah…</p>
-      <h1 class="serif" id="rtitle"></h1>
-      <p class="lead" id="rdesc" style="margin-bottom:12px"></p>
-      <p class="rec"><b>Destinasi untukmu:</b> <span id="rdest"></span></p>
-      <p class="rec" id="rwhy-baris"><b>Kenapa ke sana:</b> <span id="rwhy"></span></p>
-      <p class="rec" id="rpaket-baris"><b>Paket Orcha:</b> <span id="rpaket"></span></p>
+      <p class="kicker script">Destinasimu…</p>
+      <h1 class="serif" id="rdest"></h1>
+      <p class="rmulai" id="rmulai"></p>
+      <p class="lead" id="rwhy" style="margin-bottom:14px"></p>
+      <div class="kotak-paket" id="rpaket-baris">
+        <small>Paket Orcha</small>
+        <span id="rpaket"></span>
+      </div>
       <p class="rec" id="ralt-baris"><b>Kalau bukan ke sana:</b> <span id="ralt"></span></p>
-      <p class="rec"><b>Cocoknya:</b> <span id="rrec"></span></p>
+      <p class="rec rpersona"><b>Tipe pelancongmu:</b> <span id="rtitle"></span> — <span id="rrec"></span></p>
       <div class="ticket">
         <div><small>Voucher spesial pameran</small><b id="rvname"></b><small style="margin-top:6px">Tunjukkan layar ini ke staf booth</small></div>
         <div><small>Kode</small><strong id="rcode"></strong></div>
       </div>
       <p class="muted" id="rsave" style="margin-top:12px"></p>
-      <div class="row"><button class="btn sun" id="again">Selesai, giliran berikutnya</button><span class="muted" id="timer"></span></div>
+      <div class="row"><button class="btn sun" id="again">Selesai, giliran berikutnya</button><a class="btn wa" id="rwa" href="#" target="_blank" rel="noopener">Kirim ke WhatsApp</a><span class="muted" id="timer"></span></div>
     </div>
     <div class="mascot" id="rmascot"><img id="rimg" src="selfie.png" alt=""></div>
   </section>
@@ -545,6 +577,11 @@ async function ambilKatalog(){
    keluhan yang melahirkan perubahan ini. Benihnya TIDAK diundi ulang tiap
    pemanggilan: rutenya harus bisa disusun ulang persis sama saat orang menekan
    tombol kembali, kalau tidak jejak di peta berubah di belakang punggungnya. */
+/* Satu sumber untuk teks kaki. Dulu kalimat ini diketik di dua tempat
+   (HTML dan reset()), dan cabang ketiga yang baru ditambahkan akan jadi
+   tempat ketiga yang bisa berbeda sendiri. */
+const KREDIT_BAWAAN="Orcha Journey · Tour & Travel Yogyakarta";
+
 let benih=Math.floor(Math.random()*1e9);
 const acak=(id,i)=>{let h=(benih^(i*2654435761))>>>0;for(let k=0;k<id.length;k++)h=((h<<5)-h+id.charCodeAt(k))>>>0;return (h%1000)/1000};
 
@@ -776,6 +813,54 @@ function pins(n){$("pins").innerHTML=DEST.map((d,i)=>{if(!d||i>n)return"";const 
    lompat langsung (tombol kembali / reset). Hanya menulis kalau layar kuis yang
    sedang tampil DAN destinasinya memang milik pertanyaan yang sedang dijawab;
    kalau tidak, judulnya milik langkah lain dan menimpanya justru menyesatkan. */
+/* ====== Jenis tempat ======
+   Layar pilih dulu menampilkan tujuh nama telanjang bernomor 1–7. Dua hal
+   salah di situ, dan keduanya terlihat di potret 390px:
+   1. Nomornya terbaca sebagai PERINGKAT. Kuis memakai A/B/C/D yang netral
+      justru supaya pilihan tidak terkesan berurutan; di layar yang menentukan
+      tujuan, angka 1 di samping "Pantai Iboih" menyiratkan Orcha menaruhnya
+      paling atas. Padahal urutannya cuma urutan penulisan di katalog.
+   2. Nama tanpa keterangan tidak bisa dipilih orang yang belum pernah ke sana
+      — dan itulah seluruh alasan halaman ini ada. "Huta Siallagan" dan
+      "Bukit Holbung" sama-sama tak berarti apa pun bagi pengunjung booth.
+
+   Keterangannya DITURUNKAN dari nama tempatnya sendiri, bukan dikarang. Kalau
+   namanya tidak mengandung kata yang bisa dibaca, ia jatuh ke `scene` wilayah
+   — data yang sudah ditulis tangan untuk wilayah itu. Jadi tidak ada satu pun
+   kalimat di layar ini yang tidak berasal dari data yang sudah ada. Mengarang
+   satu kalimat deskripsi per tempat untuk 175 nama berarti 175 kesempatan
+   menuliskan hal yang keliru tentang tempat yang tidak pernah kami datangi. */
+const JENIS=[
+  [/air terjun|curug|coban|tumpak|sipiso/i,"💧","air terjun"],
+  [/\bkawah|crater|sikidang/i,"🌋","kawah"],
+  [/\bgoa\b|\bgua\b|lobang|liang/i,"🕳","goa"],
+  [/candi|istana|benteng|keraton|kraton|tugu|monumen|museum|jam gadang|taman sari|masjid|pura |vihara|makam|situs|prasasti/i,"🏛","situs bersejarah"],
+  [/danau|telaga|ranu|\bsitu\b|segara anak|kawah putih/i,"🪞","danau"],
+  [/pantai|\bpasir\b|beach/i,"🏖","pantai"],
+  [/pulau|\bgili\b|\bnusa\b|atol|kepulauan|island/i,"🏝","pulau"],
+  [/bukit|puncak|gunung|penanjakan|dataran|lembah|ngarai|tebing/i,"⛰","dataran tinggi"],
+  [/desa|kampung|\bhuta\b|kampoeng/i,"🏘","desa"],
+  [/teluk|tanjung|laguna|dermaga|pelabuhan/i,"🌊","pesisir"],
+  [/sungai|\bkali\b|mangrove|susur|rawa/i,"🚣","susur air"],
+  [/taman|hutan|\balas\b|savana|kebun|agro|bunga/i,"🌿","alam terbuka"],
+  [/pasar|malioboro|alun|kota tua|jalan /i,"🏙","pusat kota"],
+  [/snorkel|diving|selam|terumbu|karang|spot/i,"🐠","titik snorkeling"]
+];
+/* Cadangan per wilayah. Bukan tebakan: `scene` dipakai sejak awal untuk
+   memilih latar animasi wilayah itu, jadi ia sudah menyatakan rupa tempatnya. */
+const JENIS_SCENE={
+  pantai:["🏖","pesisir & laut"],karang:["🐠","pesisir & laut"],padar:["🏝","pesisir & laut"],
+  penida:["🏝","pesisir & laut"],lombok:["🏝","pesisir & laut"],kjw:["🏝","pesisir & laut"],
+  banda:["🏝","pesisir & laut"],gunung:["⛰","dataran tinggi"],kawah:["🌋","dataran tinggi"],
+  danau:["🪞","danau"],kota:["🏙","pusat kota"],jogja:["🏙","pusat kota"],
+  sawah:["🌿","alam terbuka"],savana:["🌿","alam terbuka"],karst:["⛰","alam terbuka"],
+  terjun:["💧","alam terbuka"]
+};
+function jenisTempat(nama,scene){
+  for(const [re,ikon,teks] of JENIS)if(re.test(nama))return{ikon,teks};
+  const c=JENIS_SCENE[scene];
+  return c?{ikon:c[0],teks:c[1]}:{ikon:"📍",teks:"tempat wisata"}}
+
 function judulTiba(i){const d=DEST[i];if(!d)return;
   if($("q").classList.contains("show")&&i===step+1){
     $("qn").textContent=`Titik singgah ${i} dari ${Q.length} · ${d.name}`;return}
@@ -785,7 +870,8 @@ function judulTiba(i){const d=DEST[i];if(!d)return;
   if($("pilih").classList.contains("show")&&i===7){
     $("pn").textContent=`Destinasi untukmu · ${d.name}`;
     $("pt").textContent="Mau ke mana dulu?";
-    $("popts").innerHTML=(d.tempat||[]).map((t,i)=>`<button class="opt" data-t="${esc(t)}"><span class="dot">${i+1}</span>${esc(t)}</button>`).join("")}}
+    $("popts").innerHTML=(d.tempat||[]).map(t=>{const j=jenisTempat(t,d.scene);
+      return `<button class="opt" data-t="${esc(t)}"><span class="dot" aria-hidden="true">${j.ikon}</span><span class="opt-teks"><b>${esc(t)}</b><small>${esc(j.teks)}</small></span></button>`}).join("")}}
 /* Kartu pos sekarang terbit di destinasi TERAKHIR juga (dulu i===7 ditolak,
    karena di situ selalu Pulau Padar dan tempatnya diisi foto bg.jpg). Dengan
    destinasi akhir yang berubah-ubah, menolak kartu di sana berarti satu-satunya
@@ -826,7 +912,14 @@ async function run(n){const my=++token,from=at;at=n;vehParkir=true;$("card").cla
      itu menyebut Labuan Bajo di bawah foto Dieng. Keterangan foto yang salah
      lebih buruk daripada tidak ada keterangan: ia menamai tempat yang keliru
      kepada orang yang sedang memutuskan mau ke mana. */
+  /* Kreditnya DIPULIHKAN kalau destinasi ini tidak punya foto.
+     Tanpa cabang else, sekali Labuan Bajo lewat sebagai singgahan, kakinya
+     berbunyi "Foto: Labuan Bajo & Komodo" sampai akhir kunjungan — termasuk
+     di layar Kepulauan Derawan, dan termasuk saat tidak ada foto yang tampil
+     sama sekali. Terlihat di tangkapan layar 390px; tidak satu pun dari tujuh
+     angka tata letak menyentuhnya. */
   if(d.photo){$("photo").classList.add("on");$("credit").textContent=`Foto: ${d.name} · Orcha Journey`}
+  else{$("credit").textContent=KREDIT_BAWAAN}
   card(n);
 }
 addEventListener("resize",()=>{apply()});
@@ -954,13 +1047,22 @@ async function kirimKeOrcha(rec){
 }
 
 function showResult(k,c,saved){const p=P[k];
-  $("rname").textContent=p.name;$("rtitle").textContent=p.title;$("rdesc").textContent=p.desc;$("rrec").textContent=p.rec;
+  /* Judulnya DESTINASI, bukan tipe pelancong. Yang dicari pengunjung di layar
+     ini adalah nama tempat; "Si Penjelajah" adalah cara halaman ini sampai ke
+     sana, bukan hasilnya. Dulu tipe pelancong yang jadi judul serif terbesar
+     dan nama destinasinya cuma satu dari lima baris "Label: isi" yang semuanya
+     seberat — di booth, orang membacanya keras-keras dan yang disebut lebih
+     dulu selalu "Si Penjelajah". */
+  $("rname").textContent=p.name;$("rtitle").textContent=p.title;$("rrec").textContent=p.rec;
   const w=DEST[7];
-  $("rdest").textContent=w?(tempatPilihan?`${w.name} — mulai dari ${tempatPilihan}`:w.name):"—";
+  $("rdest").textContent=w?w.name:"—";
+  $("rmulai").textContent=(w&&tempatPilihan)?`mulai dari ${tempatPilihan}`:"";
+  $("rmulai").hidden=!(w&&tempatPilihan);
   isiAlasan(w,k);isiPaket(w);isiAlternatif(w);
   $("rvname").textContent=VOUCHER;$("rcode").textContent=c;
   $("rimg").src=p.img;$("rimg").alt="Maskot orca, tipe "+p.title;$("rmascot").classList.toggle("flip",p.flip);
   $("rsave").textContent=saved?"Terima kasih! Tim Orcha akan menghubungimu lewat WhatsApp.":"Data tersimpan sementara di perangkat ini; staf akan menyinkronkannya.";
+  siapkanWa(w,c);
   show("result");stage(7);
   /* 90 detik, bukan 50. Dulu layar ini cuma menyebut tipe pelancong dan 50
      detik berlebih. Sekarang ia memuat destinasi, alasannya, satu paket
@@ -968,6 +1070,30 @@ function showResult(k,c,saved){const p=P[k];
      membacanya, apalagi memotretnya sebelum layarnya bersih sendiri. */
   let t=90;clearInterval(resetT);$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;
   resetT=setInterval(()=>{t--;$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;if(t<=0)reset()},1000)}
+/* ====== Kirim hasilnya ke WhatsApp pengunjung ======
+   Layar ini hidup 90 detik lalu bersih sendiri. Sebelum ini, satu-satunya cara
+   pengunjung membawa pulang hasilnya adalah MEMOTRET layar booth — dan yang
+   paling sering terpotret cuma kode vouchernya, karena itu bagian yang paling
+   kelihatan "penting". Nama destinasi, alasannya, dan paketnya hilang begitu
+   giliran berikutnya dimulai.
+   Nomornya tidak dikirim ke mana pun: ia sudah ada di perangkat ini karena
+   pengunjung baru saja mengetiknya, dan wa.me cuma membuka percakapan di
+   aplikasi WhatsApp yang sudah terpasang. Tanpa nomor, tombolnya tetap jalan
+   — WhatsApp akan meminta pengunjung memilih sendiri tujuannya. */
+function siapkanWa(w,kode){
+  const a=$("rwa");if(!a)return;
+  const nomor=String($("wa").value||"").replace(/\D/g,"").replace(/^0/,"62");
+  const baris=[
+    "Hasil Find Your Journey — Orcha Journey",
+    w?`Destinasi: ${w.name}`:null,
+    tempatPilihan?`Mulai dari: ${tempatPilihan}`:null,
+    ($("rwhy").hidden?null:$("rwhy").textContent),
+    ($("rpaket-baris").hidden?null:"Paket: "+$("rpaket").textContent),
+    `Voucher ${VOUCHER}: ${kode}`,
+    "https://orchajourney.com"
+  ].filter(Boolean);
+  a.href=(nomor.length>=9?"https://wa.me/"+nomor+"?text=":"https://wa.me/?text=")+encodeURIComponent(baris.join("\n"))}
+
 /* ====== Kenapa ke sana, paket apa, dan apa alternatifnya ======
    Tiga keterangan ini menutup lubang yang sama: halaman menyebut sebuah nama
    lalu diam. Di booth, pertanyaan pertama sesudah "Bromo" selalu "kenapa?",
@@ -987,12 +1113,12 @@ const LAMA_TEKS={2:"waktunya 1–2 hari",4:"waktunya 3–4 hari",9:"waktunya 5 h
    dijawab pengunjung, dan satu saja yang meleset membuat seluruh halaman
    terbaca sebagai tebakan. */
 function isiAlasan(w,k){
-  if(!w){$("rwhy-baris").hidden=true;return}
+  if(!w){$("rwhy").hidden=true;return}
   const bagian=[ALASAN[k]];
   if(batas.hari>0&&LAMA_TEKS[batas.hari])bagian.push(LAMA_TEKS[batas.hari]);
   const sub=(w.sub||"").split("·").pop().trim();
   $("rwhy").textContent=`Kamu ${bagian.join(", ")}. ${w.name} ${sub?"— "+sub+" —":""} paling mendekatinya.`.replace(/\s+/g," ");
-  $("rwhy-baris").hidden=false}
+  $("rwhy").hidden=false}
 
 const rupiah=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
 
@@ -1011,7 +1137,12 @@ function isiPaket(w){
     (batas.hari<=0||!pk.hari||pk.hari<=batas.hari));
   const pilih=(muat.length?muat:(w.paket||[]))[0];
   if(!pilih){
-    el.textContent=`Belum ada paket tetap ke ${w.name}. Orcha bisa menyusunkannya sebagai private trip — tunjukkan layar ini ke staf booth.`;
+    /* Dipendekkan 16 Des 2026. Kalimat lamanya 112 huruf — paragraf TERPANJANG
+       di layar hasil, dan isinya kabar buruk. Yang paling panjang dibaca lebih
+       dulu, jadi pengunjung membaca "belum ada paket" sebelum sempat membaca
+       nama destinasinya sendiri. Isinya tetap sama: tidak ada paket tetap, tapi
+       bisa dibuatkan. */
+    el.textContent=`Private trip — belum ada paket tetap ke sini. Staf booth bisa menyusunkannya.`;
     return}
   const hemat=muat.length?"":" · di atas anggaranmu, tapi yang terdekat";
   el.innerHTML=`<a href="${esc(pilih.tautan)}" target="_blank" rel="noopener">${esc(pilih.nama)}</a> · ${esc(pilih.durasi||"")} · mulai ${rupiah(pilih.harga)}${esc(hemat)}`}
@@ -1035,7 +1166,7 @@ function reset(){clearInterval(resetT);$("lead").reset();step=0;ans=[];tempatPil
      sebelumnya — dan tidak ada yang bisa melihat kenapa. */
   batas={hari:0,dana:0};langkahBatas=0;
   benih=Math.floor(Math.random()*1e9);DEST=susunRute([]);
-  $("credit").textContent="Orcha Journey · Tour & Travel Yogyakarta";show("start");stage(0)}
+  $("credit").textContent=KREDIT_BAWAAN;show("start");stage(0)}
 $("again").onclick=reset;
 
 /* ====== Admin: data peserta ====== */

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\FindYourJourney;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\FindYourJourney\Peserta;
+use App\Support\FindYourJourney\KuisFindYourJourney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -69,6 +70,35 @@ class PesertaController extends ApiController
         ], $peserta->wasRecentlyCreated ? 201 : 200);
     }
 
+    /**
+     * Satu peserta, lengkap dengan jawaban kuisnya yang sudah bisa dibaca.
+     *
+     * Dikunci VOUCHER, bukan id. Voucher itulah yang ada di tangan peserta dan
+     * di layar hasil yang difotonya, jadi ia satu-satunya penanda yang bisa
+     * dibacakan lewat telepon — dan ia sudah unik di basis data karena
+     * simpan() memakainya sebagai kunci alami. Id baris tidak pernah terlihat
+     * siapa pun di luar sini.
+     *
+     * Yang membedakan jawaban dari daftar: `jawaban_rinci`. Daftar mengirim
+     * "EFKTE" karena itu yang tersimpan; layar rinci menerjemahkannya jadi
+     * pertanyaan dan jawaban yang sungguh dipilih, dibaca dari halaman kuisnya
+     * sendiri supaya tidak pernah ada dua versi pertanyaan yang berbeda.
+     *
+     * `ip` TIDAK ikut. Ia dicatat untuk menelusuri penyalahgunaan pembatas
+     * laju, bukan untuk dibaca staf penjualan, dan tidak ada satu pun
+     * pekerjaan di layar admin yang membutuhkannya.
+     */
+    public function tampil(string $voucher, KuisFindYourJourney $kuis): JsonResponse
+    {
+        $peserta = Peserta::where('voucher', $voucher)->firstOrFail();
+
+        return response()->json([
+            'data' => $this->baris($peserta) + [
+                'jawaban_rinci' => $kuis->rinci($peserta->jawaban),
+            ],
+        ]);
+    }
+
     /** Daftar peserta untuk dashboard admin di lemon (jalur berkunci). */
     public function index(Request $request): JsonResponse
     {
@@ -100,30 +130,44 @@ class PesertaController extends ApiController
          */
         return $this->halamanDipeta(
             $daftar,
-            fn () => $daftar->getCollection()->map(fn (Peserta $p) => [
-                'id' => $p->id,
-                'voucher' => $p->voucher,
-                'nama' => $p->nama,
-                'wa' => $p->wa,
-                'email' => $p->email,
-                'instansi' => $p->instansi,
-                'jabatan' => $p->jabatan,
-                'minat' => $p->minat ?? [],
-                'minat_teks' => $p->minat_teks,
-                'rencana' => $p->rencana,
-                'gathering' => $p->gathering,
-                'tipe' => $p->tipe,
-                'jawaban' => $p->jawaban,
-                'wilayah' => $p->wilayah,
-                'tempat' => $p->tempat,
-                'diisi_pada' => optional($p->diisi_pada)->toIso8601String(),
-                'dibuat_pada' => $p->created_at?->toIso8601String(),
-            ])->all(),
+            fn () => $daftar->getCollection()->map(fn (Peserta $p) => $this->baris($p))->all(),
             [
                 'total_peserta' => Peserta::count(),
                 'prospek_gathering' => Peserta::where('gathering', 'Ya, sedang direncanakan')->count(),
                 'trip_dekat' => Peserta::where('rencana', '< 3 bulan')->count(),
             ],
         );
+    }
+
+    /**
+     * Bentuk satu peserta, dipakai daftar MAUPUN layar rinci.
+     *
+     * Satu tempat, karena dua salinan akan bercabang: kolom yang ditambahkan
+     * ke daftar tidak ikut ke layar rinci, dan admin melihat data yang lebih
+     * sedikit justru di layar yang namanya "rinci".
+     *
+     * @return array<string, mixed>
+     */
+    private function baris(Peserta $p): array
+    {
+        return [
+            'id' => $p->id,
+            'voucher' => $p->voucher,
+            'nama' => $p->nama,
+            'wa' => $p->wa,
+            'email' => $p->email,
+            'instansi' => $p->instansi,
+            'jabatan' => $p->jabatan,
+            'minat' => $p->minat ?? [],
+            'minat_teks' => $p->minat_teks,
+            'rencana' => $p->rencana,
+            'gathering' => $p->gathering,
+            'tipe' => $p->tipe,
+            'jawaban' => $p->jawaban,
+            'wilayah' => $p->wilayah,
+            'tempat' => $p->tempat,
+            'diisi_pada' => optional($p->diisi_pada)->toIso8601String(),
+            'dibuat_pada' => $p->created_at?->toIso8601String(),
+        ];
     }
 }

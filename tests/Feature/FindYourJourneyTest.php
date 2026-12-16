@@ -135,6 +135,24 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      |     tablet booth.
      | 24. Timer layar hasil 50 → 90 detik, karena isinya bertambah empat
      |     keterangan dan sebuah voucher yang perlu difoto.
+     | 25. Keterangan foto DIPULIHKAN ke teks bawaan saat destinasinya tidak
+     |     punya latar penuh layar. Perbaikan nomor 22 cuma separuh: ia menulis
+     |     keterangan baru saat ada foto, tapi tidak pernah menghapus keterangan
+     |     lama saat tidak ada — jadi layar "pilih" menyebut "Labuan Bajo"
+     |     sementara destinasinya Kepulauan Derawan.
+     | 26. Layar hasil disusun ulang: DESTINASI jadi judul serif, tipe pelancong
+     |     turun jadi satu baris keterangan, paragraf persona dihapus (sudah
+     |     diucapkan ulang oleh "Kenapa ke sana"), dan paket punya kotak sendiri
+     |     karena ia satu-satunya baris yang bisa diklik dan menyebut harga.
+     | 27. Layar pilih tempat: nomor 1–7 diganti jenis tempat yang DITURUNKAN
+     |     dari nama tempatnya (atau dari `scene` wilayah). Nomornya terbaca
+     |     sebagai peringkat, dan nama telanjang tak bisa dipilih orang yang
+     |     belum pernah ke sana.
+     | 28. Tombol "Kirim ke WhatsApp" di layar hasil. Layar bersih sendiri dalam
+     |     90 detik; sebelum ini satu-satunya cara membawa pulang hasilnya
+     |     adalah memotret layar booth.
+     | 29. Tombol formulir "Terbang ke destinasi terakhir" → "Lihat hasil &
+     |     vouchermu" — pengunjung sudah DI destinasi terakhir saat menekannya.
      |
      | Selain itu, tidak ada teks maupun alur kuis yang diubah.
      |
@@ -146,7 +164,7 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      | dengan sidik jari yang baru. Ujinya memang dimaksudkan memaksa
      | penggantian itu dilakukan sadar, bukan diam-diam.
      */
-    $sidik = '221db14f0d8fa50c2d261b679fda42c6894f3bcb49688fb4b2758bf1b489e24d';
+    $sidik = 'e214579f81d03ee494ae8b33f4d273796c162813a44246b084151b7815a4968a';
 
     expect(hash_file('sha256', public_path('find-your-journey/index.html')))->toBe($sidik);
 });
@@ -425,5 +443,113 @@ test('tabel peserta di layar booth memuat wilayah dan tempat', function () {
     preg_match('/const COLS=\[(.*?)\];/s', $isi, $kolom);
     expect(substr_count($kolom[1] ?? '', '['))->toBe(substr_count($kepala[1] ?? '', '<th>'),
         'jumlah kolom data tidak sama dengan jumlah judul kolom'
+    );
+});
+
+test('keterangan foto dipulihkan saat destinasi tanpa latar penuh layar', function () {
+    /*
+     | Cacat NYATA, ketemu dengan melihat tangkapan 390px: footer berbunyi
+     | "Foto: Labuan Bajo & Komodo" sementara destinasi di layar Kepulauan
+     | Derawan. Hanya satu dari 26 wilayah yang punya latar penuh layar, jadi
+     | cabang `if(d.photo)` menulis keterangan sekali lalu TIDAK PERNAH
+     | menghapusnya — keterangan itu bertahan sepanjang sisa sesi dan sepanjang
+     | giliran pengunjung berikutnya.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, 'const KREDIT_BAWAAN='))->toBeTrue();
+    /*
+     | Cabang `else` wajib ada DAN wajib menempel pada `if(d.photo)`. Dicocokkan
+     | per baris, bukan dengan satu pola panjang: badan `if`-nya memuat template
+     | literal `${d.name}`, jadi pola apa pun yang mengandalkan `[^}]*` berhenti
+     | di kurung tutup milik template itu dan gagal walau kodenya benar.
+     */
+    $baris = preg_split('/\n/', $isi);
+    $cabang = null;
+    foreach ($baris as $i => $b) {
+        if (str_contains($b, 'if(d.photo){')) {
+            $cabang = trim($baris[$i + 1] ?? '');
+            break;
+        }
+    }
+    expect($cabang)->toBe('else{$("credit").textContent=KREDIT_BAWAAN}',
+        'keterangan foto tidak punya cabang pemulihan — nama destinasi lama akan tertinggal'
+    );
+    // Dan ia dipulihkan juga saat sesi direset untuk pengunjung berikutnya.
+    expect(preg_match('/function reset\(\)\{[\s\S]{0,900}?KREDIT_BAWAAN/', $isi))->toBe(1);
+});
+
+test('judul layar hasil adalah destinasi, bukan tipe pelancong', function () {
+    /*
+     | Yang dicari pengunjung di layar ini nama tempat. Dulu tipe pelancong
+     | yang jadi <h1> serif 52px dan destinasinya cuma satu dari lima baris
+     | "Label: isi" yang semuanya seberat — di booth yang dibacakan keras-keras
+     | selalu "Si Penjelajah", bukan nama destinasinya.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, '<h1 class="serif" id="rdest"></h1>'))->toBeTrue(
+        'destinasi bukan lagi judul layar hasil'
+    );
+    expect(str_contains($isi, '<h1 class="serif" id="rtitle">'))->toBeFalse(
+        'tipe pelancong kembali jadi judul'
+    );
+    // Paragraf persona dihapus — "Kenapa ke sana" sudah mengatakan hal yang sama.
+    expect(str_contains($isi, 'id="rdesc"'))->toBeFalse();
+    // Paket punya kotaknya sendiri karena ia satu-satunya baris yang bisa diklik.
+    expect(str_contains($isi, 'class="kotak-paket"'))->toBeTrue();
+});
+
+test('tempat di layar pilih punya jenis, dan jenisnya tidak dikarang', function () {
+    /*
+     | Nomor 1–7 di samping nama tempat terbaca sebagai PERINGKAT — padahal
+     | urutannya cuma urutan penulisan di katalog. Kuis sendiri memakai A/B/C/D
+     | yang netral justru supaya pilihan tidak terkesan berurutan.
+     |
+     | Yang menggantikannya wajib DITURUNKAN dari data yang sudah ada: dari
+     | nama tempatnya, atau dari `scene` wilayah yang memang sudah ditulis
+     | tangan. Mengarang satu kalimat untuk 175 nama berarti 175 kesempatan
+     | menuliskan hal keliru tentang tempat yang tidak pernah kami datangi.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, 'function jenisTempat(nama,scene)'))->toBeTrue();
+    expect(str_contains($isi, 'const JENIS_SCENE='))->toBeTrue();
+    // Nomor urut tidak boleh kembali.
+    expect(str_contains($isi, '<span class="dot">${i+1}</span>'))->toBeFalse(
+        'nomor urut kembali di layar pilih tempat — ia terbaca sebagai peringkat'
+    );
+
+    // Setiap scene yang dipakai wilayah wajib punya cadangan jenisnya; kalau
+    // tidak, tempat yang namanya tak terbaca jatuh ke "tempat wisata" yang hampa.
+    preg_match_all('/scene:"([a-z]+)"/', $isi, $scene);
+    preg_match('/const JENIS_SCENE=\{(.*?)\};/s', $isi, $peta);
+    foreach (array_unique($scene[1]) as $s) {
+        expect(str_contains($peta[1] ?? '', $s.':['))->toBeTrue("scene \"$s\" tidak punya jenis cadangan");
+    }
+});
+
+test('hasil bisa dikirim ke WhatsApp tanpa memotret layar', function () {
+    /*
+     | Layar hasil bersih sendiri dalam 90 detik. Sebelum tombol ini,
+     | satu-satunya cara pengunjung membawa pulang hasilnya adalah memotret
+     | layar booth — dan yang paling sering terpotret cuma kode vouchernya.
+     |
+     | Nomornya TIDAK dikirim ke mana pun oleh halaman ini: ia sudah ada di
+     | perangkat karena pengunjung baru saja mengetiknya, dan wa.me hanya
+     | membuka percakapan di aplikasi WhatsApp yang sudah terpasang.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, 'function siapkanWa(w,kode)'))->toBeTrue();
+    expect(str_contains($isi, 'id="rwa"'))->toBeTrue();
+    // Tanpa nomor pun tombolnya harus tetap jalan.
+    expect(str_contains($isi, '"https://wa.me/?text="'))->toBeTrue(
+        'tidak ada jalan mundur saat nomor kosong — tombolnya akan membuka tautan rusak'
+    );
+    // Tombol utama layar ini tetap "Selesai"; WhatsApp bukan .sun.
+    expect(str_contains($isi, '<a class="btn wa" id="rwa"'))->toBeTrue();
+    expect(str_contains($isi, '<a class="btn sun" id="rwa"'))->toBeFalse(
+        'dua tombol berwarna penuh di satu layar membuat keduanya berhenti berarti'
     );
 });
