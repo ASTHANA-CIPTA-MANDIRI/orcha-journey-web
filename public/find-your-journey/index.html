@@ -110,8 +110,12 @@ h2{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 18px;text-wrap:bal
 .mascot.flip img{transform:scaleX(-1);animation:none}
 @keyframes bob{50%{translate:0 -10px}}
 @media(prefers-reduced-motion:reduce){.screen.show,.mascot img{animation:none!important}}
-.btn{font:600 18px Montserrat,sans-serif;border:0;border-radius:999px;padding:16px 32px;min-height:56px;cursor:pointer;background:var(--em);color:#fbf4ea;display:inline-flex;align-items:center;gap:10px}
+.btn{box-sizing:border-box;font:600 18px Montserrat,sans-serif;border:0;border-radius:999px;padding:16px 32px;min-height:56px;cursor:pointer;background:var(--em);color:#fbf4ea;display:inline-flex;align-items:center;gap:10px}
 .btn.sun{background:var(--sun);color:#2E4A3F}
+/* Tombol yang kebetulan sebuah <a> tetap TOMBOL. Tanpa ini "Kirim ke WhatsApp Orcha"
+   tergaris bawah di dalam pilnya — bentuk yang di seluruh halaman ini berarti
+   tautan teks, bukan tombol. */
+a.btn{text-decoration:none}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn{background:var(--sun);color:#2E4A3F}}
 :root[data-theme=dark] .btn{background:var(--sun);color:#2E4A3F}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -196,8 +200,62 @@ input:focus{border-color:var(--tosca);outline:none}
 /* Tombol WhatsApp sengaja BUKAN .sun. Satu layar satu tindakan utama; yang
    utama di sini tetap "Selesai, giliran berikutnya" karena itu yang menjaga
    antrean booth tetap jalan. */
-.btn.wa{background:var(--card);color:var(--em);border:2px solid var(--em);box-shadow:none}
-.btn.wa:hover{background:var(--em);color:#fbf4ea}
+/* Garisnya digambar dengan box-shadow inset, BUKAN border.
+
+   border:2px menambah 4px ke tinggi tombol — dan tidak bisa ditahan
+   box-sizing, yang cuma berlaku untuk tinggi yang DITULIS, bukan tinggi yang
+   tumbuh dari isinya. Terukur: 70px lawan 66px di sebelahnya. Dua tombol
+   sebaris yang beda 4px terbaca sebagai salah pasang. Inset tidak memakan
+   ruang tata letak sama sekali, jadi keduanya pasti setinggi. */
+.btn.wa{background:var(--card);color:var(--em);border:0;box-shadow:inset 0 0 0 2px var(--em)}
+.btn.wa:hover{background:var(--em);color:#fbf4ea;box-shadow:inset 0 0 0 2px var(--em)}
+/* ====== Deret tombol & hitung mundur layar hasil ======
+
+   Tiga cacat terukur yang diperbaiki di sini, semuanya terlihat di tangkapan
+   1280 dan tak satu pun tertangkap mata:
+
+   1. Tingginya BEDA: 56px lawan 58px. `.btn.wa` punya garis 2px dan `.btn`
+      tidak memakai border-box, jadi garisnya menambah tinggi. Dua tombol
+      sebaris yang beda 2px terbaca sebagai salah pasang, bukan sebagai
+      pilihan yang setara.
+   2. Lebarnya BEDA (301 lawan 310) dan ditentukan panjang teksnya. Bertumpuk,
+      dua tombol yang tepinya tidak sejajar membuat kolomnya terlihat miring.
+      `flex:1 1 230px` membuat keduanya SAMA: sebaris kalau muat, dan
+      masing-masing selebar penuh kalau tidak.
+   3. Hitung mundurnya cuma teks abu-abu yang menempel di ujung deret, dan di
+      situ ia terbaca sebagai keterangan yang boleh dilewati — padahal ia
+      satu-satunya yang memberitahu bahwa layarnya akan bersih sendiri.
+      Sekarang ia baris sendiri dengan bilah yang menyusut, dan 15 detik
+      terakhir menggelapkan teksnya + menguningkan bilahnya.
+
+   Bilahnya memakai --tosca, bukan --em: --em hijau tua dan hilang di atas
+   kartu gelap waktu peramban dalam mode gelap. Teks "segera" memakai --ink,
+   BUKAN --sun — kuning di atas krem cuma 2:1 dan justru hilang persis saat
+   ia paling perlu dibaca. */
+#result .aksi-hasil{gap:10px;margin-top:18px}
+/* SATU TOMBOL PER BARIS, selebar panel. Dicoba lebih dulu `flex:1 1 240px`
+   supaya keduanya sebaris kalau muat — dan di 1280 mereka "muat" jadi 265px
+   masing-masing, lalu "Kirim ke WhatsApp Orcha" menembus tepi pilnya.
+   Angkanya tidak menangkapnya: yang meluber labelnya, dan `scrollWidth` pil
+   itu sendiri tetap sama dengan `clientWidth`. Ketahuan dengan MELIHAT
+   tangkapan. Dipaksa muat dengan memperkecil huruf, sisanya tinggal 3px —
+   satu perbedaan perenderan huruf dan ia terpotong lagi. Bertumpuk, tidak
+   ada yang perlu dihitung: keduanya pasti muat, tepinya pasti sejajar, dan
+   sasaran sentuhnya justru lebih besar di layar booth. */
+#result .aksi-hasil .btn{flex:1 1 100%;justify-content:center;padding:14px 20px;font-size:16px}
+#result .aksi-hasil .btn svg{flex:none;width:19px;height:19px;fill:currentColor}
+/* Labelnya TIDAK boleh pecah dua baris. Pecah, pilnya jadi setinggi 66px
+   sementara tetangganya 56px, dan teks dua baris di dalam pil terbaca
+   seperti paragraf yang kejepit. Dengan nowrap, yang mengalah barisnya:
+   kalau keduanya tidak muat sebaris, masing-masing turun jadi selebar
+   penuh — bentuk yang justru lebih enak disentuh di layar booth. */
+#result .aksi-hasil .btn span{white-space:nowrap}
+#result .hitung-mundur{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin:4px 0 0;font:600 13px Montserrat,sans-serif;color:var(--soft)}
+#result .hm-teks{white-space:nowrap}
+#result .hm-rel{flex:1 1 auto;min-width:60px;height:4px;border-radius:999px;background:var(--line);overflow:hidden}
+#result .hm-isi{display:block;height:100%;width:100%;border-radius:999px;background:var(--tosca);transition:width 1s linear}
+#result .hitung-mundur.is-segera .hm-teks{color:var(--ink);font-weight:700}
+#result .hitung-mundur.is-segera .hm-isi{background:var(--sun)}
 /* Tipe pelancong turun jadi keterangan: ia menjelaskan DARI MANA saran ini,
    bukan apa sarannya. Paragraf panjang "Si Penjelajah suka…" dihapus karena
    "Kenapa ke sana" sudah mengatakan hal yang sama memakai jawaban sungguhan. */
@@ -397,7 +455,11 @@ body.admin .postcard{display:none}
         <div><small>Kode</small><strong id="rcode"></strong></div>
       </div>
       <p class="muted" id="rsave" style="margin-top:12px"></p>
-      <div class="row"><button class="btn sun" id="again">Selesai, giliran berikutnya</button><a class="btn wa" id="rwa" href="#" target="_blank" rel="noopener">Kirim ke WhatsApp</a><span class="muted" id="timer"></span></div>
+      <div class="row aksi-hasil">
+        <button class="btn sun" id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span>Selesai, giliran berikutnya</span></button>
+        <a class="btn wa" id="rwa" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0 0 20.465 3.49"/></svg><span>Kirim ke WhatsApp Orcha</span></a>
+        <p class="hitung-mundur" id="timer"><span class="hm-teks" id="hm-teks"></span><span class="hm-rel"><i class="hm-isi" id="hm-isi"></i></span></p>
+      </div>
     </div>
     <div class="mascot" id="rmascot"><img id="rimg" src="selfie.png" alt=""></div>
   </section>
@@ -421,6 +483,18 @@ body.admin .postcard{display:none}
 {
 /* ====== Konten (mudah diubah) ====== */
 const VOUCHER = "Diskon spesial pameran";   // ganti dengan nilai voucher, mis. "Potongan Rp100.000"
+
+/* Nomor WhatsApp Orcha, tujuan tombol "Kirim ke WhatsApp Orcha".
+
+   DITULIS DI SINI, bukan diambil dari server. Halaman ini statis dan harus
+   tetap jalan di booth yang sinyalnya putus — tombol yang nomornya baru
+   diketahui sesudah sebuah permintaan jaringan berhasil adalah tombol yang
+   mati persis di saat paling ramai.
+
+   Supaya ia tidak diam-diam berbeda dari nomor yang dipakai seluruh situs,
+   `FindYourJourneyTest` membandingkannya dengan `config('orcha.whatsapp')`.
+   Nomor yang berganti tanpa halaman ini ikut diganti akan merah di situ. */
+const WA_ORCHA = "62895630279695";
 const P = {
   E:{name:"The Explorer",title:"Si Penjelajah",img:"selfie.png",flip:false,desc:"Kamu suka tantangan, pemandangan baru, dan teman perjalanan baru. Spontan, berani, dan selalu siap berangkat.",rec:"Open Trip: berangkat bareng rombongan seru, semua sudah diatur, kamu tinggal menikmati."},
   F:{name:"The Taste Hunter",title:"Si Pemburu Rasa",img:"nyam.png",flip:false,desc:"Bagimu perjalanan terbaik diukur dari rasa. Kuliner khas, budaya lokal, dan jadwal santai tanpa terburu-buru.",rec:"Private Trip: rute kuliner dan budaya sesuai seleramu, jadwal fleksibel, bebas cemas."},
@@ -1085,31 +1159,50 @@ function showResult(k,c,saved){const p=P[k];
      detik berlebih. Sekarang ia memuat destinasi, alasannya, satu paket
      berharga, dua alternatif, dan voucher — dan 50 detik tidak cukup untuk
      membacanya, apalagi memotretnya sebelum layarnya bersih sendiri. */
-  let t=90;clearInterval(resetT);$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;
-  resetT=setInterval(()=>{t--;$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;if(t<=0)reset()},1000)}
-/* ====== Kirim hasilnya ke WhatsApp pengunjung ======
+  const TOTAL=90;let t=TOTAL;clearInterval(resetT);
+  /* Digambar lewat satu fungsi, dipanggil sekali di awal DAN tiap detik.
+     Dulu kalimatnya ditulis dua kali di dua tempat; cukup satu yang lupa
+     diubah untuk membuat detik pertama menyebut angka yang berbeda. */
+  const gambarMundur=()=>{
+    $("hm-teks").textContent=`Kembali otomatis dalam ${t} dtk`;
+    $("hm-isi").style.width=Math.max(0,t)/TOTAL*100+"%";
+    $("timer").classList.toggle("is-segera",t<=15)};
+  gambarMundur();
+  resetT=setInterval(()=>{t--;gambarMundur();if(t<=0)reset()},1000)}
+/* ====== Kirim hasilnya ke WhatsApp ORCHA ======
    Layar ini hidup 90 detik lalu bersih sendiri. Sebelum ini, satu-satunya cara
    pengunjung membawa pulang hasilnya adalah MEMOTRET layar booth — dan yang
    paling sering terpotret cuma kode vouchernya, karena itu bagian yang paling
    kelihatan "penting". Nama destinasi, alasannya, dan paketnya hilang begitu
    giliran berikutnya dimulai.
-   Nomornya tidak dikirim ke mana pun: ia sudah ada di perangkat ini karena
-   pengunjung baru saja mengetiknya, dan wa.me cuma membuka percakapan di
-   aplikasi WhatsApp yang sudah terpasang. Tanpa nomor, tombolnya tetap jalan
-   — WhatsApp akan meminta pengunjung memilih sendiri tujuannya. */
+
+   TUJUANNYA NOMOR ORCHA, bukan nomor pengunjung sendiri. Bentuk pertama
+   membuka percakapan pengunjung DENGAN DIRINYA SENDIRI: hasilnya memang
+   tersimpan di ponselnya, tapi tidak ada satu pun percakapan yang terbuka di
+   sisi Orcha, dan staf tetap harus menelepon lebih dulu dari daftar — ke
+   orang yang belum pernah menyapa, berhari-hari sesudah pameran.
+
+   Diarahkan ke Orcha, satu ketukan menukar urutannya: pengunjung yang MENYAPA
+   lebih dulu, dari nomornya sendiri, dengan hasil kuisnya sebagai isi pesan.
+   Percakapannya sudah ada di kotak masuk Orcha sebelum ia meninggalkan booth,
+   dan nomornya ikut dengan sendirinya — tidak perlu dikirim ke mana pun.
+
+   Pesannya ditulis dari sisi PENGUNJUNG ("Halo Orcha!"), karena dialah yang
+   mengirimnya. Ditulis dari sisi Orcha, pesan itu terbaca seperti balasan
+   otomatis yang nyasar, dan orang menghapusnya sebelum terkirim. */
 function siapkanWa(w,kode){
   const a=$("rwa");if(!a)return;
-  const nomor=String($("wa").value||"").replace(/\D/g,"").replace(/^0/,"62");
+  const nama=String($("nama").value||"").trim();
   const baris=[
-    "Hasil Find Your Journey — Orcha Journey",
+    "Halo Orcha! Ini hasil Find Your Journey saya.",
+    nama?`Nama: ${nama}`:null,
     w?`Destinasi: ${w.name}`:null,
-    tempatPilihan?`Mulai dari: ${tempatPilihan}`:null,
-    ($("rwhy").hidden?null:$("rwhy").textContent),
+    tempatPilihan?`Mau mulai dari: ${tempatPilihan}`:null,
+    ($("rtitle").textContent?`Tipe pelancong: ${$("rtitle").textContent}`:null),
     ($("rpaket-baris").hidden?null:"Paket: "+$("rpaket").textContent),
-    `Voucher ${VOUCHER}: ${kode}`,
-    "https://orchajourney.com"
+    `Voucher ${VOUCHER}: ${kode}`
   ].filter(Boolean);
-  a.href=(nomor.length>=9?"https://wa.me/"+nomor+"?text=":"https://wa.me/?text=")+encodeURIComponent(baris.join("\n"))}
+  a.href="https://wa.me/"+WA_ORCHA+"?text="+encodeURIComponent(baris.join("\n"))}
 
 /* ====== Kenapa ke sana, paket apa, dan apa alternatifnya ======
    Tiga keterangan ini menutup lubang yang sama: halaman menyebut sebuah nama

@@ -64,6 +64,26 @@ Urutan berat: uang & data bocor > data hilang > alur macet > tampilan.
   Rugi:      alur macet sebentar; datanya sendiri aman.
 ```
 
+```
+[SEDANG] public/find-your-journey/index.html — tombol "Kirim ke WhatsApp
+         Orcha" bisa jatuh di bawah lipatan pada layar setinggi 720px.
+  Munculkan: selesaikan kuis sampai destinasi yang keterangannya panjang
+             (mis. Danau Toba), lalu ukur di 1280x720 — `rwa` top = 850.
+  Terjadi:   tombol yang MEMBUKA percakapan dengan Orcha harus dicari dengan
+             menggulir, dan layarnya bersih sendiri dalam 90 detik.
+  Seharusnya: terlihat tanpa menggulir di tiap tinggi layar yang wajar.
+  Rugi:      calon pelanggan hilang — bukan tampilan. Sejak tautannya menuju
+             nomor Orcha, tombol ini satu-satunya hal di layar yang
+             menempatkan peserta di kotak masuk Orcha sebelum ia pergi.
+  Catatan:   SUDAH ADA sebelum tautannya diarahkan ke Orcha — diukur dengan
+             label lama ("Kirim ke WhatsApp"), letaknya sama persis (top 850,
+             tombol Selesai 782). Yang berubah cuma taruhannya. Tingginya
+             bergantung panjang keterangan destinasi, jadi tidak muncul di
+             setiap hasil; layar booth yang lebih tinggi menyembunyikannya
+             lagi. Perbaikannya kemungkinan memindahkan deret tombol ke
+             bar yang menempel di dasar panel.
+```
+
 ## Mengukur tampilannya
 
 Halaman ini TIDAK ikut `tests/browser/ukur-pratinjau.sh` (ia berkas statis,

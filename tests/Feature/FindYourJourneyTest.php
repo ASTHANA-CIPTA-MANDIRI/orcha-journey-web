@@ -167,6 +167,23 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      |     persis bahan yang dicari staf saat tawaran pertama ditolak.
      |     Perhitungan alternatifnya dijadikan satu fungsi (`alternatifSekarang`)
      |     supaya yang disimpan tidak pernah berbeda dari yang dibaca peserta.
+     | 32. Tombol "Kirim ke WhatsApp" menuju nomor ORCHA, bukan nomor pengunjung
+     |     sendiri, dan namanya jadi "Kirim ke WhatsApp Orcha". Permintaan
+     |     pemilik proyek. Bentuk sebelumnya membuka percakapan pengunjung
+     |     DENGAN DIRINYA SENDIRI: hasilnya tersimpan di ponselnya, tapi tidak
+     |     ada satu pun percakapan yang terbuka di sisi Orcha, dan staf tetap
+     |     harus menelepon lebih dulu dari daftar — ke orang yang belum pernah
+     |     menyapa, berhari-hari sesudah pameran. Pesannya ditulis ulang dari
+     |     sisi pengunjung ("Halo Orcha! Ini hasil Find Your Journey saya."),
+     |     karena dialah yang mengirimnya.
+     | 33. Deret tombol layar hasil dirapikan, atas permintaan pemilik proyek:
+     |     dua pil SAMA tinggi (garis WhatsApp pindah dari `border` ke
+     |     `box-shadow:inset`, karena border selalu menambah tinggi yang
+     |     tumbuh dari isinya — terukur 70 lawan 66), SAMA lebar, satu per
+     |     baris, masing-masing berikon, dan tidak lagi bergaris bawah.
+     |     Hitung mundurnya jadi baris sendiri dengan bilah yang menyusut,
+     |     menggelap + menguning di 15 detik terakhir, dan kalimatnya yang
+     |     dulu ditulis dua kali kini digambar satu fungsi.
      |
      | Selain itu, tidak ada teks maupun alur kuis yang diubah.
      |
@@ -178,7 +195,7 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      | dengan sidik jari yang baru. Ujinya memang dimaksudkan memaksa
      | penggantian itu dilakukan sadar, bukan diam-diam.
      */
-    $sidik = 'a9fcdc3e58f7a5a6f52cff334ee6c8984ed074c8b10b360d9481d1b104233008';
+    $sidik = '9872664374333dea45ec052716a983b98d6175d5a05dcdf061a26acc1508cafa';
 
     expect(hash_file('sha256', public_path('find-your-journey/index.html')))->toBe($sidik);
 });
@@ -548,24 +565,138 @@ test('hasil bisa dikirim ke WhatsApp tanpa memotret layar', function () {
      | Layar hasil bersih sendiri dalam 90 detik. Sebelum tombol ini,
      | satu-satunya cara pengunjung membawa pulang hasilnya adalah memotret
      | layar booth — dan yang paling sering terpotret cuma kode vouchernya.
-     |
-     | Nomornya TIDAK dikirim ke mana pun oleh halaman ini: ia sudah ada di
-     | perangkat karena pengunjung baru saja mengetiknya, dan wa.me hanya
-     | membuka percakapan di aplikasi WhatsApp yang sudah terpasang.
      */
     $isi = file_get_contents(public_path('find-your-journey/index.html'));
 
     expect(str_contains($isi, 'function siapkanWa(w,kode)'))->toBeTrue();
     expect(str_contains($isi, 'id="rwa"'))->toBeTrue();
-    // Tanpa nomor pun tombolnya harus tetap jalan.
-    expect(str_contains($isi, '"https://wa.me/?text="'))->toBeTrue(
-        'tidak ada jalan mundur saat nomor kosong — tombolnya akan membuka tautan rusak'
-    );
     // Tombol utama layar ini tetap "Selesai"; WhatsApp bukan .sun.
     expect(str_contains($isi, '<a class="btn wa" id="rwa"'))->toBeTrue();
     expect(str_contains($isi, '<a class="btn sun" id="rwa"'))->toBeFalse(
         'dua tombol berwarna penuh di satu layar membuat keduanya berhenti berarti'
     );
+});
+
+test('dua tombol layar hasil sama tinggi, sama lebar, dan sebaris penuh', function () {
+    /*
+     | Permintaan pemilik proyek: dirapikan. Tiga cacat terukur yang ditutup,
+     | dan tak satu pun tertangkap mata di tangkapan 1280:
+     |
+     | 1. Tingginya 56px lawan 58px — `.btn.wa` punya `border:2px` dan border
+     |    SELALU menambah tinggi yang tumbuh dari isinya. box-sizing tidak
+     |    menolongnya: ia cuma berlaku untuk tinggi yang DITULIS. Garisnya
+     |    dipindah ke `box-shadow:inset`, yang tidak memakan ruang sama
+     |    sekali.
+     | 2. Lebarnya 301 lawan 310, ditentukan panjang teksnya, jadi tepinya
+     |    tidak pernah sejajar.
+     | 3. Dicoba `flex:1 1 240px` supaya keduanya sebaris kalau muat — di
+     |    1280 mereka "muat" jadi 265px, lalu label WhatsApp menembus tepi
+     |    pilnya. `scrollWidth` pil itu tetap sama dengan `clientWidth`, jadi
+     |    angkanya diam; ketahuan dengan MELIHAT tangkapan.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, '.btn.wa{background:var(--card);color:var(--em);border:0;box-shadow:inset 0 0 0 2px var(--em)}'))
+        ->toBeTrue('garis tombol WhatsApp kembali memakai border — tingginya akan beda 4px dari tetangganya');
+
+    expect(str_contains($isi, '#result .aksi-hasil .btn{flex:1 1 100%'))
+        ->toBeTrue('tombol layar hasil tidak lagi satu per baris — labelnya menembus tepi pil');
+
+    // Tombol yang kebetulan <a> tetap tombol, bukan tautan teks bergaris bawah.
+    expect(str_contains($isi, 'a.btn{text-decoration:none}'))->toBeTrue();
+
+    // Satu layar tetap SATU tindakan utama: WhatsApp bukan .sun.
+    expect(str_contains($isi, '<a class="btn wa" id="rwa"'))->toBeTrue();
+});
+
+test('hitung mundur layar hasil punya bilah, dan kalimatnya ditulis sekali', function () {
+    /*
+     | Dulu hitung mundurnya cuma teks abu-abu yang menempel di ujung deret
+     | tombol, dan di situ ia terbaca sebagai keterangan yang boleh dilewati —
+     | padahal ia satu-satunya yang memberitahu bahwa layarnya akan bersih
+     | sendiri, dan sejak tautan WhatsApp menuju Orcha, menunggu terlalu lama
+     | berarti calon pelanggan yang tidak jadi menyapa.
+     |
+     | Kalimatnya dulu ditulis DUA KALI — sekali untuk detik pertama, sekali
+     | di dalam interval. Cukup satu yang lupa diubah untuk membuat detik
+     | pertama menyebut angka yang berbeda dari detik kedua.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, 'id="hm-isi"'))->toBeTrue('bilah hitung mundur tidak ada');
+    expect(str_contains($isi, 'const gambarMundur='))->toBeTrue();
+
+    // Satu kalimat, satu tempat.
+    expect(substr_count($isi, 'Kembali otomatis dalam'))->toBe(1);
+
+    /*
+     | Bilahnya TIDAK boleh memakai --em, dan teks "segera" TIDAK boleh
+     | memakai --sun. --em hijau tua dan hilang di atas kartu gelap waktu
+     | peramban dalam mode gelap; --sun kuning di atas krem cuma 2:1 dan
+     | justru hilang persis saat ia paling perlu dibaca.
+     */
+    expect(str_contains($isi, '#result .hm-isi{display:block;height:100%;width:100%;border-radius:999px;background:var(--tosca)'))
+        ->toBeTrue('bilah hitung mundur tidak lagi memakai --tosca');
+    expect(str_contains($isi, '#result .hitung-mundur.is-segera .hm-teks{color:var(--ink)'))->toBeTrue();
+});
+
+test('tombol WhatsApp menuju nomor Orcha, bukan nomor pengunjung sendiri', function () {
+    /*
+     | Permintaan pemilik proyek, dan cacat nyata di bentuk sebelumnya.
+     |
+     | Dulu tautannya dirakit dari nomor yang baru diketik pengunjung, jadi ia
+     | membuka percakapan pengunjung DENGAN DIRINYA SENDIRI. Hasilnya memang
+     | tersimpan di ponselnya — tapi tidak ada satu pun percakapan yang
+     | terbuka di sisi Orcha, dan staf tetap harus menelepon lebih dulu dari
+     | daftar, ke orang yang belum pernah menyapa, berhari-hari sesudah
+     | pameran.
+     |
+     | Diarahkan ke Orcha, pengunjunglah yang menyapa lebih dulu dari nomornya
+     | sendiri, dan percakapannya sudah ada di kotak masuk sebelum ia
+     | meninggalkan booth.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(str_contains($isi, 'a.href="https://wa.me/"+WA_ORCHA+"?text="'))->toBeTrue(
+        'tautan WhatsApp tidak lagi menuju nomor Orcha'
+    );
+
+    // Dan bentuk lamanya tidak boleh hidup lagi diam-diam.
+    expect(str_contains($isi, '"https://wa.me/"+nomor'))->toBeFalse(
+        'tautannya kembali dirakit dari nomor pengunjung — percakapannya tidak pernah sampai ke Orcha'
+    );
+
+    // Pesannya ditulis dari sisi pengunjung: dialah yang mengirimnya.
+    expect(str_contains($isi, '"Halo Orcha! Ini hasil Find Your Journey saya."'))->toBeTrue();
+
+    // Dan tombolnya menyebut siapa yang menerima. "Kirim ke WhatsApp" saja
+    // terbaca sebagai "kirim ke WhatsApp-ku".
+    expect(str_contains($isi, '<span>Kirim ke WhatsApp Orcha</span>'))->toBeTrue();
+});
+
+test('nomor WhatsApp di halaman kuis sama dengan nomor Orcha di config', function () {
+    /*
+     | Halamannya statis dan nomornya DITULIS di sana — disengaja: tombol yang
+     | nomornya baru diketahui sesudah sebuah permintaan jaringan berhasil
+     | adalah tombol yang mati persis di booth bersinyal buruk.
+     |
+     | Harganya: satu nomor di dua tempat. Penjaga inilah yang membayarnya.
+     | Tanpa ia, nomor yang berganti di config akan tetap benar di seluruh
+     | situs dan diam-diam salah HANYA di halaman pameran — tempat yang
+     | paling sulit ketahuan, karena yang memakainya pengunjung sekali lewat
+     | yang tidak akan melapor.
+     */
+    $isi = file_get_contents(public_path('find-your-journey/index.html'));
+
+    expect(preg_match('/const WA_ORCHA\s*=\s*"(\d+)"/', $isi, $m))->toBe(1);
+
+    $diConfig = preg_replace('/\D/', '', (string) config('orcha.whatsapp'));
+
+    expect($m[1])->toBe($diConfig,
+        'nomor WhatsApp di halaman kuis berbeda dari config orcha.whatsapp'
+    );
+    // Penjaganya jangan lolos hampa saat config kosong.
+    expect(strlen($diConfig))->toBeGreaterThanOrEqual(10);
 });
 
 test('yang disimpan sebagai rute adalah singgahannya, berurutan', function () {
