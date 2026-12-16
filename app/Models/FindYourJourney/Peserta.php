@@ -18,6 +18,7 @@ class Peserta extends Model
     protected $fillable = [
         'voucher', 'nama', 'wa', 'email', 'instansi', 'jabatan',
         'minat', 'rencana', 'gathering', 'tipe', 'jawaban',
+        'wilayah', 'tempat',
         'diisi_pada', 'ip',
     ];
 

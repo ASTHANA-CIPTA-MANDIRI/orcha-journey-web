@@ -34,6 +34,16 @@ class PesertaController extends ApiController
             'gathering' => ['nullable', 'string', 'max:40'],
             'tipe' => ['nullable', 'string', 'max:40'],
             'jawaban' => ['nullable', 'string', 'max:20'],
+
+            /*
+             | Destinasi akhir dan tempat pilihannya. Panjangnya mengikuti
+             | kolomnya (80/120) supaya kiriman yang kepanjangan ditolak di
+             | sini dengan pesan yang jelas, bukan terpotong diam-diam oleh
+             | basis data — nama tempat yang terpotong lebih menyesatkan
+             | daripada kolom kosong saat staf menelepon.
+             */
+            'wilayah' => ['nullable', 'string', 'max:80'],
+            'tempat' => ['nullable', 'string', 'max:120'],
             'diisi_pada' => ['nullable', 'date'],
         ]);
 
@@ -104,6 +114,8 @@ class PesertaController extends ApiController
                 'gathering' => $p->gathering,
                 'tipe' => $p->tipe,
                 'jawaban' => $p->jawaban,
+                'wilayah' => $p->wilayah,
+                'tempat' => $p->tempat,
                 'diisi_pada' => optional($p->diisi_pada)->toIso8601String(),
                 'dibuat_pada' => $p->created_at?->toIso8601String(),
             ])->all(),

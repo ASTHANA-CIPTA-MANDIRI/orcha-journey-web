@@ -118,6 +118,15 @@ h2{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 18px;text-wrap:bal
 .btn.ghost{background:transparent!important;color:var(--ink)!important;border:2px solid var(--line)}
 button:focus-visible,.chip input:focus-visible+span,.consent input:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Pilihan TEMPAT lebih rapat daripada pilihan JAWABAN. Keduanya memakai .opt,
+   tapi isinya beda jenis: jawaban kuis sepanjang kalimat ("Kota penuh kuliner
+   dan budaya"), nama tempat cuma dua-tiga kata. Kotak 80px untuk tujuh nama
+   pendek membuat panelnya 888px di layar 844px — terukur, halamannya menggulir
+   542px dan tempat terakhir ada di bawah lipatan tanpa tanda apa pun. */
+#popts{gap:8px}
+#popts .opt{min-height:56px;padding:11px 14px;font:600 16px/1.3 Montserrat,sans-serif}
+#bopts .opt{min-height:56px;padding:11px 14px;font:600 16px/1.3 Montserrat,sans-serif}
+#popts .opt .dot{width:28px;height:28px;font-size:13px;flex:none}
 .opt{font:500 17px/1.35 Montserrat,sans-serif;text-align:left;color:var(--ink);background:var(--bg);border:2px solid transparent;border-radius:20px;padding:16px 18px;min-height:80px;cursor:pointer;display:flex;gap:14px;align-items:center;box-shadow:0 2px 0 var(--line);transition:transform .15s,border-color .15s}
 .opt:hover{transform:translateY(-2px);border-color:var(--tosca)}
 .opt .dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-weight:700;color:var(--tosca)}
@@ -134,11 +143,36 @@ input:focus{border-color:var(--tosca);outline:none}
 .consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--soft)}
 .consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--tosca)}
 .err{color:#c0392b;font-size:14px;min-height:1.2em;margin:0}
-.ticket{margin-top:20px;display:flex;border-radius:20px;overflow:hidden;background:var(--em);color:#fbf4ea;max-width:520px}
+.ticket{margin-top:20px;display:flex;flex-wrap:wrap;border-radius:20px;overflow:hidden;background:var(--em);color:#fbf4ea;max-width:520px}
+.ticket>div{flex:1 1 auto}
+.ticket>div+div{flex-basis:150px}
 .ticket div{padding:16px 20px}.ticket div+div{border-left:3px dashed var(--bg);background:var(--sun);color:var(--em);display:grid;place-items:center;text-align:center;min-width:150px}
 .ticket small{display:block;opacity:.85;font-size:13px}.ticket strong{font-size:22px;letter-spacing:.04em;white-space:nowrap}
 .pill{display:inline-block;background:var(--sun);color:var(--em);font-weight:700;border-radius:999px;padding:6px 14px;font-size:14px;margin-bottom:10px}
 .rec{font-size:16px;margin:0 0 4px}
+/* Layar hasil DIPADATKAN, dan angkanya yang menentukan.
+   Layar ini dulu memuat satu baris rekomendasi; sekarang empat (destinasi,
+   alasan, paket, alternatif). Terukur di 1280x900: panelnya 816px sebelum,
+   983px sesudah — tombol "Selesai, giliran berikutnya" jatuh di bawah lipatan
+   dan timer 90 detik ikut tak terlihat. Di booth itu berarti peserta
+   berikutnya menunggu di depan layar yang tampak macet.
+   Yang dipotong KETERANGAN, bukan isinya: judul & paragraf tipe pelancong
+   mengecil, keempat keterangan baru tetap utuh. */
+@media(min-width:761px) and (max-width:1100px){
+  /* Di lebar sedang layar hasil memakai SATU kolom.
+     Dua kolom di 768px menyisakan ~400px untuk panelnya, dan setiap keterangan
+     membungkus jadi dua-tiga baris: terukur panelnya 951px sebelum perubahan
+     dan 1123px sesudah, sehingga tombol "Selesai" jatuh di bawah lipatan.
+     Melebarkan panelnya memulihkan tombolnya TANPA memotong satu keterangan
+     pun — maskot pindah ke bawah, bukan hilang. */
+  #result.show{grid-template-columns:1fr}
+  #result .mascot{display:none}
+}
+#result #rtitle{font-size:clamp(34px,4.4vw,52px)}
+#result .kicker{font-size:clamp(24px,3vw,32px)}
+#result #rdesc{font-size:15px;margin-bottom:10px !important}
+#result #rsave{margin-top:8px;margin-bottom:8px}
+#ralt-baris,#result .rec:last-of-type{font-size:15px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
 .muted{color:var(--soft);font-size:14px}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px max(4vw,16px) 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -160,7 +194,7 @@ body.admin .postcard{display:none}
     Mengecilkan maskot juga tidak — 44vw pun masih sampai x=281, sedang kartu
     mulai di x=240. Yang menyelesaikannya cuma memisahkan kolomnya. */
  #start .mascot{order:-1;justify-content:flex-start;margin-top:34px}#start .mascot img{width:min(38vw,150px)}
- #q .mascot,#form .mascot,#result .mascot{display:none}
+ #q .mascot,#form .mascot,#result .mascot,#pilih .mascot,#batas .mascot{display:none}
  /* Kompas DISEMBUNYIKAN di ponsel. Terukur: panel 16..374 x 351..759 menimbun
     kompas 14..84 x 664..734 SELURUHNYA di 390px, dan 64x56 px-nya di 572px.
     Ia hiasan, jadi yang hilang cuma hiasan — sedang yang tersisa kalau
@@ -168,7 +202,18 @@ body.admin .postcard{display:none}
     terbaca sebagai cacat tata letak, bukan sebagai hiasan. Di >=761px ia tidak
     tertimpa apa pun (panel berakhir di y=700, kompas mulai 735) dan tetap ada. */
  .compass{display:none}
- #q.show,#result.show{margin-top:34vh}
+ #q.show,#batas.show,#result.show{margin-top:34vh}
+ /* Di ponsel, layar pilih tempat TIDAK menampilkan kartu pos.
+    Bukan karena kartunya jelek — karena tingginya tidak bisa diandalkan.
+    Tingginya mengikuti panjang nama wilayahnya, dan sekarang ada 25 nama:
+    terukur bawah kartu 275px untuk satu wilayah dan 300px untuk wilayah lain,
+    jadi margin tetap berapa pun akan benar di sebagian wilayah dan menimpa di
+    sebagian lain. Mendorong panelnya sejauh kartu TERPANJANG pun merugikan:
+    panel ini yang paling panjang (sampai delapan tempat) dan setiap piksel
+    yang terbuang mendorong tempat terakhir ke bawah lipatan.
+    Yang hilang cuma gambarnya. Nama wilayahnya tetap tertulis di baris pertama
+    panel, dan di >=761px kartunya tetap terbit seperti biasa. */
+ #pilih .postcard,body:has(#pilih.show) .postcard,body:has(#batas.show) .postcard{display:none}
  .opts,form{grid-template-columns:1fr}
  header img{width:88px}.route{margin-right:0}
  /* Di layar sempit tinggal panahnya. Teksnya menggencet rel rute sampai
@@ -264,6 +309,26 @@ body.admin .postcard{display:none}
     <div class="mascot"><img src="bingung.png" alt="Maskot orca sedang membaca peta"></div>
   </section>
 
+  <section class="screen" id="batas">
+    <div class="panel">
+      <p class="qn" id="bn"></p>
+      <h2 class="serif" id="bt"></h2>
+      <div class="opts" id="bopts"></div>
+      <div class="row"><button class="btn ghost" id="bback">← Kembali</button></div>
+    </div>
+    <div class="mascot"><img src="globe.png" alt="Maskot orca memeluk bola dunia"></div>
+  </section>
+
+  <section class="screen" id="pilih">
+    <div class="panel">
+      <p class="qn" id="pn"></p>
+      <h2 class="serif" id="pt"></h2>
+      <div class="opts" id="popts"></div>
+      <div class="row"><button class="btn ghost" id="pback">← Kembali</button></div>
+    </div>
+    <div class="mascot"><img src="selfie.png" alt="Maskot orca mengacungkan kamera"></div>
+  </section>
+
   <section class="screen" id="form">
     <div class="panel">
       <p class="kicker script">Hampir sampai!</p>
@@ -290,7 +355,11 @@ body.admin .postcard{display:none}
       <p class="kicker script">Kamu adalah…</p>
       <h1 class="serif" id="rtitle"></h1>
       <p class="lead" id="rdesc" style="margin-bottom:12px"></p>
-      <p class="rec"><b>Rekomendasi Orcha:</b> <span id="rrec"></span></p>
+      <p class="rec"><b>Destinasi untukmu:</b> <span id="rdest"></span></p>
+      <p class="rec" id="rwhy-baris"><b>Kenapa ke sana:</b> <span id="rwhy"></span></p>
+      <p class="rec" id="rpaket-baris"><b>Paket Orcha:</b> <span id="rpaket"></span></p>
+      <p class="rec" id="ralt-baris"><b>Kalau bukan ke sana:</b> <span id="ralt"></span></p>
+      <p class="rec"><b>Cocoknya:</b> <span id="rrec"></span></p>
       <div class="ticket">
         <div><small>Voucher spesial pameran</small><b id="rvname"></b><small style="margin-top:6px">Tunjukkan layar ini ke staf booth</small></div>
         <div><small>Kode</small><strong id="rcode"></strong></div>
@@ -306,7 +375,7 @@ body.admin .postcard{display:none}
       <h2 class="serif">Data peserta booth</h2>
       <div class="stats" id="stats"></div>
       <div class="row" style="margin:0 0 16px"><button class="btn" id="dl">Unduh CSV</button><button class="btn ghost" id="cp">Salin CSV</button><button class="btn ghost" id="close">Kembali ke kuis</button><span class="muted" id="amsg"></span></div>
-      <div class="scroll"><table><thead><tr><th>Waktu</th><th>Nama</th><th>WhatsApp</th><th>Email</th><th>Instansi</th><th>Jabatan</th><th>Tipe</th><th>Minat</th><th>Rencana</th><th>Gathering</th><th>Voucher</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Waktu</th><th>Nama</th><th>WhatsApp</th><th>Email</th><th>Instansi</th><th>Jabatan</th><th>Tipe</th><th>Wilayah</th><th>Tempat</th><th>Minat</th><th>Rencana</th><th>Gathering</th><th>Voucher</th></tr></thead><tbody id="rows"></tbody></table></div>
     </div>
   </section>
 </main>
@@ -337,19 +406,288 @@ const MINAT=["Open trip","Private trip","Trip perusahaan / outbound","Study tour
 const KAPAN=["< 3 bulan","3–6 bulan","> 6 bulan","Belum tahu"];
 const KORP=["Ya, sedang direncanakan","Mungkin","Tidak"];
 
-/* ====== Rute perjalanan: satu destinasi per layar ======
-   ll = [bujur, lintang]; via = kendaraan dari destinasi sebelumnya; wp = titik singgah rute darat */
-const DEST=[
-  {name:"Yogyakarta",sub:"Titik berangkat Orcha",ll:[110.37,-7.80],scene:"jogja"},
-  {name:"Karimunjawa",sub:"Jawa Tengah · pulau & laut jernih",ll:[110.43,-5.85],via:"plane",scene:"kjw"},
-  {name:"Baluran, Banyuwangi",sub:"Jawa Timur · savana & gunung",ll:[114.39,-7.85],via:"car",wp:[[110.67,-6.59],[111.6,-7.0],[112.75,-7.3],[113.6,-7.75]],scene:"bwi"},
-  {name:"Nusa Penida",sub:"Bali · tebing & laut biru",ll:[115.53,-8.73],via:"plane",scene:"penida"},
-  {name:"Rinjani, Lombok",sub:"NTB · gunung & danau kawah",ll:[116.46,-8.41],via:"boat",scene:"lombok"},
-  {name:"Banda Neira",sub:"Maluku · pulau rempah",ll:[129.90,-4.52],via:"plane",scene:"banda"},
-  null, /* layar isi data: peta Indonesia utuh */
-  {name:"Pulau Padar",sub:"Labuan Bajo, NTT",ll:[119.58,-8.65],via:"plane",scene:"padar"}
+/* ====== Katalog destinasi & penyusun rute ======
+   ll = [bujur, lintang]. PT() memetakan 92°–143°BT dan 8°LU–12,5°LS, jadi
+   seluruh kepulauan muat.
+
+   Dulu rutenya TETAP: tujuh destinasi yang sama untuk semua pengunjung, dan
+   jawaban kuis cuma menentukan kalimat di layar hasil. Akibatnya halaman ini
+   tidak pernah benar-benar MENJAWAB pertanyaan yang dibawa orang ke booth —
+   "saya enaknya liburan ke mana?" — ia hanya memutar film yang sama.
+
+   Sekarang singgahan dan destinasi akhirnya DITURUNKAN dari jawaban. bobot
+   adalah kedekatan wilayah dengan empat tipe pelancong yang sudah dipakai
+   layar hasil (E penjelajah, F pemburu rasa, K penjaga kenangan, T kapten
+   tim), nilainya 0–4. */
+const AWAL={id:"jogja",name:"Yogyakarta",sub:"Titik berangkat Orcha",ll:[110.37,-7.80],pulau:"jawa",scene:"jogja"};
+
+const WILAYAH=[
+ {id:"weh",orcha:"Pulau Weh",name:"Pulau Weh, Sabang",sub:"Aceh · titik nol & laut jernih",ll:[95.32,5.82],pulau:"sumatra",scene:"pantai",bobot:{E:4,F:1,K:1,T:1},
+  tempat:["Pantai Iboih","Pulau Rubiah","Tugu Kilometer Nol","Pantai Sumur Tiga","Pantai Gapang","Danau Aneuk Laot","Benteng Jepang"]},
+ {id:"toba",orcha:"Danau Toba",name:"Danau Toba",sub:"Sumatera Utara · danau vulkanik terbesar",ll:[98.85,-2.65],pulau:"sumatra",scene:"danau",bobot:{E:1,F:3,K:4,T:2},
+  tempat:["Pulau Samosir","Bukit Holbung","Air Terjun Sipiso-piso","Desa Tomok","Huta Siallagan","Pantai Pasir Putih Parbaba","Bukit Indah Simarjarunjung"]},
+ {id:"minang",name:"Bukittinggi & Harau",sub:"Sumatera Barat · lembah, rendang, rumah gadang",ll:[100.37,-0.30],pulau:"sumatra",scene:"kota",bobot:{E:2,F:4,K:3,T:2},
+  tempat:["Jam Gadang","Ngarai Sianok","Lembah Harau","Danau Maninjau","Istana Pagaruyung","Lobang Jepang","Danau Singkarak"]},
+ {id:"mentawai",name:"Kepulauan Mentawai",sub:"Sumatera Barat · ombak kelas dunia",ll:[99.60,-1.60],pulau:"sumatra",scene:"pantai",bobot:{E:4,F:1,K:1,T:1},
+  tempat:["Pulau Siberut","Pantai Mapaddegat","Pantai Katiet","Air Terjun Kulukubuk","Desa Madobag","Taman Nasional Siberut"]},
+ {id:"seribu",name:"Kepulauan Seribu",sub:"DKI Jakarta · pulau sejam dari ibu kota",ll:[106.58,-5.60],pulau:"jawa",scene:"pantai",bobot:{E:2,F:1,K:4,T:4},
+  tempat:["Pulau Pari","Pulau Tidung","Pulau Pramuka","Pulau Harapan","Pulau Bidadari","Pulau Untung Jawa","Pulau Macan"]},
+ {id:"bandung",name:"Bandung & Lembang",sub:"Jawa Barat · sejuk, kuliner, kebun teh",ll:[107.60,-6.92],pulau:"jawa",scene:"kota",bobot:{E:1,F:4,K:4,T:4},
+  tempat:["Kawah Putih","Tangkuban Perahu","Situ Patenggang","Farmhouse Lembang","Dusun Bambu","Ranca Upas","Jalan Braga"]},
+ {id:"dieng",name:"Dataran Tinggi Dieng",sub:"Jawa Tengah · negeri di atas awan",ll:[109.91,-7.20],pulau:"jawa",scene:"kawah",bobot:{E:3,F:3,K:2,T:2},
+  tempat:["Bukit Sikunir","Telaga Warna","Kawah Sikidang","Kompleks Candi Arjuna","Telaga Merdada","Batu Ratapan Angin","Gardu Pandang Tieng"]},
+ {id:"karimun",orcha:"Karimunjawa",name:"Karimunjawa",sub:"Jawa Tengah · pulau & laut jernih",ll:[110.43,-5.85],pulau:"jawa",scene:"kjw",bobot:{E:3,F:1,K:3,T:3},
+  tempat:["Pantai Tanjung Gelam","Pulau Menjangan Besar","Pulau Cemara Kecil","Bukit Love","Hutan Mangrove Karimunjawa","Pulau Geleang"]},
+ {id:"pacitan",name:"Pacitan",sub:"Jawa Timur · pantai karang & goa",ll:[111.09,-8.19],pulau:"jawa",scene:"pantai",bobot:{E:4,F:2,K:2,T:1},
+  tempat:["Pantai Klayar","Goa Gong","Pantai Banyu Tibo","Sungai Maron","Pantai Watu Karung","Goa Tabuhan","Pantai Srau"]},
+ {id:"malang",name:"Malang & Batu",sub:"Jawa Timur · kota dingin, taman, kampung warna",ll:[112.63,-7.98],pulau:"jawa",scene:"kota",bobot:{E:2,F:4,K:4,T:4},
+  tempat:["Museum Angkut","Jatim Park 2","Coban Rondo","Kampung Warna-Warni Jodipan","Batu Night Spectacular","Pantai Balekambang","Alun-alun Kota Batu"]},
+ {id:"bromo",orcha:"Bromo Tengger Semeru",name:"Bromo Tengger Semeru",sub:"Jawa Timur · matahari terbit di lautan pasir",ll:[112.95,-7.94],pulau:"jawa",scene:"gunung",bobot:{E:4,F:2,K:3,T:3},
+  tempat:["Penanjakan 1","Kawah Bromo","Bukit Teletubbies","Pasir Berbisik","Bukit Kingkong","Air Terjun Madakaripura","Ranu Pani"]},
+ {id:"tumpak",name:"Tumpak Sewu, Lumajang",sub:"Jawa Timur · tirai air terjun seribu",ll:[112.92,-8.23],pulau:"jawa",scene:"terjun",bobot:{E:4,F:1,K:1,T:1},
+  tempat:["Air Terjun Tumpak Sewu","Goa Tetes","Air Terjun Kapas Biru","Puncak B29 Argosari","Ranu Klakah","Pantai Watu Pecak"]},
+ {id:"banyuwangi",orcha:"Kawah Ijen",name:"Banyuwangi",sub:"Jawa Timur · api biru, savana, ujung timur Jawa",ll:[114.29,-8.22],pulau:"jawa",scene:"kawah",bobot:{E:4,F:2,K:3,T:2},
+  tempat:["Kawah Ijen","Taman Nasional Baluran","De Djawatan","Pulau Tabuhan","Pantai Pulau Merah","Teluk Hijau","Taman Nasional Alas Purwo","Pantai Plengkung (G-Land)"]},
+ {id:"bali",orcha:"Pantai Kuta Bali",name:"Bali",sub:"Bali · pura, sawah, dan pantai",ll:[115.19,-8.65],pulau:"bali",scene:"sawah",bobot:{E:2,F:4,K:4,T:4},
+  tempat:["Pura Tanah Lot","Sawah Terasering Tegalalang","Pura Ulun Danu Beratan","Pura Luhur Uluwatu","Pantai Melasti","Pantai Pandawa","Tirta Empul","Ubud"]},
+ {id:"penida",orcha:"Nusa Penida",name:"Nusa Penida",sub:"Bali · tebing & laut biru",ll:[115.53,-8.73],pulau:"bali",scene:"penida",bobot:{E:4,F:1,K:2,T:2},
+  tempat:["Kelingking Beach","Angel's Billabong","Broken Beach","Diamond Beach","Crystal Bay","Atuh Beach","Tembeling Forest"]},
+ {id:"lombok",orcha:"Gili Trawangan",name:"Lombok & Rinjani",sub:"NTB · gunung, danau kawah, Gili",ll:[116.46,-8.41],pulau:"ntb",scene:"lombok",bobot:{E:4,F:2,K:3,T:2},
+  tempat:["Gunung Rinjani","Danau Segara Anak","Gili Trawangan","Pantai Tanjung Aan","Bukit Merese","Air Terjun Tiu Kelep","Desa Sade","Pantai Pink"]},
+ {id:"komodo",orcha:"Labuan Bajo",name:"Labuan Bajo & Komodo",sub:"NTT · pulau naga & Padar",ll:[119.88,-8.49],pulau:"ntt",scene:"padar",photo:"bg.jpg",bobot:{E:4,F:2,K:3,T:3},
+  tempat:["Pulau Padar","Pulau Komodo","Pink Beach","Pulau Rinca","Manta Point","Pulau Kanawa","Gua Batu Cermin"]},
+ {id:"sumba",name:"Sumba",sub:"NTT · savana, kampung adat, laguna",ll:[120.26,-9.65],pulau:"ntt",scene:"savana",bobot:{E:4,F:3,K:2,T:1},
+  tempat:["Bukit Wairinding","Air Terjun Tanggedu","Pantai Walakiri","Danau Weekuri","Pantai Mandorak","Kampung Adat Ratenggaro","Air Terjun Lapopu"]},
+ {id:"derawan",orcha:"Kepulauan Derawan",name:"Kepulauan Derawan",sub:"Kalimantan Timur · penyu & danau ubur-ubur",ll:[118.25,2.28],pulau:"kalimantan",scene:"karang",bobot:{E:4,F:1,K:3,T:2},
+  tempat:["Pulau Derawan","Pulau Kakaban","Pulau Maratua","Pulau Sangalaki","Danau Labuan Cermin","Teluk Sulaiman"]},
+ {id:"puting",orcha:"Tanjung Puting",name:"Tanjung Puting",sub:"Kalimantan Tengah · orangutan & Sungai Sekonyer",ll:[111.95,-2.75],pulau:"kalimantan",scene:"sawah",bobot:{E:4,F:1,K:2,T:2},
+  tempat:["Camp Leakey","Pondok Tanggui","Tanjung Harapan","Sungai Sekonyer","Pesalat","Danau Burung"]},
+ {id:"bunaken",orcha:"Bunaken",name:"Bunaken & Manado",sub:"Sulawesi Utara · dinding karang & kuliner",ll:[124.76,1.62],pulau:"sulawesi",scene:"karang",bobot:{E:3,F:4,K:3,T:2},
+  tempat:["Taman Nasional Bunaken","Pulau Siladen","Pulau Manado Tua","Danau Linow","Bukit Kasih","Cagar Alam Tangkoko"]},
+ {id:"togean",name:"Kepulauan Togean",sub:"Sulawesi Tengah · teluk sunyi & ubur-ubur",ll:[121.90,-0.40],pulau:"sulawesi",scene:"pantai",bobot:{E:4,F:1,K:1,T:1},
+  tempat:["Pulau Kadidiri","Pulau Malenge","Danau Ubur-ubur Mariona","Pulau Una-Una","Desa Bajo Kabalutan"]},
+ {id:"wakatobi",orcha:"Wakatobi",name:"Wakatobi",sub:"Sulawesi Tenggara · surga penyelam",ll:[123.63,-5.31],pulau:"sulawesi",scene:"karang",bobot:{E:4,F:1,K:2,T:2},
+  tempat:["Pulau Wangi-Wangi","Pulau Hoga","Pulau Tomia","Pulau Kaledupa","Pulau Binongko","Pantai Sombu","Goa Kontamale"]},
+ {id:"toraja",name:"Tana Toraja",sub:"Sulawesi Selatan · budaya & negeri di atas awan",ll:[119.83,-2.97],pulau:"sulawesi",scene:"kota",bobot:{E:2,F:4,K:3,T:2},
+  tempat:["Kete Kesu","Londa","Lemo","Batutumonga","Negeri di Atas Awan Lolai","Bori Kalimbuang","Pallawa"]},
+ {id:"banda",orcha:"Banda Neira",name:"Banda Neira",sub:"Maluku · pulau rempah & benteng",ll:[129.90,-4.52],pulau:"maluku",scene:"banda",bobot:{E:3,F:4,K:2,T:1},
+  tempat:["Benteng Belgica","Gunung Api Banda","Pulau Hatta","Pulau Ai","Rumah Pengasingan Bung Hatta","Istana Mini","Pantai Lava Flow"]},
+ {id:"rajaampat",orcha:"Raja Ampat",name:"Raja Ampat",sub:"Papua Barat Daya · gugusan karst & laut terkaya",ll:[130.50,-0.55],pulau:"papua",scene:"karst",bobot:{E:4,F:2,K:2,T:2},
+  tempat:["Piaynemo","Wayag","Pulau Arborek","Pasir Timbul","Telaga Bintang","Kabui Bay","Manta Sandy","Desa Sawinggrai"]}
 ];
+
+/* ====== Katalog Orcha: apa yang BENAR-BENAR dilayani ======
+   Dulu 26 wilayah di atas adalah satu-satunya kebenaran halaman ini, dan itu
+   keliru di dua arah sekaligus: ia bisa menjanjikan tempat yang Orcha tidak
+   melayani, dan ia tidak pernah tahu destinasi baru yang ditambahkan admin.
+   Sekarang /api/find-your-journey/katalog yang menentukan.
+
+   Diambil SEKALI lalu disimpan. Kalau gagal — jaringan pameran buruk, server
+   sedang dirawat — halaman TETAP jalan dengan katalog bawaannya. Layar booth
+   tidak boleh mati karena satu permintaan HTTP gagal; itu aturan yang sama
+   dengan layar kasir yang wajib jalan tanpa jaringan. */
+let KATALOG={destinasi:[],paket:[]};
+
+/* Disimpan supaya kunjungan kedua di booth yang sama tidak menunggu jaringan
+   lagi. Kuncinya diberi versi: kalau bentuk datanya berubah, salinan lama
+   tidak boleh dibaca sebagai bentuk baru dan diam-diam kehilangan medan. */
+const KUNCI_KATALOG="orcha_fyj_katalog_v1";
+
+function pasangKatalog(k){
+  if(!k||!Array.isArray(k.destinasi))return false;
+  KATALOG=k;
+  const nama=k.destinasi.map(d=>(d.nama||"").toLowerCase());
+  for(const w of WILAYAH){
+    /* Pencocokan POTONGAN nama, bukan sama persis: Orcha menulis "Kawah Ijen
+       Banyuwangi" sementara peta menulis "Banyuwangi". Sama-persis akan
+       melaporkan nol kecocokan dan membuat seluruh katalog ini sia-sia. */
+    const kunci=(w.orcha||w.name).toLowerCase();
+    const i=nama.findIndex(n=>n.includes(kunci)||kunci.includes(n));
+    w.ada=i>=0;
+    /* Gambar katalog mengisi KARTU (w.kartu), bukan latar penuh layar
+       (w.photo). Keduanya sempat disatukan dan hasilnya salah: latar penuh
+       layar cuma punya satu berkas — foto Pulau Padar — jadi begitu belasan
+       wilayah punya gambar, halaman menampilkan tebing Padar di belakang
+       sambil menamainya "Nusa Penida" di keterangan foto. Satu nama kunci
+       untuk dua benda berbeda selalu berakhir begitu. */
+    if(i>=0&&k.destinasi[i].foto)w.kartu=k.destinasi[i].foto;
+    w.paket=(k.paket||[]).filter(pk=>cocokPaket(pk,w));
+  }
+  return true}
+
+/* Satu paket dianggap menuju sebuah wilayah bila NAMANYA atau salah satu
+   tempatnya menyebut wilayah itu. Dicocokkan dua arah karena keduanya terjadi:
+   "Open Trip Banyuwangi" menyebut wilayahnya di nama paket, sedangkan paket
+   Dieng menyebutnya lewat tempat ("Bukit Sikunir", "Kawah Sikidang"). */
+function cocokPaket(pk,w){
+  const teks=((pk.nama||"")+" "+(pk.tempat||[]).join(" ")).toLowerCase();
+  if(teks.includes(w.name.toLowerCase()))return true;
+  if(w.orcha&&teks.includes(w.orcha.toLowerCase()))return true;
+  return (w.tempat||[]).some(t=>teks.includes(t.toLowerCase()))}
+
+async function ambilKatalog(){
+  try{const c=JSON.parse(localStorage.getItem(KUNCI_KATALOG)||"null");if(c)pasangKatalog(c)}catch(_){}
+  try{
+    const r=await fetch("/api/find-your-journey/katalog",{headers:{Accept:"application/json"}});
+    if(!r.ok)return;
+    const k=await r.json();
+    if(pasangKatalog(k)){
+      try{localStorage.setItem(KUNCI_KATALOG,JSON.stringify(k))}catch(_){}
+      /* Rute disusun ulang: tanpa ini kunjungan pertama memakai penilaian
+         tanpa katalog, dan pengunjung melihat destinasi berubah di tengah
+         jalan begitu katalognya tiba. */
+      DEST=susunRute(ans);
+    }
+  }catch(_){}}
+
+/* Benih acak SATU KALI per kunjungan. Singgahan pertama dipilih sebelum ada
+   satu pun jawaban, jadi tanpa benih ia akan sama untuk semua orang — persis
+   keluhan yang melahirkan perubahan ini. Benihnya TIDAK diundi ulang tiap
+   pemanggilan: rutenya harus bisa disusun ulang persis sama saat orang menekan
+   tombol kembali, kalau tidak jejak di peta berubah di belakang punggungnya. */
+let benih=Math.floor(Math.random()*1e9);
+const acak=(id,i)=>{let h=(benih^(i*2654435761))>>>0;for(let k=0;k<id.length;k++)h=((h<<5)-h+id.charCodeAt(k))>>>0;return (h%1000)/1000};
+
+const bentang=(a,b)=>Math.hypot(a.ll[0]-b.ll[0],a.ll[1]-b.ll[1]);
+
+/* Kendaraan DIHITUNG dari pasangan wilayahnya, bukan ditulis di katalog:
+   wilayah yang sama bisa didatangi dari arah mana saja sekarang.
+   Mobil hanya di dalam Jawa — legPts() menggambar busur, dan busur antar-pulau
+   yang ditempuh "mobil" akan melintasi laut. */
+function viaKe(dari,ke){const d=bentang(dari,ke);
+  if(dari.pulau===ke.pulau&&dari.pulau==="jawa"&&d<4)return "car";
+  if(d<3.2)return "boat";
+  return "plane"}
+
+/* ====== Batas nyata: berapa lama, berapa anggaran ======
+   Lima pertanyaan kuis semuanya soal SELERA (E/F/K/T). Selera menentukan arah,
+   bukan kelayakan — dan halaman ini sempat mengantar keluarga berlibur dua
+   hari ke Raja Ampat. Dua pertanyaan di bawah menanyakan kendalanya.
+
+   SENGAJA tidak menanyakan bulan keberangkatan: formulir data diri sudah
+   menanyakannya ("Rencana trip"). Pertanyaan yang sama ditanyakan dua kali
+   membuat orang mengira jawabannya yang pertama tidak terbaca. */
+const BATAS = [
+  {k:"hari",t:"Punya waktu berapa lama?",o:[
+    ["1–2 hari",2],["3–4 hari",4],["5 hari atau lebih",9],["Belum tahu",0]]},
+  {k:"dana",t:"Perkiraan anggaran per orang?",o:[
+    ["Di bawah Rp 500 rb",500000],["Rp 500 rb – 1,5 jt",1500000],["Di atas Rp 1,5 jt",99000000],["Belum tahu",0]]}
+];
+/* 0 berarti "belum tahu" dan artinya TIDAK MENYARING — bukan nol hari dan
+   bukan nol rupiah. Memperlakukannya sebagai angka sungguhan akan menyaring
+   habis semua paket dan menampilkan layar kosong kepada orang yang paling
+   butuh saran. */
+let batas={hari:0,dana:0};
+
+/* Apakah sebuah wilayah muat dalam waktu yang dipunya.
+   Jarak lurus SAJA tidak cukup, dan itu terbukti: aturan pertama memakai
+   8 derajat untuk "1–2 hari", dan Tanjung Puting (5,3 derajat dari Jogja)
+   lolos — padahal ke sana berarti terbang ke Pangkalan Bun lalu naik klotok
+   berjam-jam. Yang menentukan bukan panjang garisnya, melainkan harus
+   menyeberang atau tidak.
+
+   1–2 hari : Jawa dan Bali saja. Itu yang benar-benar bisa ditempuh dari
+              booth di Jogja dan kembali.
+   3–4 hari : masih dibatasi jarak, supaya Raja Ampat tidak muncul.
+   >=5 hari : tanpa batas.
+   Belum tahu: tanpa batas — "belum tahu" bukan "sebentar". */
+function muatWaktu(w){
+  if(batas.hari<=0)return true;
+  if(batas.hari<=2)return w.pulau==="jawa"||w.pulau==="bali";
+  if(batas.hari<=4)return bentang(AWAL,w)<=20;
+  return true}
+
+const skorDari=a=>{const s={E:1,F:1,K:1,T:1};a.forEach(k=>{if(s[k]!==undefined)s[k]+=2});return s};
+const cocok=(w,s)=>w.bobot.E*s.E+w.bobot.F*s.F+w.bobot.K*s.K+w.bobot.T*s.T;
+
+/* Singgahan dipilih dengan DUA pertimbangan, dan keduanya perlu:
+   kecocokan dengan jawaban sejauh ini, DIKURANGI jarak dari singgahan
+   sebelumnya. Tanpa jarak, rutenya melompat Sabang → Wakatobi → Bandung dan
+   tidak terbaca sebagai perjalanan. Dengan jarak saja, ia cuma merayapi Jawa.
+   Jitter kecil memecah nilai seri — di singgahan pertama SEMUA nilai seri,
+   karena belum ada jawaban. */
+function pilihSinggah(skor,dipakai,dari,i){let juara=null,tinggi=-1e9;
+  for(const w of WILAYAH){if(dipakai.has(w.id))continue;
+    const n=cocok(w,skor)-bentang(dari,w)*1.1+acak(w.id,i)*6;
+    if(n>tinggi){tinggi=n;juara=w}}
+  return juara}
+
+/* Destinasi AKHIR dinilai dari kecocokan, bukan jarak: ini jawaban atas
+   pertanyaan yang dibawa orang ke booth.
+   DUA saringan dipasang lebih dulu, dan keduanya menyempitkan dengan sengaja:
+
+   1. Wilayah yang TIDAK ada di katalog Orcha dibuang. Menyebut tempat yang
+      tidak dilayani berarti staf booth tidak punya apa pun untuk
+      ditindaklanjuti — janji yang tidak bisa ditepati lebih buruk daripada
+      tidak menjanjikan apa-apa. Wilayah seperti itu masih boleh jadi
+      SINGGAHAN: singgahan cuma pemandangan di peta, bukan tawaran.
+   2. Wilayah di luar jangkauan waktu yang dipunya dibuang.
+
+   Kalau saringan menyisakan terlalu sedikit (katalog gagal diambil, atau
+   jawabannya "1–2 hari" sementara semua destinasi Orcha jauh), saringannya
+   DILEPAS bertahap. Layar kosong bukan jawaban; destinasi yang agak jauh
+   masih jauh lebih berguna daripada tidak ada rekomendasi sama sekali. */
+function pilihAkhir(skor,dipakai){
+  const sisa=WILAYAH.filter(w=>!dipakai.has(w.id));
+  const berkatalog=sisa.filter(w=>w.ada||(w.paket&&w.paket.length));
+  const terjangkau=berkatalog.filter(muatWaktu);
+  const calon=terjangkau.length>=2?terjangkau
+             :(berkatalog.length>=2?berkatalog
+             :(sisa.filter(muatWaktu).length>=2?sisa.filter(muatWaktu):sisa));
+  let juara=null,tinggi=-1e9;
+  for(const w of calon){
+    const n=cocok(w,skor)*10+acak(w.id,99);
+    if(n>tinggi){tinggi=n;juara=w}}
+  return juara||sisa[0]}
+
+/* Dua alternatif terbaik SESUDAH juaranya, dinilai dengan aturan yang sama.
+   Pengunjung yang diberi satu nama saja tidak punya pegangan untuk menilai
+   apakah namanya masuk akal; dua pembanding membuat rekomendasinya bisa
+   diuji sendiri, dan membuat staf booth punya bahan kalau yang pertama
+   ditolak. */
+function alternatifAkhir(skor,dipakai,juara){
+  return WILAYAH
+    .filter(w=>!dipakai.has(w.id)&&w.id!==(juara&&juara.id))
+    .filter(w=>(w.ada||(w.paket&&w.paket.length))&&muatWaktu(w))
+    .map(w=>({w,n:cocok(w,skor)*10+acak(w.id,99)}))
+    .sort((a,b)=>b.n-a.n).slice(0,2).map(x=>x.w)}
+
+/* Rute lengkap, FUNGSI MURNI dari jawaban + benih. Dipanggil ulang tiap kali
+   jawaban bertambah atau berkurang, dan hasilnya harus identik untuk masukan
+   yang sama — tombol kembali menggambar ulang jejaknya dari sini. */
+function susunRute(a){
+  const dipakai=new Set(),hasil=[{...AWAL}];let dari=AWAL;
+  for(let i=0;i<5;i++){
+    const w=pilihSinggah(skorDari(a.slice(0,i)),dipakai,dari,i);
+    dipakai.add(w.id);
+    hasil.push({...w,via:viaKe(dari,w)});
+    dari=w;
+  }
+  hasil.push(null); /* layar isi data: peta Indonesia utuh */
+  const akhir=pilihAkhir(skorDari(a),dipakai);
+  hasil.push({...akhir,via:viaKe(dari,akhir)});
+  return hasil}
+
+let DEST=susunRute([]);
+
 const SC={
+ /* Sepuluh adegan GENERIK menurut JENIS tempatnya, dipakai bersama oleh 25
+    wilayah. Gambar tangan satu-satu untuk tiap wilayah tidak dikerjakan dengan
+    sengaja: 25 ilustrasi berarti 25 kali kesempatan salah gambar, dan kartunya
+    cuma tampil ±4 detik selebar 230px. Yang perlu dikenali orang dari kartu itu
+    JENIS tempatnya — pantai, kawah, air terjun — bukan tebing tertentu.
+    Wilayah yang sudah punya gambar khas (jogja, kjw, bwi, penida, lombok,
+    banda, padar) tetap memakainya. */
+ pantai:`<rect width="300" height="200" fill="#bfe8f2"/><circle cx="246" cy="44" r="24" fill="#fbe3b0"/><path d="M0 108 H300 V200 H0Z" fill="#2B9EA0"/><path d="M0 128 Q150 112 300 132 V200 H0Z" fill="#7fd6cf"/><path d="M0 156 Q150 140 300 160 V200 H0Z" fill="#fbf1de"/><g fill="#2E4A3F"><path d="M56 160 Q52 120 44 96" stroke="#7a5a3a" stroke-width="7" fill="none"/><path d="M44 96 q-34 -4 -50 16 q26 -12 50 -16z"/><path d="M44 96 q34 -6 50 12 q-26 -8 -50 -12z"/><path d="M44 96 q-8 -26 -34 -32 q22 10 34 32z"/><path d="M44 96 q18 -24 40 -22 q-24 4 -40 22z"/></g><ellipse cx="210" cy="172" rx="30" ry="7" fill="#e2b864"/>`,
+ karst:`<rect width="300" height="200" fill="#cfe7ee"/><circle cx="52" cy="40" r="20" fill="#fbe3b0"/><path d="M0 104 H300 V200 H0Z" fill="#2B9EA0"/><g fill="#2E4A3F"><path d="M40 104 q10 -46 30 -46 q20 0 30 46Z"/><path d="M110 104 q14 -62 38 -62 q24 0 38 62Z"/><path d="M196 104 q10 -40 26 -40 q16 0 26 40Z"/><path d="M262 104 q8 -28 20 -28 q12 0 18 28Z"/></g><g fill="#6f8f8a"><path d="M118 104 q12 -48 30 -50 q-8 16 -10 50Z"/><path d="M48 104 q8 -34 22 -36 q-6 12 -8 36Z"/></g><path d="M0 128 Q150 114 300 132 V200 H0Z" fill="#7fd6cf" opacity=".75"/>`,
+ gunung:`<rect width="300" height="200" fill="#f6c27a"/><circle cx="238" cy="48" r="22" fill="#fbe3b0"/><path d="M0 200 L92 66 Q100 54 108 66 L200 200Z" fill="#2E4A3F"/><path d="M92 66 Q100 54 108 66 L124 90 Q100 80 76 90Z" fill="#6f8f8a"/><path d="M160 200 L230 104 Q236 96 242 104 L300 200Z" fill="#2E4A3F" opacity=".75"/><g fill="#fbf4ea" opacity=".85"><circle cx="100" cy="44" r="9"/><circle cx="112" cy="32" r="7"/><circle cx="88" cy="32" r="6"/></g><rect y="176" width="300" height="24" fill="#e9a15a"/>`,
+ kawah:`<rect width="300" height="200" fill="#cfe7ee"/><path d="M0 200 L70 78 Q78 66 86 78 L150 200Z" fill="#6f8f8a"/><path d="M112 200 L196 60 Q206 46 216 60 L300 200Z" fill="#2E4A3F"/><ellipse cx="206" cy="78" rx="46" ry="16" fill="#7fd6cf"/><ellipse cx="206" cy="76" rx="34" ry="10" fill="#2B9EA0"/><g fill="#fbf4ea" opacity=".8"><circle cx="206" cy="48" r="10"/><circle cx="222" cy="36" r="8"/><circle cx="190" cy="36" r="7"/></g><rect y="180" width="300" height="20" fill="#2E4A3F" opacity=".8"/>`,
+ terjun:`<rect width="300" height="200" fill="#cfe7ee"/><path d="M0 0 H104 V200 H0Z" fill="#2E4A3F"/><path d="M196 0 H300 V200 H196Z" fill="#2E4A3F"/><g fill="#6f8f8a"><path d="M84 0 H104 V200 H84Z"/><path d="M196 0 H216 V200 H196Z"/></g><g fill="#fbf4ea"><rect x="112" y="26" width="18" height="140" rx="9"/><rect x="138" y="18" width="22" height="150" rx="11"/><rect x="168" y="30" width="16" height="136" rx="8"/></g><ellipse cx="150" cy="176" rx="66" ry="18" fill="#7fd6cf"/><ellipse cx="150" cy="178" rx="40" ry="10" fill="#2B9EA0"/>`,
+ danau:`<rect width="300" height="200" fill="#cfe7ee"/><circle cx="62" cy="40" r="22" fill="#fbe3b0"/><path d="M0 110 L68 58 L120 110Z" fill="#6f8f8a"/><path d="M80 110 L164 44 L248 110Z" fill="#2E4A3F"/><path d="M210 110 L262 68 L300 110Z" fill="#6f8f8a"/><rect y="110" width="300" height="90" fill="#2B9EA0"/><path d="M0 132 Q150 118 300 136 V200 H0Z" fill="#7fd6cf" opacity=".7"/><g stroke="#fbf4ea" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M40 152 h30"/><path d="M96 168 h40"/><path d="M196 150 h34"/></g>`,
+ savana:`<rect width="300" height="200" fill="#f6c27a"/><circle cx="56" cy="44" r="24" fill="#fbe3b0"/><path d="M0 120 L80 84 L160 120Z" fill="#6f8f8a" opacity=".7"/><rect y="118" width="300" height="82" fill="#e2b864"/><path d="M0 142 Q150 128 300 148 V200 H0Z" fill="#d1a24c"/><g fill="#2E4A3F"><rect x="214" y="104" width="6" height="42"/><ellipse cx="217" cy="100" rx="38" ry="13"/><path d="M96 150 q6 -16 16 -16 q4 -12 12 -4 q10 -6 12 6 l-2 14Z"/><path d="M112 150 l-3 10 M128 150 l3 10" stroke="#2E4A3F" stroke-width="3"/></g>`,
+ kota:`<rect width="300" height="200" fill="#f6c27a"/><circle cx="56" cy="52" r="26" fill="#fbe3b0"/><rect y="150" width="300" height="50" fill="#e9a15a"/><g fill="#2E4A3F"><rect x="16" y="94" width="48" height="56" rx="3"/><rect x="72" y="70" width="40" height="80" rx="3"/><rect x="194" y="86" width="44" height="64" rx="3"/><rect x="246" y="106" width="42" height="44" rx="3"/><path d="M122 150 V96 L150 72 L178 96 V150Z"/></g><g fill="#fbe3b0" opacity=".9"><rect x="26" y="104" width="10" height="12"/><rect x="44" y="104" width="10" height="12"/><rect x="82" y="84" width="10" height="12"/><rect x="92" y="106" width="10" height="12"/><rect x="204" y="100" width="10" height="12"/><rect x="256" y="118" width="10" height="12"/><rect x="142" y="106" width="16" height="22" rx="8"/></g><rect y="186" width="300" height="14" fill="#2E4A3F" opacity=".85"/>`,
+ sawah:`<rect width="300" height="200" fill="#cfe7ee"/><circle cx="238" cy="42" r="22" fill="#fbe3b0"/><path d="M0 88 L70 48 L140 88Z" fill="#6f8f8a" opacity=".75"/><g fill="#7fd6cf"><path d="M0 92 Q150 80 300 96 V116 H0Z"/></g><g fill="#2E4A3F" opacity=".82"><path d="M0 116 Q150 104 300 120 V138 H0Z"/><path d="M0 142 Q150 128 300 146 V164 H0Z"/><path d="M0 168 Q150 154 300 172 V200 H0Z"/></g><g fill="#6f8f8a"><path d="M0 130 Q150 118 300 134 V140 H0Z"/><path d="M0 156 Q150 142 300 160 V166 H0Z"/></g><g fill="#fbf4ea"><path d="M244 96 l16 -14 l16 14 v8 h-32z"/></g>`,
+ karang:`<rect width="300" height="200" fill="#2B9EA0"/><path d="M0 0 H300 V54 Q150 72 0 50Z" fill="#7fd6cf"/><g fill="#F1A139"><path d="M46 200 q-6 -44 8 -58 q-4 -22 10 -26 q10 16 4 30 q12 -10 16 4 q-10 10 -12 50Z"/></g><g fill="#fbf1de"><path d="M224 200 q-8 -36 4 -50 q-6 -18 8 -22 q8 14 2 26 q12 -8 14 6 q-10 8 -10 40Z"/></g><g fill="#2E4A3F" opacity=".45"><ellipse cx="150" cy="186" rx="150" ry="22"/></g><g fill="#fbf4ea"><path d="M126 96 q18 -14 36 0 q-18 14 -36 0z"/><path d="M126 96 l-12 -8 v16z"/><circle cx="152" cy="93" r="2.5" fill="#2E4A3F"/><path d="M186 128 q14 -11 28 0 q-14 11 -28 0z"/><path d="M186 128 l-10 -6 v12z"/></g>`,
  // Yogyakarta = Tugu Pal Putih. Sebelumnya di sini gambar senja berpohon
  // cemara yang dipakai bersama kota lain: ia tidak menyebut Jogja sama
  // sekali, padahal kartunya muncul tepat saat orang memilih titik
@@ -367,7 +705,7 @@ const SC={
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let step=0,ans=[],resetT=null,db=null,canAdmin=false,leads=[];
+let step=0,ans=[],tempatPilihan="",resetT=null,db=null,canAdmin=false,leads=[];
 
 /* ====== Peta & kamera ====== */
 const svg=$("map"),K=100,PT=([lo,la])=>[(lo-92)*K,(8-la)*K];
@@ -438,12 +776,24 @@ function pins(n){$("pins").innerHTML=DEST.map((d,i)=>{if(!d||i>n)return"";const 
    lompat langsung (tombol kembali / reset). Hanya menulis kalau layar kuis yang
    sedang tampil DAN destinasinya memang milik pertanyaan yang sedang dijawab;
    kalau tidak, judulnya milik langkah lain dan menimpanya justru menyesatkan. */
-function judulTiba(i){const d=DEST[i];
-  if(!d||!$("q").classList.contains("show")||i!==step+1)return;
-  $("qn").textContent=`Titik singgah ${i} dari ${Q.length} · ${d.name}`}
-function card(i){const d=DEST[i];const c=$("card");c.classList.remove("on");if(!d||i===7)return;
-  $("cscene").innerHTML=d.photo?`<img src="${d.photo}" alt="${esc(d.name)}" style="display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px">`:`<svg viewBox="0 0 300 200">${SC[d.scene]}</svg>`;$("cname").textContent=d.name;$("csub").textContent=d.sub;
-  $("cstamp").innerHTML=i?"Stop<br>"+i:"Start";judulTiba(i);requestAnimationFrame(()=>c.classList.add("on"))}
+function judulTiba(i){const d=DEST[i];if(!d)return;
+  if($("q").classList.contains("show")&&i===step+1){
+    $("qn").textContent=`Titik singgah ${i} dari ${Q.length} · ${d.name}`;return}
+  /* Destinasi terakhir: namanya DAN daftar tempatnya baru terbit saat mendarat.
+     Menampilkan daftarnya lebih awal membocorkan tujuannya sebelum orca sampai
+     — cacat yang sama dengan nama kota yang dulu muncul 3 ms sesudah klik. */
+  if($("pilih").classList.contains("show")&&i===7){
+    $("pn").textContent=`Destinasi untukmu · ${d.name}`;
+    $("pt").textContent="Mau ke mana dulu?";
+    $("popts").innerHTML=(d.tempat||[]).map((t,i)=>`<button class="opt" data-t="${esc(t)}"><span class="dot">${i+1}</span>${esc(t)}</button>`).join("")}}
+/* Kartu pos sekarang terbit di destinasi TERAKHIR juga (dulu i===7 ditolak,
+   karena di situ selalu Pulau Padar dan tempatnya diisi foto bg.jpg). Dengan
+   destinasi akhir yang berubah-ubah, menolak kartu di sana berarti satu-satunya
+   wilayah yang paling perlu dikenali justru tak pernah bernama. */
+function card(i){const d=DEST[i];const c=$("card");c.classList.remove("on");if(!d)return;
+  const gbr=d.kartu||d.photo;
+  $("cscene").innerHTML=gbr?`<img src="${gbr}" alt="${esc(d.name)}" style="display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px">`:`<svg viewBox="0 0 300 200">${SC[d.scene]}</svg>`;$("cname").textContent=d.name;$("csub").textContent=d.sub;
+  $("cstamp").innerHTML=i===7?"Finish":i?"Stop<br>"+i:"Start";judulTiba(i);requestAnimationFrame(()=>c.classList.add("on"))}
 function lastDest(n){for(let i=n;i>=0;i--)if(DEST[i])return i;return 0}
 /* pindah ke layar n: zoom out → kendaraan jalan → zoom in → kartu pos */
 let at=0;
@@ -465,7 +815,19 @@ async function run(n){const my=++token,from=at;at=n;vehParkir=true;$("card").cla
       setTrail(base+pathD(pts.slice(0,k+1)));apply();t<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
   if(my!==token)return;vehParkir=true;pins(n);
   if(!await tween(focus(d.ll),1100))return;
-  if(n===7){$("photo").classList.add("on");$("credit").textContent="Foto: Pulau Padar, Labuan Bajo · Orcha Journey"}else card(n);
+  /* Foto latar hanya untuk wilayah yang memang punya fotonya. Dulu baris ini
+     selalu menyalakannya di singgahan ke-7 dengan keterangan "Pulau Padar" —
+     dengan destinasi akhir yang berubah-ubah, itu berarti foto Labuan Bajo
+     dipasang di bawah nama Raja Ampat. */
+  /* Kredit fotonya DITURUNKAN dari destinasi, tidak lagi diketik.
+     Dulu hanya Labuan Bajo yang punya foto, jadi menuliskan "Pulau Padar,
+     Labuan Bajo" apa adanya masih benar. Sejak foto diambil dari katalog
+     Orcha, belasan wilayah punya fotonya sendiri — dan kalimat yang dipatok
+     itu menyebut Labuan Bajo di bawah foto Dieng. Keterangan foto yang salah
+     lebih buruk daripada tidak ada keterangan: ia menamai tempat yang keliru
+     kepada orang yang sedang memutuskan mau ke mana. */
+  if(d.photo){$("photo").classList.add("on");$("credit").textContent=`Foto: ${d.name} · Orcha Journey`}
+  card(n);
 }
 addEventListener("resize",()=>{apply()});
 
@@ -482,7 +844,14 @@ $("minat").innerHTML=MINAT.map(v=>chip("minat","checkbox",v)).join("");
 $("kapan").innerHTML=KAPAN.map(v=>chip("kapan","radio",v)).join("");
 $("korporat").innerHTML=KORP.map(v=>chip("korporat","radio",v)).join("");
 
-function renderQ(){const q=Q[step];
+/* Rute disusun ULANG dari seluruh jawaban, bukan ditambal satu singgahan.
+   susunRute() fungsi murni, jadi singgahan yang sudah dilewati keluar sama
+   persis selama jawaban sebelumnya tidak berubah — dan kalau orang menekan
+   kembali lalu MENGUBAH jawabannya, singgahan sesudahnya ikut berubah. Itu
+   yang membuat jawabannya terasa menentukan. */
+function segarkanRute(){DEST=susunRute(ans)}
+
+function renderQ(){const q=Q[step];segarkanRute();
   /* Nama tujuan BELUM ditulis di sini. Sebelumnya baris ini langsung
      menyebutnya, dan terukur ia muncul 3 milidetik sesudah tombol ditekan —
      sementara pesawatnya baru mulai terbang dan baru mendarat 3,7 detik
@@ -493,10 +862,44 @@ function renderQ(){const q=Q[step];
   $("opts").innerHTML=q.o.map((o,i)=>`<button class="opt" data-k="${o[1]}"><span class="dot">${"ABCD"[i]}</span>${esc(o[0])}</button>`).join("");
   show("q");stage(step+1)}
 $("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;ans[step]=b.dataset.k;step++;
-  if(step<Q.length)renderQ();else{show("form");stage(6)}});
+  if(step<Q.length)renderQ();else renderBatas(0)});
+
+/* Dua pertanyaan kendala, SESUDAH kuis selera dan SEBELUM destinasi akhir
+   dipilih — urutannya menentukan. Ditanyakan sesudah layar hasil, jawabannya
+   tidak bisa lagi mengubah apa pun; ditanyakan di awal, ia terbaca sebagai
+   formulir dan bukan perjalanan.
+   Peta sengaja DIAM di sini (tidak memanggil stage): orca sudah di singgahan
+   terakhir dan belum berangkat ke tujuan akhir. Menerbangkannya sekarang
+   berarti pengunjung menjawab pertanyaan sambil melihat tempat yang belum
+   diputuskan. */
+let langkahBatas=0;
+function renderBatas(i){langkahBatas=i;const b=BATAS[i];
+  $("bn").textContent=`Dua pertanyaan terakhir · ${i+1} dari ${BATAS.length}`;
+  $("bt").textContent=b.t;
+  $("bopts").innerHTML=b.o.map((o,j)=>`<button class="opt" data-v="${o[1]}"><span class="dot">${"ABCD"[j]}</span>${esc(o[0])}</button>`).join("");
+  show("batas")}
+$("bopts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;
+  batas[BATAS[langkahBatas].k]=Number(b.dataset.v);
+  if(langkahBatas+1<BATAS.length)renderBatas(langkahBatas+1);else renderPilih()});
+$("bback").onclick=()=>{if(langkahBatas>0)renderBatas(langkahBatas-1);else{step=Q.length-1;renderQ()}};
+
+/* Layar pilih tempat. Dibuka SEBELUM formulir supaya pilihannya ikut terkirim
+   sekali jalan bersama data pesertanya — kalau diletakkan sesudah layar hasil,
+   pengunjung booth sudah pergi begitu vouchernya keluar dan kolomnya kosong. */
+function renderPilih(){segarkanRute();
+  $("pn").textContent="Menuju destinasi terakhir…";
+  $("pt").textContent="Orca sedang mengantarmu ke sana";
+  $("popts").innerHTML="";
+  show("pilih");stage(7)}
+$("popts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;
+  tempatPilihan=b.dataset.t;show("form");stage(6)});
+/* Kembali dari layar pilih tempat masuk ke pertanyaan kendala TERAKHIR, bukan
+   melompat ke kuis selera. Melompatinya berarti jawaban anggaran tidak bisa
+   diperbaiki tanpa mengulang seluruh kuis. */
+$("pback").onclick=()=>renderBatas(BATAS.length-1);
 $("go").onclick=()=>{step=0;ans=[];renderQ()};
 $("back").onclick=()=>{if(step>0){step--;renderQ()}else{show("start");stage(0)}};
-$("back2").onclick=()=>{step=Q.length-1;renderQ()};
+$("back2").onclick=()=>renderPilih();
 
 function persona(){const c={E:0,F:0,K:0,T:0};ans.forEach(k=>c[k]++);
   if(document.querySelector('[name=korporat]:checked')?.value===KORP[0])c.T+=1;
@@ -514,7 +917,8 @@ $("lead").addEventListener("submit",async e=>{
   const rec={createdAt:new Date().toISOString(),nama,wa,email,instansi:$("instansi").value.trim(),jabatan:$("jabatan").value.trim(),
     minat:[...document.querySelectorAll('[name=minat]:checked')].map(x=>x.value),
     rencana:document.querySelector('[name=kapan]:checked')?.value||"",gathering:document.querySelector('[name=korporat]:checked')?.value||"",
-    tipe:P[k].name,jawaban:ans.join(""),voucher:c};
+    tipe:P[k].name,jawaban:ans.join(""),
+    wilayah:DEST[7]?.name||"",tempat:tempatPilihan,voucher:c};
   $("kirim").disabled=true;let saved=false;
   try{await kirimKeOrcha(rec);saved=true}
   catch(x){try{await new Promise(r=>setTimeout(r,600+Math.random()*600));await kirimKeOrcha(rec);saved=true}catch(y){}}
@@ -551,17 +955,96 @@ async function kirimKeOrcha(rec){
 
 function showResult(k,c,saved){const p=P[k];
   $("rname").textContent=p.name;$("rtitle").textContent=p.title;$("rdesc").textContent=p.desc;$("rrec").textContent=p.rec;
+  const w=DEST[7];
+  $("rdest").textContent=w?(tempatPilihan?`${w.name} — mulai dari ${tempatPilihan}`:w.name):"—";
+  isiAlasan(w,k);isiPaket(w);isiAlternatif(w);
   $("rvname").textContent=VOUCHER;$("rcode").textContent=c;
   $("rimg").src=p.img;$("rimg").alt="Maskot orca, tipe "+p.title;$("rmascot").classList.toggle("flip",p.flip);
   $("rsave").textContent=saved?"Terima kasih! Tim Orcha akan menghubungimu lewat WhatsApp.":"Data tersimpan sementara di perangkat ini; staf akan menyinkronkannya.";
   show("result");stage(7);
-  let t=50;clearInterval(resetT);$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;
+  /* 90 detik, bukan 50. Dulu layar ini cuma menyebut tipe pelancong dan 50
+     detik berlebih. Sekarang ia memuat destinasi, alasannya, satu paket
+     berharga, dua alternatif, dan voucher — dan 50 detik tidak cukup untuk
+     membacanya, apalagi memotretnya sebelum layarnya bersih sendiri. */
+  let t=90;clearInterval(resetT);$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;
   resetT=setInterval(()=>{t--;$("timer").textContent=`Kembali otomatis dalam ${t} dtk`;if(t<=0)reset()},1000)}
-function reset(){clearInterval(resetT);$("lead").reset();step=0;ans=[];$("credit").textContent="Orcha Journey · Tour & Travel Yogyakarta";show("start");stage(0)}
+/* ====== Kenapa ke sana, paket apa, dan apa alternatifnya ======
+   Tiga keterangan ini menutup lubang yang sama: halaman menyebut sebuah nama
+   lalu diam. Di booth, pertanyaan pertama sesudah "Bromo" selalu "kenapa?",
+   dan pertanyaan keduanya "terus saya beli apa?". Keduanya dijawab staf
+   dengan menebak, padahal jawabannya ada di halaman ini. */
+
+const ALASAN={
+  E:"mencari pemandangan dan petualangan baru",
+  F:"memburu makanan khas dan suasana budayanya",
+  K:"ingin tempat yang nyaman untuk semua umur",
+  T:"butuh tempat luas untuk kegiatan bersama"
+};
+const LAMA_TEKS={2:"waktunya 1–2 hari",4:"waktunya 3–4 hari",9:"waktunya 5 hari atau lebih"};
+
+/* Alasannya DIRANGKAI dari jawaban yang benar-benar diberikan, bukan dipilih
+   dari daftar kalimat jadi. Kalimat jadi akan menyebut hal yang tidak pernah
+   dijawab pengunjung, dan satu saja yang meleset membuat seluruh halaman
+   terbaca sebagai tebakan. */
+function isiAlasan(w,k){
+  if(!w){$("rwhy-baris").hidden=true;return}
+  const bagian=[ALASAN[k]];
+  if(batas.hari>0&&LAMA_TEKS[batas.hari])bagian.push(LAMA_TEKS[batas.hari]);
+  const sub=(w.sub||"").split("·").pop().trim();
+  $("rwhy").textContent=`Kamu ${bagian.join(", ")}. ${w.name} ${sub?"— "+sub+" —":""} paling mendekatinya.`.replace(/\s+/g," ");
+  $("rwhy-baris").hidden=false}
+
+const rupiah=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
+
+/* Paket NYATA, bukan kalimat pemasaran. Disaring menurut anggaran dan waktu
+   yang baru saja dijawab; yang termurah lebih dulu karena harga adalah hal
+   pertama yang ditanyakan di booth.
+   Kalau tidak ada paket tetap ke sana, itu DIKATAKAN apa adanya beserta jalan
+   keluarnya. Diam di baris ini membuat pengunjung mengira paketnya ada dan
+   ia yang tidak menemukannya. */
+function isiPaket(w){
+  const el=$("rpaket");
+  if(!w){$("rpaket-baris").hidden=true;return}
+  $("rpaket-baris").hidden=false;
+  const muat=(w.paket||[]).filter(pk=>
+    (batas.dana<=0||!pk.harga||pk.harga<=batas.dana)&&
+    (batas.hari<=0||!pk.hari||pk.hari<=batas.hari));
+  const pilih=(muat.length?muat:(w.paket||[]))[0];
+  if(!pilih){
+    el.textContent=`Belum ada paket tetap ke ${w.name}. Orcha bisa menyusunkannya sebagai private trip — tunjukkan layar ini ke staf booth.`;
+    return}
+  const hemat=muat.length?"":" · di atas anggaranmu, tapi yang terdekat";
+  el.innerHTML=`<a href="${esc(pilih.tautan)}" target="_blank" rel="noopener">${esc(pilih.nama)}</a> · ${esc(pilih.durasi||"")} · mulai ${rupiah(pilih.harga)}${esc(hemat)}`}
+
+/* Dua pembanding. Tanpa ini rekomendasinya tidak bisa dinilai pengunjung
+   sendiri, dan staf tidak punya apa pun untuk ditawarkan kalau yang pertama
+   ditolak. */
+function isiAlternatif(w){
+  const dipakai=new Set(DEST.filter(Boolean).map(d=>d.id));
+  const alt=alternatifAkhir(skorDari(ans),dipakai,w);
+  if(!alt.length){$("ralt-baris").hidden=true;return}
+  $("ralt-baris").hidden=false;
+  $("ralt").textContent=alt.map(x=>x.name).join(" atau ")}
+
+/* Benih DIUNDI ULANG tiap peserta. Tanpa ini pengunjung kedua di booth yang
+   sama melihat singgahan pertama yang persis sama dengan pengunjung pertama,
+   dan rutenya kembali terasa seperti film yang diputar ulang. */
+function reset(){clearInterval(resetT);$("lead").reset();step=0;ans=[];tempatPilihan="";
+  /* Kendala IKUT dibersihkan. Tertinggal, peserta berikutnya di booth yang
+     sama menjawab "belum tahu" tapi tetap disaring oleh anggaran orang
+     sebelumnya — dan tidak ada yang bisa melihat kenapa. */
+  batas={hari:0,dana:0};langkahBatas=0;
+  benih=Math.floor(Math.random()*1e9);DEST=susunRute([]);
+  $("credit").textContent="Orcha Journey · Tour & Travel Yogyakarta";show("start");stage(0)}
 $("again").onclick=reset;
 
 /* ====== Admin: data peserta ====== */
-const COLS=[["createdAt","Waktu"],["nama","Nama"],["wa","WhatsApp"],["email","Email"],["instansi","Instansi"],["jabatan","Jabatan"],["tipe","Tipe"],["minat","Minat"],["rencana","Rencana trip"],["gathering","Gathering kantor"],["voucher","Voucher"]];
+/* Wilayah & tempat IKUT. Keduanya sudah dikirim ke server sejak katalog
+   destinasi ada, tapi tabel di layar booth ini tidak memuatnya — jadi staf
+   yang membuka "Lihat data peserta" di tablet tidak bisa melihat jawaban yang
+   baru saja diberikan pengunjung di depannya. Datanya aman, cuma tak terlihat
+   di tempat yang paling berguna. */
+const COLS=[["createdAt","Waktu"],["nama","Nama"],["wa","WhatsApp"],["email","Email"],["instansi","Instansi"],["jabatan","Jabatan"],["tipe","Tipe"],["wilayah","Wilayah"],["tempat","Tempat"],["minat","Minat"],["rencana","Rencana trip"],["gathering","Gathering kantor"],["voucher","Voucher"]];
 const fmt=iso=>{try{return new Date(iso).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(_){return iso}};
 const val=(r,k)=>Array.isArray(r[k])?r[k].join("; "):(r[k]??"");
 function renderAdmin(){const n=leads.length,corp=leads.filter(r=>r.gathering===KORP[0]).length,soon=leads.filter(r=>r.rencana===KAPAN[0]).length;
@@ -594,6 +1077,10 @@ $("dl").onclick=async()=>{try{const d=await claude.use("downloads");if(!d)throw 
 })();
 /* awal: dari peta utuh zoom ke Yogyakarta */
 cam=overview();apply();setTimeout(()=>{route(0);go(0)},500);
+/* Katalog diambil TANPA ditunggu. Menunggunya berarti layar pembuka diam
+   sampai jaringan pameran menjawab — dan kalau tidak pernah menjawab, booth
+   tidak bisa dipakai sama sekali. */
+ambilKatalog();
 }
 </script>
 </body>

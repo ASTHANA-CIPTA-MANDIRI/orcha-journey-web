@@ -57,5 +57,14 @@ class AppServiceProvider extends ServiceProvider
          | apa-apa yang salah.
          */
         RateLimiter::for('fyj-simpan', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+
+        /*
+         | Katalog Find Your Journey. Hanya BACA, dan isinya memang sudah
+         | terbuka di situs — tapi halaman booth mengambilnya sekali lalu
+         | menyimpannya di localStorage, jadi lalu lintas wajarnya sangat
+         | kecil. Batas longgar supaya beberapa tablet di satu pameran
+         | (satu IP lewat wifi yang sama) tidak saling menghabiskan jatah.
+         */
+        RateLimiter::for('fyj-katalog', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
     }
 }

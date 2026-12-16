@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Blog\ArtikelController;
 use App\Http\Controllers\Api\Blog\KategoriArtikelController;
 use App\Http\Controllers\Api\Etalase\EtalaseController;
 use App\Http\Controllers\Api\Etalase\ProvinsiController;
+use App\Http\Controllers\Api\FindYourJourney\KatalogController;
 use App\Http\Controllers\Api\FindYourJourney\PesertaController;
 use App\Http\Controllers\Api\Kontak\PesanController;
 use App\Http\Controllers\Api\OpenTrip\AngsuranController;
@@ -68,6 +69,15 @@ use Illuminate\Support\Facades\Route;
 */
 Route::post('/find-your-journey/peserta', [PesertaController::class, 'simpan'])
     ->middleware('throttle:fyj-simpan');
+
+/*
+| Katalog destinasi & paket untuk halaman yang sama. Terbuka karena isinya
+| sudah terbuka: nama destinasi, fotonya, dan paket yang berstatus tayang
+| beserta harganya — semuanya sudah tampil di situs untuk umum. Yang TIDAK
+| ada di sini data peserta; membacanya tetap lewat jalur berkunci di bawah.
+*/
+Route::get('/find-your-journey/katalog', KatalogController::class)
+    ->middleware('throttle:fyj-katalog');
 
 Route::prefix('v1')
     ->middleware(['kunci.orcha', 'throttle:120,1'])

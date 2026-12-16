@@ -168,3 +168,72 @@ test('angka ringkasan tidak ikut tersaring', function () use ($kiriman) {
     expect($r->json('meta.total_peserta'))->toBe(2);
     expect($r->json('meta.prospek_gathering'))->toBe(1);
 });
+
+test('destinasi akhir dan tempat pilihan peserta ikut tersimpan', function () use ($kiriman) {
+    /*
+     | Sejak rute kuisnya diturunkan dari jawaban, destinasi akhir berbeda-beda
+     | dan peserta memilih sendiri tempat mana yang ingin ia datangi lebih dulu.
+     | Itulah keterangan paling berguna yang dibawa pulang dari pameran: bukan
+     | "tipe pelancong", melainkan "orang ini mau ke Kawah Ijen".
+     |
+     | Kalau kedua kolom ini tidak ikut tersimpan, halamannya tetap terlihat
+     | bekerja — pengunjung memilih, layar hasil menyebutkan pilihannya — dan
+     | yang hilang baru ketahuan berminggu-minggu kemudian saat staf membuka
+     | daftar peserta dan menemukan kolomnya kosong semua.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + [
+        'wilayah' => 'Banyuwangi',
+        'tempat' => 'Kawah Ijen',
+    ])->assertCreated();
+
+    $p = Peserta::firstOrFail();
+
+    expect($p->wilayah)->toBe('Banyuwangi');
+    expect($p->tempat)->toBe('Kawah Ijen');
+});
+
+test('peserta tetap tersimpan walau belum sempat memilih tempat', function () use ($kiriman) {
+    /*
+     | Pengunjung booth bisa berhenti di tengah: memilih wilayahnya sudah
+     | otomatis, tapi tempatnya tidak. Data peserta lebih berharga daripada
+     | kelengkapan satu kolom — menolak kirimannya berarti kehilangan nama dan
+     | nomor WhatsApp-nya sekaligus.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + ['wilayah' => 'Raja Ampat'])
+        ->assertCreated();
+
+    $p = Peserta::firstOrFail();
+
+    expect($p->wilayah)->toBe('Raja Ampat');
+    expect($p->tempat)->toBeNull();
+});
+
+test('nama tempat yang kepanjangan ditolak, bukan dipotong diam-diam', function () use ($kiriman) {
+    /*
+     | Kolomnya 120 karakter. Tanpa aturan panjang di validator, MySQL dalam
+     | mode longgar memotongnya tanpa bersuara — dan nama tempat yang terpotong
+     | lebih menyesatkan daripada kolom kosong saat staf menelepon.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + [
+        'tempat' => str_repeat('a', 121),
+    ])->assertStatus(422)->assertJsonValidationErrors('tempat');
+
+    expect(Peserta::count())->toBe(0);
+});
+
+test('destinasi pilihan ikut terbaca daftar peserta di lemon', function () use ($kiriman) {
+    /*
+     | Disimpan tapi tidak dikirim ke daftar admin sama saja dengan tidak
+     | disimpan: tidak ada layar lain yang membaca tabel ini. Daftar peserta di
+     | lemon membacanya LEWAT jalur ini, dan jalur ini menyebut kolomnya satu
+     | per satu — kolom baru tidak ikut dengan sendirinya.
+     */
+    Peserta::create($kiriman + ['wilayah' => 'Banyuwangi', 'tempat' => 'Kawah Ijen']);
+
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+
+    $this->getJson('/api/v1/find-your-journey/peserta', ['X-Orcha-Key' => 'kunci-uji-fyj'])
+        ->assertOk()
+        ->assertJsonPath('data.0.wilayah', 'Banyuwangi')
+        ->assertJsonPath('data.0.tempat', 'Kawah Ijen');
+});
