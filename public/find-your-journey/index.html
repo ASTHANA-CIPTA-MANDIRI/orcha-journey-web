@@ -1011,7 +1011,14 @@ $("lead").addEventListener("submit",async e=>{
     minat:[...document.querySelectorAll('[name=minat]:checked')].map(x=>x.value),
     rencana:document.querySelector('[name=kapan]:checked')?.value||"",gathering:document.querySelector('[name=korporat]:checked')?.value||"",
     tipe:P[k].name,jawaban:ans.join(""),
-    wilayah:DEST[7]?.name||"",tempat:tempatPilihan,voucher:c};
+    wilayah:DEST[7]?.name||"",tempat:tempatPilihan,
+    /* Singgahan BERURUTAN, tanpa titik berangkat (selalu Yogyakarta) dan
+       tanpa destinasi akhirnya (sudah di `wilayah`) — yang tersisa persis
+       lima wilayah yang dilewati peserta di peta, dalam urutan ia
+       melewatinya. Urutannya ikut disimpan karena itulah ceritanya. */
+    rute:DEST.slice(1,6).filter(Boolean).map(d=>d.name),
+    alternatif:alternatifSekarang().map(x=>x.name),
+    voucher:c};
   $("kirim").disabled=true;let saved=false;
   try{await kirimKeOrcha(rec);saved=true}
   catch(x){try{await new Promise(r=>setTimeout(r,600+Math.random()*600));await kirimKeOrcha(rec);saved=true}catch(y){}}
@@ -1047,7 +1054,8 @@ async function kirimKeOrcha(rec){
     body:JSON.stringify({voucher:rec.voucher,nama:rec.nama,wa:rec.wa,email:rec.email,
       instansi:rec.instansi,jabatan:rec.jabatan,minat:rec.minat,rencana:rec.rencana,
       gathering:rec.gathering,tipe:rec.tipe,jawaban:rec.jawaban,
-      wilayah:rec.wilayah,tempat:rec.tempat,diisi_pada:rec.createdAt})});
+      wilayah:rec.wilayah,tempat:rec.tempat,rute:rec.rute,alternatif:rec.alternatif,
+      diisi_pada:rec.createdAt})});
   /* Status 4xx/5xx TIDAK melempar sendiri pada fetch — tanpa pemeriksaan ini
      kiriman yang ditolak server akan terbaca sebagai berhasil, dan datanya
      hilang tanpa masuk antrean. */
@@ -1067,7 +1075,7 @@ function showResult(k,c,saved){const p=P[k];
   $("rdest").textContent=w?w.name:"—";
   $("rmulai").textContent=(w&&tempatPilihan)?`mulai dari ${tempatPilihan}`:"";
   $("rmulai").hidden=!(w&&tempatPilihan);
-  isiAlasan(w,k);isiPaket(w);isiAlternatif(w);
+  isiAlasan(w,k);isiPaket(w);isiAlternatif();
   $("rvname").textContent=VOUCHER;$("rcode").textContent=c;
   $("rimg").src=p.img;$("rimg").alt="Maskot orca, tipe "+p.title;$("rmascot").classList.toggle("flip",p.flip);
   $("rsave").textContent=saved?"Terima kasih! Tim Orcha akan menghubungimu lewat WhatsApp.":"Data tersimpan sementara di perangkat ini; staf akan menyinkronkannya.";
@@ -1159,9 +1167,16 @@ function isiPaket(w){
 /* Dua pembanding. Tanpa ini rekomendasinya tidak bisa dinilai pengunjung
    sendiri, dan staf tidak punya apa pun untuk ditawarkan kalau yang pertama
    ditolak. */
-function isiAlternatif(w){
+/* SATU sumber untuk dua alternatif: layar hasil menggambarnya, borang
+   menyimpannya. Dihitung dua kali di dua tempat, keduanya akan bercabang
+   begitu aturan penyaringnya berubah — dan yang tersimpan diam-diam berbeda
+   dari yang sempat dibaca peserta di layar. */
+function alternatifSekarang(){
   const dipakai=new Set(DEST.filter(Boolean).map(d=>d.id));
-  const alt=alternatifAkhir(skorDari(ans),dipakai,w);
+  return alternatifAkhir(skorDari(ans),dipakai,DEST[7])}
+
+function isiAlternatif(){
+  const alt=alternatifSekarang();
   if(!alt.length){$("ralt-baris").hidden=true;return}
   $("ralt-baris").hidden=false;
   $("ralt").textContent=alt.map(x=>x.name).join(" atau ")}

@@ -45,6 +45,20 @@ class PesertaController extends ApiController
              */
             'wilayah' => ['nullable', 'string', 'max:80'],
             'tempat' => ['nullable', 'string', 'max:120'],
+
+            /*
+             | Singgahan di peta dan dua alternatif destinasinya.
+             |
+             | Batas jumlahnya longgar DENGAN SENGAJA (8 dan 4, sementara
+             | kuisnya mengirim 5 dan 2): halaman kuis boleh menambah satu
+             | singgahan tanpa menunggu server ikut diperbarui, dan selama
+             | itu data tetap masuk utuh. Yang ketat panjang tiap namanya,
+             | karena di situlah kiriman yang asal bisa membengkakkan baris.
+             */
+            'rute' => ['nullable', 'array', 'max:8'],
+            'rute.*' => ['string', 'max:80'],
+            'alternatif' => ['nullable', 'array', 'max:4'],
+            'alternatif.*' => ['string', 'max:80'],
             'diisi_pada' => ['nullable', 'date'],
         ]);
 
@@ -166,6 +180,8 @@ class PesertaController extends ApiController
             'jawaban' => $p->jawaban,
             'wilayah' => $p->wilayah,
             'tempat' => $p->tempat,
+            'rute' => $p->rute ?? [],
+            'alternatif' => $p->alternatif ?? [],
             'diisi_pada' => optional($p->diisi_pada)->toIso8601String(),
             'dibuat_pada' => $p->created_at?->toIso8601String(),
         ];

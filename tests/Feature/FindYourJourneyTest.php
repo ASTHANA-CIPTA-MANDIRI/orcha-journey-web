@@ -159,6 +159,14 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      |     dan layar admin di lemon menggambarnya — hanya baris yang menaruhnya
      |     di kabel yang tidak pernah ada. Akibatnya kolom "Destinasi" di lemon
      |     kosong untuk SETIAP peserta, tanpa satu pun galat.
+     | 31. SELURUH perjalanan ikut tersimpan, bukan cuma destinasi terakhirnya:
+     |     lima singgahan di peta (berurutan) dan dua alternatif di layar
+     |     hasil. Permintaan pemilik proyek. Ketiganya sudah tampil di layar
+     |     peserta lalu hilang saat layarnya bersih sendiri — termasuk dua
+     |     alternatif yang sebetulnya SUDAH disaring ke katalog Orcha, yaitu
+     |     persis bahan yang dicari staf saat tawaran pertama ditolak.
+     |     Perhitungan alternatifnya dijadikan satu fungsi (`alternatifSekarang`)
+     |     supaya yang disimpan tidak pernah berbeda dari yang dibaca peserta.
      |
      | Selain itu, tidak ada teks maupun alur kuis yang diubah.
      |
@@ -170,7 +178,7 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      | dengan sidik jari yang baru. Ujinya memang dimaksudkan memaksa
      | penggantian itu dilakukan sadar, bukan diam-diam.
      */
-    $sidik = '897bc694334ab4607131673f9e8200f3aa03676fbb42d9de3238d819cc6ac835';
+    $sidik = 'a9fcdc3e58f7a5a6f52cff334ee6c8984ed074c8b10b360d9481d1b104233008';
 
     expect(hash_file('sha256', public_path('find-your-journey/index.html')))->toBe($sidik);
 });
@@ -558,6 +566,46 @@ test('hasil bisa dikirim ke WhatsApp tanpa memotret layar', function () {
     expect(str_contains($isi, '<a class="btn sun" id="rwa"'))->toBeFalse(
         'dua tombol berwarna penuh di satu layar membuat keduanya berhenti berarti'
     );
+});
+
+test('yang disimpan sebagai rute adalah singgahannya, berurutan', function () {
+    $halaman = file_get_contents(public_path('find-your-journey/index.html'));
+
+    /*
+     | DEST = [titik berangkat, lima singgahan, null, destinasi akhir].
+     |
+     | Yang diambil irisan 1..5 saja, dan itu disengaja dua kali:
+     |
+     |   - Titik berangkat selalu Yogyakarta, sama untuk setiap peserta. Ikut
+     |     tersimpan, ia cuma kolom yang tidak pernah berbeda — dan di layar
+     |     admin ia terbaca seolah peserta MEMILIHNYA.
+     |   - Destinasi akhirnya sudah tersimpan di `wilayah`. Ikut di sini, staf
+     |     yang membaca rute lalu membaca destinasi menghitungnya dua kali.
+     |
+     | Urutannya TIDAK boleh diacak atau diurutkan ulang: urutan itulah yang
+     | membuat daftarnya terbaca sebagai perjalanan, bukan sekadar kumpulan
+     | nama.
+     */
+    expect($halaman)->toContain('rute:DEST.slice(1,6)');
+    expect($halaman)->toContain('alternatif:alternatifSekarang()');
+});
+
+test('alternatif yang disimpan dan yang ditampilkan dihitung sekali saja', function () {
+    $halaman = file_get_contents(public_path('find-your-journey/index.html'));
+
+    /*
+     | Cacat yang dicegah: dua perhitungan di dua tempat. Begitu aturan
+     | penyaringnya berubah di salah satunya — dan penyaringnya memang sudah
+     | pernah berubah, waktu katalog Orcha mulai ikut menyaring — yang
+     | TERSIMPAN jadi berbeda dari yang sempat dibaca peserta di layar. Staf
+     | lalu menawarkan nama yang tidak pernah dilihat orang yang ditelepon.
+     |
+     | Dijaga dengan menghitung pemanggilannya: `alternatifAkhir` boleh
+     | muncul dua kali saja — definisinya, dan satu pemanggilan di dalam
+     | `alternatifSekarang`.
+     */
+    expect(substr_count($halaman, 'alternatifAkhir('))->toBe(2);
+    expect(substr_count($halaman, 'alternatifSekarang()'))->toBeGreaterThanOrEqual(3);
 });
 
 test('setiap medan yang DITERIMA server benar-benar dikirim halaman', function () {

@@ -221,6 +221,70 @@ test('nama tempat yang kepanjangan ditolak, bukan dipotong diam-diam', function 
     expect(Peserta::count())->toBe(0);
 });
 
+test('seluruh perjalanan tersimpan, bukan cuma destinasi terakhirnya', function () use ($kiriman) {
+    /*
+     | Permintaan pemilik proyek. Kuisnya menerbangkan peserta melewati lima
+     | singgahan sebelum sampai, dan layar hasil menyodorkan dua alternatif —
+     | semuanya tampil lalu hilang saat layarnya bersih sendiri, sementara yang
+     | tersimpan cuma destinasi terakhirnya.
+     |
+     | URUTAN singgahan ikut dijaga di sini: itulah yang membuatnya terbaca
+     | sebagai perjalanan ("Jogja, lalu Bromo, lalu Komodo"). Disimpan sebagai
+     | himpunan tak berurut, ia cuma jadi daftar nama tanpa cerita.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + [
+        'wilayah' => 'Banyuwangi',
+        'tempat' => 'De Djawatan',
+        'rute' => ['Bromo Tengger', 'Labuan Bajo & Komodo', 'Raja Ampat', 'Danau Toba', 'Pulau Weh, Sabang'],
+        'alternatif' => ['Bali', 'Lombok'],
+    ])->assertCreated();
+
+    $p = Peserta::firstOrFail();
+
+    expect($p->rute)->toBe(['Bromo Tengger', 'Labuan Bajo & Komodo', 'Raja Ampat', 'Danau Toba', 'Pulau Weh, Sabang']);
+    expect($p->alternatif)->toBe(['Bali', 'Lombok']);
+});
+
+test('peserta lama tanpa rute tetap bisa tersimpan dan terbaca', function () use ($kiriman) {
+    /*
+     | Antrean di peramban booth bisa memuat kiriman yang dirakit halaman
+     | versi SEBELUM kolom ini ada, dan kiriman itu menyusul berhari-hari
+     | kemudian. Ditolak, satu peserta sungguhan hilang hanya karena
+     | halamannya diperbarui di sela-sela.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman)->assertCreated();
+
+    $p = Peserta::firstOrFail();
+
+    // Null di basis data, senarai kosong di jalur API: layar admin tidak perlu
+    // menangani dua bentuk ketiadaan untuk hal yang sama.
+    expect($p->rute)->toBeNull();
+
+    config()->set('orcha.api.kunci', 'kunci-uji-fyj');
+
+    $this->getJson('/api/v1/find-your-journey/peserta/'.$kiriman['voucher'], ['X-Orcha-Key' => 'kunci-uji-fyj'])
+        ->assertOk()
+        ->assertJsonPath('data.rute', [])
+        ->assertJsonPath('data.alternatif', []);
+});
+
+test('rute yang isinya bukan nama tempat ditolak', function () use ($kiriman) {
+    /*
+     | Jalur ini TERBUKA untuk umum. Tanpa batas panjang per nama, satu
+     | kiriman yang asal bisa menanam puluhan kilobita ke tiap baris —
+     | dan tabel peserta pameran adalah tabel yang paling sering dibaca utuh.
+     */
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + [
+        'rute' => [str_repeat('a', 81)],
+    ])->assertStatus(422)->assertJsonValidationErrors('rute.0');
+
+    $this->postJson('/api/find-your-journey/peserta', $kiriman + [
+        'rute' => array_fill(0, 9, 'Bali'),
+    ])->assertStatus(422)->assertJsonValidationErrors('rute');
+
+    expect(Peserta::count())->toBe(0);
+});
+
 test('destinasi pilihan ikut terbaca daftar peserta di lemon', function () use ($kiriman) {
     /*
      | Disimpan tapi tidak dikirim ke daftar admin sama saja dengan tidak
@@ -228,14 +292,21 @@ test('destinasi pilihan ikut terbaca daftar peserta di lemon', function () use (
      | lemon membacanya LEWAT jalur ini, dan jalur ini menyebut kolomnya satu
      | per satu — kolom baru tidak ikut dengan sendirinya.
      */
-    Peserta::create($kiriman + ['wilayah' => 'Banyuwangi', 'tempat' => 'Kawah Ijen']);
+    Peserta::create($kiriman + [
+        'wilayah' => 'Banyuwangi',
+        'tempat' => 'Kawah Ijen',
+        'rute' => ['Bromo Tengger', 'Bali'],
+        'alternatif' => ['Lombok', 'Raja Ampat'],
+    ]);
 
     config()->set('orcha.api.kunci', 'kunci-uji-fyj');
 
     $this->getJson('/api/v1/find-your-journey/peserta', ['X-Orcha-Key' => 'kunci-uji-fyj'])
         ->assertOk()
         ->assertJsonPath('data.0.wilayah', 'Banyuwangi')
-        ->assertJsonPath('data.0.tempat', 'Kawah Ijen');
+        ->assertJsonPath('data.0.tempat', 'Kawah Ijen')
+        ->assertJsonPath('data.0.rute', ['Bromo Tengger', 'Bali'])
+        ->assertJsonPath('data.0.alternatif', ['Lombok', 'Raja Ampat']);
 });
 
 /*

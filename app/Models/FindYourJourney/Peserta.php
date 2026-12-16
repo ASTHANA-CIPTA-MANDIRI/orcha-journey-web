@@ -18,12 +18,14 @@ class Peserta extends Model
     protected $fillable = [
         'voucher', 'nama', 'wa', 'email', 'instansi', 'jabatan',
         'minat', 'rencana', 'gathering', 'tipe', 'jawaban',
-        'wilayah', 'tempat',
+        'wilayah', 'tempat', 'rute', 'alternatif',
         'diisi_pada', 'ip',
     ];
 
     protected $casts = [
         'minat' => 'array',
+        'rute' => 'array',
+        'alternatif' => 'array',
         'diisi_pada' => 'datetime',
     ];
 
