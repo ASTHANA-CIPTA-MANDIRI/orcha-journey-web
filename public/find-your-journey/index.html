@@ -1036,9 +1036,18 @@ async function kirimKeOrcha(rec){
   const r=await fetch("/api/find-your-journey/peserta",{
     method:"POST",
     headers:{"Content-Type":"application/json","Accept":"application/json"},
+    /* wilayah & tempat IKUT. Keduanya sempat tertinggal di sini sementara
+       seluruh rantai lainnya sudah siap: `rec` menyimpannya, validator server
+       menerimanya, modelnya fillable, API mengirimkannya kembali, dan layar
+       admin di lemon menggambarnya. Satu-satunya mata rantai yang putus justru
+       yang menaruhnya di kabel — jadi kolom Destinasi di lemon kosong untuk
+       SETIAP peserta, dan tidak ada satu pun galat di mana pun.
+       Yang membuatnya lolos: ujinya mem-POST medannya sendiri, bukan memakai
+       muatan yang benar-benar dirakit halaman ini. */
     body:JSON.stringify({voucher:rec.voucher,nama:rec.nama,wa:rec.wa,email:rec.email,
       instansi:rec.instansi,jabatan:rec.jabatan,minat:rec.minat,rencana:rec.rencana,
-      gathering:rec.gathering,tipe:rec.tipe,jawaban:rec.jawaban,diisi_pada:rec.createdAt})});
+      gathering:rec.gathering,tipe:rec.tipe,jawaban:rec.jawaban,
+      wilayah:rec.wilayah,tempat:rec.tempat,diisi_pada:rec.createdAt})});
   /* Status 4xx/5xx TIDAK melempar sendiri pada fetch — tanpa pemeriksaan ini
      kiriman yang ditolak server akan terbaca sebagai berhasil, dan datanya
      hilang tanpa masuk antrean. */

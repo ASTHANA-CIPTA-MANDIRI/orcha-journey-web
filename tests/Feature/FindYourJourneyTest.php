@@ -153,6 +153,12 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      |     adalah memotret layar booth.
      | 29. Tombol formulir "Terbang ke destinasi terakhir" → "Lihat hasil &
      |     vouchermu" — pengunjung sudah DI destinasi terakhir saat menekannya.
+     | 30. `wilayah` dan `tempat` IKUT di muatan POST. Keduanya tertinggal
+     |     sejak fitur destinasi dibuat: catatan di perangkat menyimpannya,
+     |     validator menerimanya, model fillable, API mengirimkannya kembali,
+     |     dan layar admin di lemon menggambarnya — hanya baris yang menaruhnya
+     |     di kabel yang tidak pernah ada. Akibatnya kolom "Destinasi" di lemon
+     |     kosong untuk SETIAP peserta, tanpa satu pun galat.
      |
      | Selain itu, tidak ada teks maupun alur kuis yang diubah.
      |
@@ -164,7 +170,7 @@ test('isi halaman belum berubah tanpa disengaja', function () {
      | dengan sidik jari yang baru. Ujinya memang dimaksudkan memaksa
      | penggantian itu dilakukan sadar, bukan diam-diam.
      */
-    $sidik = 'e214579f81d03ee494ae8b33f4d273796c162813a44246b084151b7815a4968a';
+    $sidik = '897bc694334ab4607131673f9e8200f3aa03676fbb42d9de3238d819cc6ac835';
 
     expect(hash_file('sha256', public_path('find-your-journey/index.html')))->toBe($sidik);
 });
@@ -551,5 +557,53 @@ test('hasil bisa dikirim ke WhatsApp tanpa memotret layar', function () {
     expect(str_contains($isi, '<a class="btn wa" id="rwa"'))->toBeTrue();
     expect(str_contains($isi, '<a class="btn sun" id="rwa"'))->toBeFalse(
         'dua tombol berwarna penuh di satu layar membuat keduanya berhenti berarti'
+    );
+});
+
+test('setiap medan yang DITERIMA server benar-benar dikirim halaman', function () {
+    /*
+     | CACAT NYATA, dan yang paling mahal di fitur ini sejauh ini: `wilayah`
+     | dan `tempat` tidak pernah ikut di muatan POST halaman kuis.
+     |
+     | Seluruh rantai lainnya sudah benar — catatan di perangkat menyimpannya,
+     | validator menerimanya, model fillable, API mengirimkannya kembali, dan
+     | layar admin di lemon menggambarnya — sehingga tidak ada satu pun galat
+     | di mana pun. Yang terlihat hanya kolom "Destinasi" yang kosong untuk
+     | SETIAP peserta, dan kalimat penjelasnya sendiri ("mengisi sebelum kuis
+     | punya destinasi") justru membuatnya terbaca sebagai hal yang wajar.
+     |
+     | Kenapa lolos uji: ujinya mem-POST medannya sendiri, bukan memakai
+     | muatan yang benar-benar dirakit halaman. Uji semacam itu membuktikan
+     | server bisa menerima — bukan bahwa halaman mengirim.
+     |
+     | Penjaga ini membandingkan KEDUA SISI: setiap kunci yang divalidasi
+     | PesertaController::simpan wajib ada di body JSON.stringify halaman.
+     | Jadi medan berikutnya yang ditambahkan ke validator gagal di sini kalau
+     | halamannya lupa mengirimnya.
+     */
+    $halaman = file_get_contents(public_path('find-your-journey/index.html'));
+    $kontroler = file_get_contents(app_path('Http/Controllers/Api/FindYourJourney/PesertaController.php'));
+
+    // Kunci yang DIKIRIM halaman.
+    expect(preg_match('/body:JSON\.stringify\(\{(.*?)\}\)\}\);/s', $halaman, $m))->toBe(1,
+        'muatan POST halaman tidak ditemukan — polanya berubah, penjaga ini perlu disesuaikan'
+    );
+    preg_match_all('/([a-z_]+):rec\./', $m[1], $kirim);
+    $dikirim = $kirim[1];
+
+    // Kunci yang DITERIMA validator.
+    expect(preg_match('/\$request->validate\(\[(.*?)\n        \]\);/s', $kontroler, $v))->toBe(1);
+    preg_match_all("/^\s*'([a-z_]+)' => \[/m", $v[1], $terima);
+    $diterima = $terima[1];
+
+    expect($dikirim)->not->toBeEmpty();
+    // Minimal sebanyak medan yang sudah ada sekarang, supaya pola yang
+    // mendadak cuma mencocokkan satu kunci tidak lolos hampa.
+    expect(count($diterima))->toBeGreaterThanOrEqual(13);
+
+    $tertinggal = array_diff($diterima, $dikirim);
+
+    expect($tertinggal)->toBe([],
+        'halaman tidak mengirim medan yang diterima server: '.implode(', ', $tertinggal)
     );
 });
