@@ -153,6 +153,32 @@ class PenyewaanController extends ApiController
         return response()->json(['data' => new PenyewaanResource($sewa->fresh())], 201);
     }
 
+    /**
+     * Urutan daftar yang boleh diminta: kunci => [kolom, arah].
+     *
+     * Kuncinya SAMA PERSIS dengan OrchaPenyewaanList::URUT di lemon. Kunci
+     * yang tidak dikenal diabaikan tanpa galat — daftarnya tetap terbit
+     * dengan urutan bawaan — jadi salah ketik di salah satu sisi menghasilkan
+     * daftar yang urutannya tidak berubah sama sekali, tanpa satu pun tanda
+     * bahwa pilihannya tidak sampai. Kalau menambah satu di sini, tambahkan
+     * juga di sana.
+     *
+     * Denda TIDAK ada di daftar ini: totalnya dihitung PHP dari tiga kolom
+     * denda beserta aturan keterlambatannya, dan menulis ulang hitungan itu
+     * sebagai SQL hanya supaya bisa diurut berarti dua hitungan untuk satu
+     * angka uang — yang cepat atau lambat berbeda jawabannya.
+     */
+    private const URUT = [
+        'terbaru' => ['id', 'desc'],
+        'terlama' => ['id', 'asc'],
+        'pakai_dekat' => ['tanggal_mulai', 'asc'],
+        'pakai_jauh' => ['tanggal_mulai', 'desc'],
+        'nama' => ['nama', 'asc'],
+        'nama_z' => ['nama', 'desc'],
+        'tagihan_besar' => ['estimasi_biaya', 'desc'],
+        'tagihan_kecil' => ['estimasi_biaya', 'asc'],
+    ];
+
     public function index(Request $request): JsonResponse
     {
         $daftar = PenyewaanKendaraan::query()
@@ -195,6 +221,49 @@ class PenyewaanController extends ApiController
                 ->whereNotIn('status', ['selesai', 'batal'])
                 ->whereHas('kendaraan', fn ($k) => $k->where('milik_sendiri', false)))
 
+            /*
+             | Saringan rentang pemakaian: sewa yang BERSINGGUNGAN dengan
+             | rentang yang diminta, bukan yang MULAI di dalamnya.
+             |
+             | Bedanya menentukan, dan ke arah yang merugikan: sewa lima hari
+             | yang berangkat tanggal 28 masih berjalan sepanjang minggu
+             | berikutnya. Disaring menurut tanggal mulai saja, ia hilang dari
+             | daftar "minggu ini" — padahal unitnya memang sedang di luar
+             | minggu ini, dan itu justru pertanyaan yang sedang ditanyakan.
+             |
+             | Kedua batas berdiri sendiri-sendiri: admin yang cuma mengisi
+             | "dari" berarti "sejak tanggal itu, sampai kapan pun".
+             |
+             | tanggal_selesai NULL dibaca sebagai BELUM BERAKHIR, bukan
+             | sebagai tidak bersinggungan — sewa yang tanggal kembalinya
+             | belum diisi adalah justru yang unitnya masih di luar.
+             */
+            ->when($request->date('dari'), fn ($q, $dari) => $q
+                ->where(fn ($sub) => $sub
+                    ->whereNull('tanggal_selesai')
+                    ->orWhereDate('tanggal_selesai', '>=', $dari)))
+            ->when($request->date('sampai'), fn ($q, $sampai) => $q
+                ->whereDate('tanggal_mulai', '<=', $sampai))
+
+            /*
+             | Urutan yang dipilih admin. Kunci yang tidak dikenal jatuh ke
+             | bawaannya di bawah, tanpa galat.
+             |
+             | NULL didorong ke belakang: pesanan lama tanpa tanggal mulai
+             | yang menumpuk di puncak "paling dekat dipakai" membuat
+             | daftarnya terbaca seperti salah urut.
+             */
+            ->when(
+                array_key_exists($request->string('urut')->toString(), self::URUT),
+                function ($q) use ($request) {
+                    [$kolom, $arah] = self::URUT[$request->string('urut')->toString()];
+
+                    return $q->orderByRaw("{$kolom} IS NULL")->orderBy($kolom, $arah);
+                },
+            )
+
+            // Menyusul urutan pilihan, jadi ia pemutus seri — bukan penentu
+            // utama. Tanpa urutan pilihan, inilah yang berlaku.
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
