@@ -151,6 +151,49 @@ class PenyewaanResource extends JsonResource
              | kesepakatan itu diam-diam.
              */
             'saran_modal' => $this->saranModal(),
+            /*
+             | Jejak pencarian unitnya: siapa sudah ditanya, jawabannya apa,
+             | harganya berapa. Tanpa ini layar hanya memperlihatkan vendor yang
+             | AKHIRNYA dipakai — tiga vendor yang menolak lebih dulu tidak
+             | terekam, jadi admin berikutnya menelepon ulang vendor yang
+             | kemarin sudah bilang tidak punya unit.
+             */
+            'penawaran' => $this->penawaran
+                /*
+                 | Urutannya ditulis, tidak diwariskan dari abjad.
+                 |
+                 | Abjad kebetulan menghasilkan urutan yang benar hari ini
+                 | (bisa, menunggu, tidak) — dan itu justru jebakannya:
+                 | menambah jawaban "bisa sebagian" akan menyelipkannya di
+                 | antara keduanya tanpa ada yang mengubah apa pun, dan tidak
+                 | akan ada yang tahu kenapa urutannya berubah.
+                 |
+                 | Yang bisa dipakai lebih dulu; yang menuntut tindakan di
+                 | tengah; yang sudah selesai ditolak paling bawah. Di dalam
+                 | satu jawaban: harga termurah lebih dulu, dan yang belum
+                 | menyebut harga di belakang yang sudah.
+                 */
+                ->sortBy(fn ($p) => [
+                    ['bisa' => 0, 'menunggu' => 1, 'tidak' => 2][$p->jawaban] ?? 3,
+                    $p->harga === null ? 1 : 0,
+                    $p->harga ?? 0,
+                ])
+                ->values()
+                ->map(fn ($p) => [
+                    'id' => $p->id,
+                    'vendor_id' => $p->vendor_id,
+                    'vendor' => $p->vendor?->nama,
+                    'jawaban' => $p->jawaban,
+                    'jawaban_label' => $p->jawaban_label,
+                    // null = belum menyebut harga. Nol berarti unitnya gratis.
+                    'harga' => $p->harga,
+                    'catatan' => $p->catatan,
+                    'ditanya_pada' => $p->ditanya_pada?->toIso8601String(),
+                    'dijawab_pada' => $p->dijawab_pada?->toIso8601String(),
+                ])->all(),
+            // Berapa yang belum membalas — satu-satunya jawaban yang menuntut
+            // tindakan, dan yang menjawab "masih menunggu siapa".
+            'penawaran_menunggu' => $this->penawaran->where('jawaban', 'menunggu')->count(),
             'untung' => $this->untung,
             'margin_persen' => $this->margin_persen,
 

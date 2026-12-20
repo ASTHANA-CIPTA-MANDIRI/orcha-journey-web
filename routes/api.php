@@ -348,6 +348,14 @@ Route::prefix('v1')
         Route::get('/penyewaan/{penyewaan}', [PenyewaanController::class, 'show']);
         Route::patch('/penyewaan/{penyewaan}/status', [PenyewaanController::class, 'ubahStatus']);
         Route::patch('/penyewaan/{penyewaan}/vendor', [PenyewaanController::class, 'vendor']);
+        /*
+         | Siapa saja yang sudah ditanya untuk pesanan ini. POST dipakai untuk
+         | menanya DAN memperbarui jawabannya: satu baris per (pesanan, vendor),
+         | jadi tidak ada id yang perlu diketahui pemanggil untuk memperbarui —
+         | yang menentukan barisnya adalah pasangan itu sendiri.
+         */
+        Route::post('/penyewaan/{penyewaan}/penawaran', [PenyewaanController::class, 'catatPenawaran']);
+        Route::delete('/penyewaan/{penyewaan}/penawaran/{penawaran}', [PenyewaanController::class, 'hapusPenawaran']);
         Route::patch('/penyewaan/{penyewaan}/serah-terima', [PenyewaanController::class, 'serahTerima']);
         Route::get('/penyewaan/{penyewaan}/kwitansi', [PenyewaanController::class, 'kwitansi']);
         Route::post('/penyewaan/{penyewaan}/berkas-jaminan', [PenyewaanController::class, 'berkasJaminan']);

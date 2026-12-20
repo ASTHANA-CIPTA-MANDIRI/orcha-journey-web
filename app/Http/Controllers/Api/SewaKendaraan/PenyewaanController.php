@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\SewaKendaraan;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\SewaKendaraan\PenyewaanResource;
 use App\Models\SewaKendaraan\Car;
+use App\Models\SewaKendaraan\PenawaranSewa;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\BerkasKwitansi;
 use App\Support\GambarWebp;
@@ -182,6 +183,15 @@ class PenyewaanController extends ApiController
     public function index(Request $request): JsonResponse
     {
         $daftar = PenyewaanKendaraan::query()
+            /*
+             | Penawaran ikut dimuat di daftar juga.
+             |
+             | Bukan untuk ditampilkan per baris, melainkan karena
+             | PenyewaanResource menyentuh $this->penawaran tanpa syarat — dan
+             | tanpa eager load itu artinya satu kueri per baris daftar, diam
+             | diam, pada halaman yang memuat sepuluh pesanan.
+             */
+            ->with('penawaran.vendor')
             ->when($request->string('cari')->toString(), fn ($q, $cari) => $q->where(
                 fn ($sub) => $sub->where('nama', 'like', "%{$cari}%")
                     ->orWhere('kode', 'like', "%{$cari}%")
@@ -481,6 +491,10 @@ class PenyewaanController extends ApiController
 
     public function show(PenyewaanKendaraan $penyewaan): JsonResponse
     {
+        // Nama vendor tiap penawaran ikut dimuat di sini, bukan satu kueri per
+        // baris saat resource-nya dirangkai.
+        $penyewaan->load('penawaran.vendor');
+
         $data = (new PenyewaanResource($penyewaan))->resolve();
 
         /*
@@ -549,6 +563,118 @@ class PenyewaanController extends ApiController
      * ketik harus bisa dihapus, bukan cuma ditimpa angka lain — dan nol bukan
      * cara menghapus, karena nol berarti "gratis".
      */
+    /**
+     * Catat satu vendor yang ditanya untuk pesanan ini, atau perbarui jawabannya.
+     *
+     * Satu baris per (pesanan, vendor) — menanya ulang vendor yang sama karena
+     * harganya berubah MEMPERBARUI barisnya, tidak menambah baris. Yang dicari
+     * di layar adalah "siapa sudah ditanya dan jawabannya apa"; daftar yang
+     * memuat vendor yang sama tiga kali tidak menjawabnya lagi.
+     *
+     * TIDAK menyentuh vendor_id maupun modal pesanan. Penawaran adalah proses
+     * mencari; vendor terpasang adalah hasilnya, dan menyimpulkan hasil dari
+     * penawaran yang jawabannya "bisa" akan salah justru pada keadaan yang
+     * paling sering: dua vendor sama-sama bisa, dan yang dipilih tetap
+     * keputusan admin.
+     */
+    public function catatPenawaran(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'vendor_id' => 'required|integer|exists:tbl_vendor,id',
+            'jawaban' => 'nullable|string|in:'.implode(',', array_keys(PenawaranSewa::JAWABAN)),
+            /*
+             | Boleh kosong, dan kosong berarti "belum menyebut harga" — bukan
+             | nol. Vendor yang menjawab "bisa" tanpa menyebut harga adalah
+             | keadaan sehari-hari; nol di situ terbaca sebagai unit gratis
+             | begitu angkanya dipakai jadi modal.
+             */
+            'harga' => 'nullable|numeric|min:0|max:1000000000',
+            'catatan' => 'nullable|string|max:500',
+        ]);
+
+        $jawaban = $data['jawaban'] ?? 'menunggu';
+        $harga = ($data['harga'] ?? null) !== null && $data['harga'] !== ''
+            ? (int) $data['harga']
+            : null;
+
+        $penawaran = PenawaranSewa::firstOrNew([
+            'penyewaan_id' => $penyewaan->id,
+            'vendor_id' => (int) $data['vendor_id'],
+        ]);
+
+        $baru = ! $penawaran->exists;
+        $jawabanLama = $penawaran->jawaban;
+
+        $penawaran->fill([
+            'jawaban' => $jawaban,
+            'harga' => $harga,
+            'catatan' => $data['catatan'] ?? null,
+        ]);
+
+        if ($baru) {
+            $penawaran->ditanya_pada = now();
+        }
+
+        /*
+         | dijawab_pada hanya bergerak saat jawabannya BERUBAH dari menunggu.
+         | Memperbaiki salah ketik pada catatan tidak boleh terbaca sebagai
+         | "vendornya baru saja menjawab" — itu yang membuat admin berhenti
+         | menunggu balasan yang sebenarnya belum datang.
+         */
+        if ($jawaban !== 'menunggu' && ($baru || $jawabanLama === 'menunggu')) {
+            $penawaran->dijawab_pada = now();
+        }
+
+        if ($jawaban === 'menunggu') {
+            $penawaran->dijawab_pada = null;
+        }
+
+        $penawaran->save();
+
+        $this->catat($request, $baru ? 'tanya vendor untuk sewa' : 'perbarui jawaban vendor sewa', [
+            'kode' => $penyewaan->kode,
+            'dari' => $baru ? 'belum ditanya' : 'jawaban '.$jawabanLama,
+            'ke' => 'vendor #'.$penawaran->vendor_id.', jawaban '.$jawaban
+                .($harga === null ? ', harga belum disebut' : ', harga '.number_format($harga, 0, ',', '.')),
+        ]);
+
+        return response()->json([
+            'data' => (new PenyewaanResource($penyewaan->fresh()))->resolve(),
+            'pesan' => $baru ? 'Vendor dicatat sebagai sudah ditanya.' : 'Jawaban vendor diperbarui.',
+        ]);
+    }
+
+    /**
+     * Hapus satu catatan penawaran.
+     *
+     * Dipakai untuk salah catat — vendor yang sebenarnya belum ditelepon.
+     * Jawaban "tidak bisa" TIDAK dihapus setelah selesai: justru itu yang
+     * menahan admin berikutnya menelepon ulang vendor yang kemarin menolak.
+     */
+    public function hapusPenawaran(PenyewaanKendaraan $penyewaan, PenawaranSewa $penawaran, Request $request): JsonResponse
+    {
+        /*
+         | Diperiksa, tidak dipercaya dari alamatnya. Tanpa ini sebuah id
+         | penawaran milik pesanan LAIN bisa dihapus lewat nomor pesanan mana
+         | pun — wewenang yang ditentukan oleh tebakan nomor.
+         */
+        abort_unless($penawaran->penyewaan_id === $penyewaan->id, 404);
+
+        $vendorId = $penawaran->vendor_id;
+        $penawaran->delete();
+
+        $this->catat($request, 'hapus catatan penawaran sewa', [
+            'kode' => $penyewaan->kode,
+            'dari' => 'vendor #'.$vendorId.' tercatat ditanya',
+            'ke' => 'dihapus',
+        ]);
+
+        return response()->json([
+            'data' => (new PenyewaanResource($penyewaan->fresh()))->resolve(),
+            'pesan' => 'Catatan penawaran dihapus.',
+        ]);
+    }
+
     public function vendor(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
         $data = $request->validate([

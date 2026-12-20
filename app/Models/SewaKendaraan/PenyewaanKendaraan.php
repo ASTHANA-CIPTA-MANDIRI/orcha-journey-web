@@ -8,6 +8,7 @@ use App\Support\Pemeriksaan;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Pemesanan sewa kendaraan yang masuk lewat formulir publik.
@@ -98,6 +99,19 @@ class PenyewaanKendaraan extends Model
     public function kendaraan(): BelongsTo
     {
         return $this->belongsTo(Car::class, 'car_id');
+    }
+
+    /**
+     * Vendor yang sudah ditanya untuk pesanan ini, berikut jawabannya.
+     *
+     * Berbeda dari vendor(): yang ini PROSES mencari unitnya, vendor() hasilnya.
+     * Sebelum ada ini, tiga vendor yang ditelepon dan menolak tidak terekam di
+     * mana pun — jadi admin berikutnya menelepon ulang vendor yang kemarin
+     * sudah bilang tidak punya unit.
+     */
+    public function penawaran(): HasMany
+    {
+        return $this->hasMany(PenawaranSewa::class, 'penyewaan_id');
     }
 
     public function getSatuanLabelAttribute(): string
