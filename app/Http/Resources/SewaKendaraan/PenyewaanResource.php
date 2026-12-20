@@ -136,6 +136,21 @@ class PenyewaanResource extends JsonResource
             'milik_sendiri' => (bool) ($this->kendaraan?->milik_sendiri ?? false),
             'modal' => $this->modal,
             'rincian_modal' => $this->rincian_modal ?? [],
+            /*
+             | Saran modal dari katalog unitnya — angka yang menjawab "kira-kira
+             | vendor minta berapa" SEBELUM admin menelepon.
+             |
+             | Mesinnya sudah berdiri sejak lama (Car::rincianModal) dan dipakai
+             | saat pesanan dibuat, lalu ditimpa angka yang diketik admin dan
+             | tidak pernah bisa dilihat lagi. Jadi yang kurang bukan hitungannya,
+             | melainkan jalan dari hitungan itu ke borang vendor.
+             |
+             | SARAN, bukan nilai terpasang: angka yang diketik admin adalah
+             | harga yang benar-benar disepakati untuk pesanan ini, sering
+             | berbeda dari katalog. Katalog yang menimpanya akan menghapus
+             | kesepakatan itu diam-diam.
+             */
+            'saran_modal' => $this->saranModal(),
             'untung' => $this->untung,
             'margin_persen' => $this->margin_persen,
 
@@ -155,6 +170,54 @@ class PenyewaanResource extends JsonResource
             'status' => $this->status,
             'status_label' => $this->status_label,
             'dibuat_pada' => $this->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Modal menurut katalog unit untuk pesanan INI, berikut vendor pemilik unitnya.
+     *
+     * null — bukan nol — kalau modalnya belum dicatat di katalog. Nol berarti
+     * "unitnya gratis", dan saran sebesar nol akan membuat untung terbaca
+     * sebesar seluruh harga sewa begitu admin menekan "pakai angka ini".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function saranModal(): ?array
+    {
+        $mobil = $this->kendaraan;
+
+        if (! $mobil) {
+            return null;
+        }
+
+        $rincian = $mobil->rincianModal(
+            (string) $this->satuan,
+            (int) $this->durasi,
+            (bool) $this->dengan_sopir,
+            (bool) $this->luar_kota,
+        );
+
+        if ($rincian === []) {
+            return null;
+        }
+
+        return [
+            'jumlah' => (int) array_sum(array_column($rincian, 'jumlah')),
+            'rincian' => $rincian,
+            /*
+             | Vendor pemilik unitnya, dari tbl_cars.vendor_id — saran SIAPA,
+             | bukan cuma berapa. Inilah yang menjawab pertanyaan aslinya:
+             | kalau satu tipe unit dipasok beberapa vendor, mana yang memang
+             | punya unit ini.
+             |
+             | Tetap dikirim walau vendornya nonaktif; borangnya yang memutuskan
+             | apa saran itu masih boleh dipakai.
+             */
+            'vendor' => $mobil->vendor ? [
+                'id' => $mobil->vendor->id,
+                'nama' => $mobil->vendor->nama,
+                'aktif' => (bool) $mobil->vendor->aktif,
+            ] : null,
         ];
     }
 }
