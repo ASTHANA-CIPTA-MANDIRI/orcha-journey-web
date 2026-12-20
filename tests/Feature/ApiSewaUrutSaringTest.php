@@ -136,3 +136,118 @@ test('tanpa parameter apa pun, daftar tetap seperti sebelumnya', function () {
 
     expect(namaDaftar())->toBe(['Ketiga', 'Kedua', 'Pertama']);
 });
+
+test('pita ringkasan hanya terbit saat rentang tanggal diminta', function () {
+    /*
+     | Patokannya ringkasanRombongan di Pendaftaran Trip: angkanya hanya
+     | menjawab sesuatu kalau daftarnya sudah dipersempit. Menjumlahkan
+     | seluruh sewa yang pernah ada — dari tahun lalu sampai pesanan besok —
+     | menghasilkan satu angka besar yang tidak bisa dipakai memutuskan
+     | apa pun.
+     */
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04']);
+
+    $tanpa = test()->getJson('/api/v1/penyewaan', kepalaSewaUrut())->assertOk();
+    expect($tanpa->json('meta'))->not->toHaveKey('rentang');
+
+    $dengan = test()->getJson('/api/v1/penyewaan?dari=2026-07-01', kepalaSewaUrut())->assertOk();
+    expect($dengan->json('meta.rentang'))->not->toBeNull();
+
+    // Satu batas saja sudah cukup — "dari" saja tetap sebuah rentang.
+    $hanyaSampai = test()->getJson('/api/v1/penyewaan?sampai=2026-07-31', kepalaSewaUrut())->assertOk();
+    expect($hanyaSampai->json('meta.rentang'))->not->toBeNull();
+});
+
+test('pita menjumlahkan sewa dan denda, dan tagihannya penjumlahan keduanya', function () {
+    sewaUji([
+        'tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04',
+        'estimasi_biaya' => 1_000_000, 'denda_keterlambatan' => 50_000, 'denda_kerusakan' => 25_000,
+    ]);
+    sewaUji([
+        'tanggal_mulai' => '2026-07-03', 'tanggal_selesai' => '2026-07-05',
+        'estimasi_biaya' => 500_000, 'denda_lain' => 10_000,
+    ]);
+
+    $r = test()->getJson('/api/v1/penyewaan?dari=2026-07-01&sampai=2026-07-07', kepalaSewaUrut())
+        ->assertOk()->json('meta.rentang');
+
+    expect($r['pemesanan'])->toBe(2)
+        ->and($r['sewa'])->toBe(1_500_000)
+        // Ketiga kolom denda dijumlahkan, bukan cuma keterlambatan.
+        ->and($r['denda'])->toBe(85_000)
+        // Aturannya sama dengan aksesor total_tagihan pada modelnya, dan
+        // dikirim jadi supaya lemon tidak jadi tempat kedua aturan itu hidup.
+        ->and($r['tagihan'])->toBe(1_585_000);
+});
+
+test('yang batal tidak ikut dihitung di pita', function () {
+    /*
+     | Pesanan yang dibatalkan bukan uang. Ikut dihitung, minggu yang banyak
+     | batalnya terbaca seperti minggu yang ramai — dan itu angka yang dipakai
+     | memutuskan apakah perlu menambah unit.
+     */
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04', 'estimasi_biaya' => 1_000_000]);
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04', 'estimasi_biaya' => 9_000_000, 'status' => 'batal']);
+
+    $r = test()->getJson('/api/v1/penyewaan?dari=2026-07-01&sampai=2026-07-07', kepalaSewaUrut())
+        ->assertOk()->json('meta.rentang');
+
+    expect($r['pemesanan'])->toBe(1)
+        ->and($r['sewa'])->toBe(1_000_000);
+});
+
+test('pita memakai aturan singgungan yang sama dengan daftarnya', function () {
+    /*
+     | Cacat yang dicegah: dua aturan sejajar yang cepat atau lambat berbeda
+     | jawabannya. Pita yang menghitung baris yang TIDAK terlihat di daftar
+     | adalah ringkasan atas daftar yang lain.
+     |
+     | Dua baris yang mudah membedakan keduanya: satu mulai sebelum rentang
+     | tetapi masih berjalan di dalamnya, satu lagi tanggal kembalinya belum
+     | diisi.
+     */
+    sewaUji(['tanggal_mulai' => '2026-06-28', 'tanggal_selesai' => '2026-07-03', 'estimasi_biaya' => 100_000]);
+    sewaUji(['tanggal_mulai' => '2026-06-20', 'tanggal_selesai' => null, 'estimasi_biaya' => 200_000]);
+    sewaUji(['tanggal_mulai' => '2026-06-01', 'tanggal_selesai' => '2026-06-05', 'estimasi_biaya' => 900_000]);
+
+    $balasan = test()->getJson('/api/v1/penyewaan?dari=2026-07-01&sampai=2026-07-07', kepalaSewaUrut())->assertOk();
+
+    $jumlahBaris = count($balasan->json('data'));
+    $r = $balasan->json('meta.rentang');
+
+    expect($r['pemesanan'])->toBe($jumlahBaris)
+        ->and($r['pemesanan'])->toBe(2)
+        ->and($r['sewa'])->toBe(300_000);
+});
+
+test('pita menghitung pesanan yang modalnya belum dicatat', function () {
+    /*
+     | Sebuah HITUNGAN, bukan uang, dan itu disengaja: menjumlahkan untung
+     | dari sebagian pesanan saja sementara tagihannya dari semuanya
+     | menghasilkan dua angka yang tidak bisa dibandingkan satu sama lain.
+     */
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04', 'modal' => 400_000]);
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04', 'modal' => null]);
+    sewaUji(['tanggal_mulai' => '2026-07-02', 'tanggal_selesai' => '2026-07-04', 'modal' => null]);
+
+    $r = test()->getJson('/api/v1/penyewaan?dari=2026-07-01&sampai=2026-07-07', kepalaSewaUrut())
+        ->assertOk()->json('meta.rentang');
+
+    expect($r['modal_kosong'])->toBe(2);
+});
+
+test('rentang tanpa isi tetap terbit sebagai nol, bukan hilang', function () {
+    /*
+     | Pita yang menghilang saat kosong membuat admin mengira saringannya
+     | belum jalan. Nol yang tertulis adalah jawaban; tidak adanya pita
+     | bukan jawaban apa pun.
+     */
+    sewaUji(['tanggal_mulai' => '2026-01-02', 'tanggal_selesai' => '2026-01-04']);
+
+    $r = test()->getJson('/api/v1/penyewaan?dari=2026-09-01&sampai=2026-09-07', kepalaSewaUrut())
+        ->assertOk()->json('meta.rentang');
+
+    expect($r)->not->toBeNull()
+        ->and($r['pemesanan'])->toBe(0)
+        ->and($r['tagihan'])->toBe(0);
+});

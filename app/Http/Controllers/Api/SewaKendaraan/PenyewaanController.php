@@ -270,8 +270,91 @@ class PenyewaanController extends ApiController
         return $this->halamanDipeta(
             $daftar,
             fn () => PenyewaanResource::collection($daftar->getCollection())->resolve(),
-            ['jumlah_tab' => $this->jumlahTab($request)],
+            array_filter([
+                'jumlah_tab' => $this->jumlahTab($request),
+                'rentang' => $this->ringkasanRentang($request),
+            ], fn ($nilai) => $nilai !== null),
         );
+    }
+
+    /**
+     * Ringkasan satu rentang pemakaian: berapa pesanan, berapa uangnya.
+     *
+     * Hanya ikut saat daftar DISARING per rentang tanggal. Di luar itu
+     * angkanya tidak menjawab apa pun — menjumlahkan seluruh sewa yang pernah
+     * ada, dari tahun lalu sampai pesanan besok, menghasilkan satu angka besar
+     * yang tidak bisa dipakai memutuskan apa pun. Patokannya sama dengan
+     * ringkasanRombongan di Pendaftaran Trip, yang juga hanya terbit saat
+     * daftarnya dipersempit ke satu rombongan.
+     *
+     * Yang dijawabnya cuma rentangnya, BUKAN daftar yang sedang tampil:
+     * saringan cari dan tab sengaja tidak ikut. Pita yang angkanya berubah
+     * tiap kali admin mengetik di kotak cari berhenti jadi ringkasan rentang
+     * dan berubah jadi ringkasan layar — dua hal berbeda, dan yang kedua sudah
+     * dijawab oleh jumlah di kepala daftar.
+     *
+     * Yang BATAL tidak ikut dihitung, sama seperti di Pendaftaran: pesanan
+     * yang dibatalkan bukan uang, dan memasukkannya membuat minggu yang
+     * banyak batalnya terbaca seperti minggu yang ramai.
+     *
+     * Tiga angkanya sengaja TIDAK mengulang apa pun yang sudah ada di kartu
+     * tab di atas ("Belum kembali", "Belum ada vendor"). Cip jumlah & telat
+     * pernah dibuang dari kepala layar ini justru karena alasan itu: dua
+     * tempat untuk satu angka adalah dua angka yang suatu saat berbeda — dan
+     * angka tab dihitung dari seluruh data, sedangkan yang di sini dari satu
+     * rentang.
+     *
+     * Semuanya dihitung di basis data, bukan dengan memuat barisnya: ketiga
+     * kolom denda nyata dan tidak pernah null (bawaannya 0), jadi aksesor
+     * total_denda tidak perlu dipanggil satu per satu. Rentang selebar setahun
+     * karena itu tetap satu kueri.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function ringkasanRentang(Request $request): ?array
+    {
+        $dari = $request->date('dari');
+        $sampai = $request->date('sampai');
+
+        if (! $dari && ! $sampai) {
+            return null;
+        }
+
+        $angka = PenyewaanKendaraan::query()
+            ->where('status', '!=', 'batal')
+            // Aturan singgungan yang SAMA PERSIS dengan daftarnya di atas.
+            // Dua aturan sejajar yang cepat atau lambat berbeda jawabannya
+            // menghasilkan pita yang menghitung baris yang tidak terlihat.
+            ->when($dari, fn ($q, $d) => $q
+                ->where(fn ($sub) => $sub
+                    ->whereNull('tanggal_selesai')
+                    ->orWhereDate('tanggal_selesai', '>=', $d)))
+            ->when($sampai, fn ($q, $s) => $q->whereDate('tanggal_mulai', '<=', $s))
+            ->selectRaw('COUNT(*) as pemesanan')
+            ->selectRaw('COALESCE(SUM(estimasi_biaya), 0) as sewa')
+            ->selectRaw('COALESCE(SUM(denda_keterlambatan + denda_kerusakan + denda_lain), 0) as denda')
+            ->selectRaw('SUM(CASE WHEN modal IS NULL THEN 1 ELSE 0 END) as modal_kosong')
+            ->first();
+
+        $sewa = (int) $angka->sewa;
+        $denda = (int) $angka->denda;
+
+        return [
+            'dari' => $dari?->toDateString(),
+            'sampai' => $sampai?->toDateString(),
+            'pemesanan' => (int) $angka->pemesanan,
+            'sewa' => $sewa,
+            'denda' => $denda,
+            // Tagihan = sewa + denda, aturan yang sama dengan aksesor
+            // total_tagihan pada modelnya. Dikirim jadi agar lemon tidak
+            // menjumlahkannya sendiri dan jadi tempat kedua aturan itu hidup.
+            'tagihan' => $sewa + $denda,
+            // Berapa pesanan yang modalnya belum dicatat. Sebuah HITUNGAN,
+            // bukan uang, dan itu disengaja: menjumlahkan untung dari sebagian
+            // pesanan saja sementara tagihannya dari semuanya menghasilkan dua
+            // angka yang tidak bisa dibandingkan satu sama lain.
+            'modal_kosong' => (int) $angka->modal_kosong,
+        ];
     }
 
     /**
