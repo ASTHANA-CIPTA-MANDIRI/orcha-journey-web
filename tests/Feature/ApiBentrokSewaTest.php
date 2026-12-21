@@ -170,3 +170,95 @@ test('memeriksa untuk pesanan yang sudah ada tidak bentrok dengan dirinya sendir
         ->assertOk()
         ->assertJsonPath('data.bentrok', false);
 });
+
+test('perkiraan biayanya ikut di jawaban yang sama, bukan di putaran kedua', function () {
+    /*
+     | Borang publik memperlihatkan perkiraan biaya sejak sebelum Pesan
+     | ditekan; borang catat sewa di lemon tidak, padahal pemakainya justru
+     | sedang MENYEBUTKAN angka itu lewat telepon.
+     |
+     | Ikut di jawaban cek-bentrok, bukan endpoint sendiri: pemicunya sama
+     | persis — unit, satuan, durasi, tanggal, jam — jadi endpoint terpisah
+     | berarti dua putaran jaringan untuk satu perubahan isian, dan dua
+     | putaran yang bisa sampai dengan urutan terbalik. Peringatan bentrok
+     | milik pilihan baru berdampingan dengan angka milik pilihan lama adalah
+     | satu layar yang menunjukkan dua keadaan sekaligus.
+     |
+     | Dan angkanya dihitung DI SINI, satu tempat dengan yang menyimpannya
+     | nanti: dua rumus sejajar untuk satu angka uang sudah pernah baru
+     | ketahuan berbeda berbulan-bulan kemudian di repo ini.
+     */
+    $mobil = mobilBentrok();
+
+    $jawab = $this->getJson('/api/v1/penyewaan/cek-bentrok?'.http_build_query([
+        'car_id' => $mobil->id,
+        'satuan' => 'hari',
+        'durasi' => 2,
+        'tanggal_mulai' => '2027-03-10',
+        'jam_mulai' => '08:00',
+        'dengan_sopir' => 1,
+        'luar_kota' => 0,
+    ]), kepalaBentrok())->assertOk();
+
+    // Dibandingkan dengan sumbernya, bukan dengan angka yang diketik ulang di
+    // uji: angka yang diketik ulang tetap hijau seandainya tarifnya berubah.
+    $harusnya = $mobil->estimasiBiaya('hari', 2, true, false);
+
+    expect($harusnya)->toBeGreaterThan(0);
+    $jawab->assertJsonPath('data.estimasi', $harusnya);
+
+    // Perinciannya baris demi baris — angka tunggal tanpa penjelasan membuat
+    // admin ditanya "kok segitu" dan tidak punya jawabannya.
+    $rincian = $jawab->json('data.rincian');
+
+    expect($rincian)->toBeArray()->not->toBeEmpty()
+        ->and(array_sum(array_column($rincian, 'jumlah')))->toBe($harusnya)
+        ->and($rincian[0])->toHaveKeys(['label', 'keterangan', 'jumlah']);
+
+    // Sopir 150.000 × 2 hari memang ikut terhitung saat dengan_sopir dikirim.
+    expect(collect($rincian)->pluck('label')->all())->toContain('Sopir');
+});
+
+test('tanpa dengan_sopir dan luar_kota, perkiraannya tetap terhitung', function () {
+    /*
+     | Keduanya opsional dan itu disengaja: pemanggil lama yang cuma
+     | menanyakan bentrok tidak boleh ikut rusak karena endpoint ini bertambah
+     | isi. Yang berubah cuma isi perkiraannya — tanpa sopir, dalam kota.
+     */
+    $mobil = mobilBentrok();
+
+    $jawab = $this->getJson('/api/v1/penyewaan/cek-bentrok?'.http_build_query([
+        'car_id' => $mobil->id,
+        'satuan' => 'hari',
+        'durasi' => 2,
+        'tanggal_mulai' => '2027-03-10',
+        'jam_mulai' => '08:00',
+    ]), kepalaBentrok())->assertOk();
+
+    $jawab->assertJsonPath('data.estimasi', $mobil->estimasiBiaya('hari', 2, false, false));
+
+    expect(collect($jawab->json('data.rincian'))->pluck('label')->all())
+        ->not->toContain('Sopir');
+});
+
+test('satuan yang tidak dijual unit ini menjawab perkiraan KOSONG, bukan nol', function () {
+    /*
+     | Nol rupiah adalah harga; "belum bisa diperkirakan" bukan. Layar yang
+     | menggambar "Rp 0" untuk unit yang tidak punya tarif per jam membuat
+     | admin menyebutkan angka itu lewat telepon.
+     */
+    $mobil = mobilBentrok(); // tanpa harga_per_jam
+
+    expect($mobil->tarif('jam'))->toBeNull();
+
+    $this->getJson('/api/v1/penyewaan/cek-bentrok?'.http_build_query([
+        'car_id' => $mobil->id,
+        'satuan' => 'jam',
+        'durasi' => 3,
+        'tanggal_mulai' => '2027-03-10',
+        'jam_mulai' => '08:00',
+    ]), kepalaBentrok())
+        ->assertOk()
+        ->assertJsonPath('data.estimasi', null)
+        ->assertJsonPath('data.rincian', []);
+});

@@ -217,6 +217,17 @@ class PenyewaanController extends ApiController
             // Dipakai saat memeriksa untuk pesanan yang SUDAH ada: tanpa ini
             // pesanan itu bentrok dengan dirinya sendiri.
             'kecuali' => ['nullable', 'integer'],
+
+            /*
+             | Dua pilihan yang mengubah HARGA, bukan jadwal.
+             |
+             | Opsional, dan itu disengaja: pemanggil lama yang cuma menanyakan
+             | bentrok tetap berjalan apa adanya. Tanpa keduanya perkiraan
+             | biayanya tetap dihitung, cuma tanpa sopir dan dalam kota —
+             | persis bawaan Car::rincianEstimasi().
+             */
+            'dengan_sopir' => ['nullable', 'boolean'],
+            'luar_kota' => ['nullable', 'boolean'],
         ]);
 
         $selesai = PenyewaanKendaraan::hitungSelesai(
@@ -229,12 +240,39 @@ class PenyewaanController extends ApiController
             (int) $data['car_id'], $mulai, $selesai, $data['kecuali'] ?? null
         );
 
+        /*
+         | Perkiraan biayanya ikut di sini, BUKAN di endpoint sendiri.
+         |
+         | Pemicunya sama persis — unit, satuan, durasi, tanggal, jam — jadi
+         | endpoint terpisah berarti dua putaran jaringan untuk satu perubahan
+         | isian, dan dua putaran yang bisa sampai dengan urutan terbalik:
+         | peringatan bentrok milik pilihan baru berdampingan dengan angka
+         | milik pilihan lama. Yang dilihat admin harus satu keadaan.
+         |
+         | Dan harganya tetap dihitung DI SINI, satu tempat dengan yang
+         | menyimpannya nanti. Menghitungnya di lemon berarti dua rumus sejajar
+         | untuk satu angka uang — di repo ini hal itu sudah pernah baru
+         | ketahuan berbeda berbulan-bulan kemudian.
+         */
+        $mobil = Car::find($data['car_id']);
+        $denganSopir = (bool) ($data['dengan_sopir'] ?? false);
+        $luarKota = (bool) ($data['luar_kota'] ?? false);
+
+        $rincian = $mobil
+            ? $mobil->rincianEstimasi($data['satuan'], (int) $data['durasi'], $denganSopir, $luarKota)
+            : [];
+
         return response()->json([
             'data' => [
                 'bentrok' => $bentrok->isNotEmpty(),
                 'jumlah' => $bentrok->count(),
                 'sampai' => $selesai->format('Y-m-d H:i'),
                 'pesanan' => $this->ringkasBentrok($bentrok),
+
+                // null berarti TIDAK BISA DIPERKIRAKAN (satuan yang tidak
+                // dijual unit ini), bukan nol rupiah.
+                'estimasi' => $rincian === [] ? null : (int) array_sum(array_column($rincian, 'jumlah')),
+                'rincian' => $rincian,
             ],
         ]);
     }
