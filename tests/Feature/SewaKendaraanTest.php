@@ -1534,3 +1534,66 @@ it('memakai pembungkus Artisan::call, bukan Schedule::command', function () {
     expect(preg_match_all('/withoutOverlapping\(\d+\)/', $sumber))
         ->toBe(preg_match_all('/withoutOverlapping\(/', $sumber));
 });
+
+test('borang publik menolak lama sewa yang melewati batas satuannya', function () {
+    /*
+     | Cacat yang sama dengan yang baru ditutup di API, dan ia berdiri di
+     | sini juga: aturan lamanya max:30 untuk SEMUA satuan, padahal
+     | config('orcha.satuan_sewa') sudah menetapkan maks per satuan sejak
+     | lama — jam 23, paket 12 jam 2, hari 30 — dan tidak ada yang
+     | membacanya.
+     |
+     | Rentang 23 Des 08:00 sampai 24 Des 08:00 berharga Rp 350.000 sebagai
+     | "Per hari × 1" dan Rp 1.320.000 sebagai "Per jam × 24". Penyewa yang
+     | mengetik "24" pada satuan jam membayar 3,8 kali lipat untuk rentang
+     | yang sama persis.
+     */
+    $mobil = Car::create([
+        'name' => 'Avanza Batas', 'brand' => 'Toyota', 'type' => 'mobil',
+        'price_per_day' => 350000, 'harga_per_jam' => 55000, 'harga_12_jam' => 280000,
+        'transmission' => 'Manual', 'transmisi_tersedia' => ['Manual'],
+        'capacity' => 7, 'is_available' => true, 'lepas_kunci' => true,
+    ]);
+
+    $uji = Volt::test('public.sewa-kendaraan.pemesanan')
+        ->set('unit', $mobil->uuid)
+        ->set('satuan', 'jam')
+        ->set('durasi', 24)
+        ->set('transmisi', 'Manual')
+        ->set('tanggalMulai', now()->addDay()->toDateString())
+        ->set('jamMulai', '08:00')
+        ->set('denganSopir', 'tidak')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('lokasiKembali', 'Bandara YIA')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '081234567890')
+        ->set('email', 'budi@contoh.test')
+        ->set('setuju', true)
+        ->call('pesan');
+
+    $uji->assertHasErrors(['durasi']);
+
+    expect(PenyewaanKendaraan::count())->toBe(0);
+});
+
+test('mengganti satuan ikut menjepit lama sewa yang sudah diketik', function () {
+    /*
+     | Tanpa penjepit, "24" yang diketik pada satuan jam bertahan saat
+     | satuannya diganti ke paket 12 jam — lalu ditolak validasi dengan
+     | pesan yang menyebut angka yang tidak pernah dipilih penyewa.
+     */
+    $mobil = Car::create([
+        'name' => 'Avanza Jepit', 'brand' => 'Toyota', 'type' => 'mobil',
+        'price_per_day' => 350000, 'harga_per_jam' => 55000, 'harga_12_jam' => 280000,
+        'transmission' => 'Manual', 'transmisi_tersedia' => ['Manual'],
+        'capacity' => 7, 'is_available' => true, 'lepas_kunci' => true,
+    ]);
+
+    Volt::test('public.sewa-kendaraan.pemesanan')
+        ->set('unit', $mobil->uuid)
+        ->set('satuan', 'jam')
+        ->set('durasi', 23)
+        ->set('satuan', '12jam')
+        // maks paket 12 jam = 2; yang ketiga sudah 36 jam.
+        ->assertSet('durasi', 2);
+});

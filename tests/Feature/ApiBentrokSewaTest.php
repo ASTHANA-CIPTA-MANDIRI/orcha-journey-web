@@ -262,3 +262,118 @@ test('satuan yang tidak dijual unit ini menjawab perkiraan KOSONG, bukan nol', f
         ->assertJsonPath('data.estimasi', null)
         ->assertJsonPath('data.rincian', []);
 });
+
+test('"24 jam" ditolak — di atas 23 jam satuannya memang hari', function () {
+    /*
+     | Cacat yang paling mahal di layar catat sewa, dan ia sudah berdiri
+     | sejak lama tanpa satu pun uji merah.
+     |
+     | config('orcha.satuan_sewa') menetapkan maks per satuan — jam 23,
+     | paket 12 jam 2, hari 30 — dan TIDAK ADA satu pun yang membacanya:
+     | store(), update(), cek-bentrok, dan borang publik sama-sama memakai
+     | max:30 untuk semua satuan.
+     |
+     | Terukur pada armada sungguhan, rentang yang SAMA PERSIS
+     | (23 Des 08:00 → 24 Des 08:00):
+     |     Per hari × 1  = Rp   350.000
+     |     Per jam  × 24 = Rp 1.320.000   ← 3,8 kali lipat
+     |
+     | Penyewa menelepon menyebut "24 jam" dan admin mengetikkannya apa
+     | adanya. Itu urutan yang wajar, bukan kelalaian — dan yang menahannya
+     | harus aturan, bukan kehati-hatian orang.
+     */
+    $mobil = mobilBentrok();
+    $mobil->update(['harga_per_jam' => 55000]);
+
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'satuan' => 'jam', 'durasi' => 24,
+    ]), kepalaBentrok())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('durasi');
+
+    // 23 jam masih sah: yang dijaga batasnya, bukan satuannya.
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'satuan' => 'jam', 'durasi' => 23,
+    ]), kepalaBentrok())->assertCreated();
+
+    // Paket 12 jam: maksimal dua paket. Yang ketiga sudah 36 jam.
+    $mobil->update(['harga_12_jam' => 280000]);
+
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'satuan' => '12jam', 'durasi' => 3,
+    ]), kepalaBentrok())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('durasi');
+
+    // Dan hari tetap sampai 30 — batas lamanya tidak ikut diperketat.
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'satuan' => 'hari', 'durasi' => 30,
+    ]), kepalaBentrok())->assertCreated();
+});
+
+test('cek-bentrok memakai batas yang sama dengan yang menyimpannya', function () {
+    /*
+     | Kalau pratinjaunya mau menghitung 24 jam sementara penyimpanannya
+     | menolak, admin melihat angka yang tidak akan pernah bisa dicatat —
+     | lalu menyebutkannya lewat telepon.
+     */
+    $mobil = mobilBentrok();
+    $mobil->update(['harga_per_jam' => 55000]);
+
+    $this->getJson('/api/v1/penyewaan/cek-bentrok?'.http_build_query([
+        'car_id' => $mobil->id, 'satuan' => 'jam', 'durasi' => 24,
+        'tanggal_mulai' => '2027-03-10', 'jam_mulai' => '08:00',
+    ]), kepalaBentrok())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('durasi');
+});
+
+test('nomor WhatsApp disimpan dalam satu bentuk baku, apa pun cara menulisnya', function () {
+    /*
+     | Borang publik merapikannya sendiri sebelum menyimpan; lemon tidak.
+     | Satu tabel karena itu berisi "0812-3456-7890" dan "08123457890" untuk
+     | hal yang sama, dan pencarian nomor tidak pernah menemukan separuhnya.
+     |
+     | Dirapikan di controller, bukan di tiap pemanggil: menambal pemanggil
+     | berarti menunggu pemanggil berikutnya lupa.
+     */
+    $mobil = mobilBentrok();
+
+    foreach ([
+        '081234567890' => '0812-3456-7890',
+        '+62 812-3456-7890' => '0812-3456-7890',
+        '62812 3456 7890' => '0812-3456-7890',
+        '812 3456 7890' => '0812-3456-7890',
+    ] as $diketik => $tersimpan) {
+        $id = $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+            'whatsapp' => $diketik,
+        ]), kepalaBentrok())->assertCreated()->json('data.id');
+
+        expect(PenyewaanKendaraan::find($id)->whatsapp)->toBe($tersimpan);
+    }
+});
+
+test('sewa bersopir tanpa tujuan ditolak, lepas kunci tidak', function () {
+    /*
+     | Sewa bersopir tanpa tujuan adalah perintah jalan tanpa alamat: lembar
+     | serah terima dan sopirnya sama-sama tidak tahu ke mana. Borang publik
+     | sudah mewajibkannya sejak awal; API-nya tidak, jadi pesanan dari lemon
+     | bisa tersimpan dengan lubang yang tidak pernah dihasilkan borang
+     | publik.
+     |
+     | Lepas kunci tetap boleh kosong — penyewa membawa unitnya ke mana pun
+     | ia perlu, dan menanyakannya cuma menambah isian tanpa guna.
+     */
+    $mobil = mobilBentrok();
+
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'dengan_sopir' => true, 'tujuan' => null,
+    ]), kepalaBentrok())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('tujuan');
+
+    $this->postJson('/api/v1/penyewaan', isiBentrok($mobil, [
+        'dengan_sopir' => false, 'tujuan' => null,
+        'lokasi_kembali' => 'Bandara YIA',
+    ]), kepalaBentrok())->assertCreated();
+});

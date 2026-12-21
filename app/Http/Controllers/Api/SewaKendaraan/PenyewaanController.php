@@ -19,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 class PenyewaanController extends ApiController
 {
@@ -61,16 +62,29 @@ class PenyewaanController extends ApiController
             'email' => ['nullable', 'email', 'max:150'],
             'transmisi' => ['required', 'in:Manual,Matic'],
             'satuan' => ['required', 'in:'.implode(',', array_keys(config('orcha.satuan_sewa')))],
-            'durasi' => ['required', 'integer', 'min:1', 'max:30'],
+            'durasi' => ['required', 'integer', 'min:1', 'max:'.$this->maksDurasi($request->input('satuan'))],
             'tanggal_mulai' => ['required', 'date'],
             'jam_mulai' => ['required', 'date_format:H:i'],
             'dengan_sopir' => ['required', 'boolean'],
             'luar_kota' => ['required', 'boolean'],
             'lokasi_antar' => ['required', 'string', 'min:4', 'max:191'],
             'lokasi_kembali' => ['nullable', 'string', 'min:4', 'max:191'],
-            'tujuan' => ['nullable', 'string', 'min:3', 'max:191'],
+            /*
+             | Wajib pada sewa BERSOPIR, sama seperti borang publik.
+             |
+             | Sewa bersopir tanpa tujuan adalah perintah jalan tanpa alamat:
+             | lembar serah terima dan sopirnya sama-sama tidak tahu ke mana.
+             | Lepas kunci tetap nullable — penyewa membawa unitnya ke mana
+             | pun ia perlu, dan menanyakannya cuma menambah isian tanpa guna.
+             */
+            'tujuan' => [
+                Rule::requiredIf(fn () => (bool) $request->boolean('dengan_sopir')),
+                'nullable', 'string', 'min:3', 'max:191',
+            ],
             'catatan' => ['nullable', 'string', 'max:1000'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(config('orcha.status_penyewaan')))],
+        ], [
+            'tujuan.required' => 'Tujuan perjalanan wajib diisi untuk sewa bersopir.',
         ]);
 
         $mobil = Car::findOrFail($data['car_id']);
@@ -117,7 +131,14 @@ class PenyewaanController extends ApiController
             'car_id' => $mobil->id,
             'nama_kendaraan' => $mobil->name,
             'nama' => $data['nama'],
-            'whatsapp' => $data['whatsapp'],
+            // Dirapikan DI SINI, satu tempat untuk semua pemanggil.
+            //
+            // Borang publik merapikannya sendiri sebelum menyimpan, lemon
+            // tidak — jadi satu tabel berisi "0812-3456-7890" dan
+            // "08123457890" untuk hal yang sama, dan pencarian nomor tidak
+            // pernah menemukan separuhnya. Menambal tiap pemanggil berarti
+            // menunggu pemanggil berikutnya lupa.
+            'whatsapp' => NomorTelepon::rapi($data['whatsapp']),
             'email' => $data['email'] ?? null,
             'transmisi' => $data['transmisi'],
             'satuan' => $data['satuan'],
@@ -195,6 +216,31 @@ class PenyewaanController extends ApiController
     }
 
     /**
+     * Lama sewa terbesar yang masuk akal untuk satu satuan.
+     *
+     * Angkanya sudah lama berdiri di config('orcha.satuan_sewa') — jam 23,
+     * paket 12 jam 2, hari 30 — dan sampai hari ini TIDAK ADA satu pun yang
+     * membacanya: validator di sini, di update(), dan di borang publik
+     * sama-sama memakai max:30 untuk semua satuan.
+     *
+     * Akibatnya terukur pada armada sungguhan: rentang 23 Des 08:00 sampai
+     * 24 Des 08:00 berharga Rp 350.000 bila dicatat "Per hari × 1", dan
+     * Rp 1.320.000 bila dicatat "Per jam × 24" — rentang yang sama persis,
+     * 3,8 kali lipat. Penyewa menelepon menyebut "24 jam" dan admin
+     * mengetikkannya apa adanya; itu urutan yang wajar, bukan kelalaian.
+     *
+     * 23 bukan angka sembarang: di atas itu satuannya memang hari.
+     */
+    private function maksDurasi(mixed $satuan): int
+    {
+        $maks = config('orcha.satuan_sewa.'.(is_string($satuan) ? $satuan : '').'.maks');
+
+        // Satuan yang tidak dikenal dibiarkan lewat dengan batas lama; aturan
+        // in: di sebelahnya yang menolaknya, dengan pesan yang benar.
+        return is_numeric($maks) ? (int) $maks : 30;
+    }
+
+    /**
      * Apakah unit ini sudah terpesan pada rentang itu — SEBELUM pesanannya
      * dibuat.
      *
@@ -211,7 +257,7 @@ class PenyewaanController extends ApiController
         $data = $request->validate([
             'car_id' => ['required', 'integer', 'exists:cars,id'],
             'satuan' => ['required', 'in:'.implode(',', array_keys(config('orcha.satuan_sewa')))],
-            'durasi' => ['required', 'integer', 'min:1', 'max:30'],
+            'durasi' => ['required', 'integer', 'min:1', 'max:'.$this->maksDurasi($request->input('satuan'))],
             'tanggal_mulai' => ['required', 'date'],
             'jam_mulai' => ['required', 'date_format:H:i'],
             // Dipakai saat memeriksa untuk pesanan yang SUDAH ada: tanpa ini
@@ -860,7 +906,7 @@ class PenyewaanController extends ApiController
             'email' => ['nullable', 'email', 'max:150'],
             'transmisi' => ['required', 'in:Manual,Matic'],
             'satuan' => ['required', 'in:'.implode(',', array_keys(config('orcha.satuan_sewa')))],
-            'durasi' => ['required', 'integer', 'min:1', 'max:30'],
+            'durasi' => ['required', 'integer', 'min:1', 'max:'.$this->maksDurasi($request->input('satuan'))],
             'tanggal_mulai' => ['required', 'date'],
             'jam_mulai' => ['required', 'date_format:H:i'],
             'dengan_sopir' => ['required', 'boolean'],
@@ -958,7 +1004,14 @@ class PenyewaanController extends ApiController
 
         $ubah = [
             'nama' => $data['nama'],
-            'whatsapp' => $data['whatsapp'],
+            // Dirapikan DI SINI, satu tempat untuk semua pemanggil.
+            //
+            // Borang publik merapikannya sendiri sebelum menyimpan, lemon
+            // tidak — jadi satu tabel berisi "0812-3456-7890" dan
+            // "08123457890" untuk hal yang sama, dan pencarian nomor tidak
+            // pernah menemukan separuhnya. Menambal tiap pemanggil berarti
+            // menunggu pemanggil berikutnya lupa.
+            'whatsapp' => NomorTelepon::rapi($data['whatsapp']),
             'email' => $data['email'] ?? null,
             'transmisi' => $data['transmisi'],
             'satuan' => $data['satuan'],

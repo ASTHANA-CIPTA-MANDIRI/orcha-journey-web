@@ -97,7 +97,11 @@ test('membetulkan nomor WhatsApp TIDAK menggeser harga yang sudah disepakati', f
 
     $sewa->refresh();
 
-    expect($sewa->whatsapp)->toBe('081999888777')
+    // Bentuk bakunya, bukan apa yang diketik: sejak sekarang nomor dirapikan
+    // di controller, satu tempat untuk semua pemanggil. Sebelumnya borang
+    // publik merapikannya sendiri dan lemon tidak, sehingga satu tabel berisi
+    // dua format untuk hal yang sama.
+    expect($sewa->whatsapp)->toBe('0819-9988-8777')
         ->and((int) $sewa->estimasi_biaya)->toBe(500000);
 });
 

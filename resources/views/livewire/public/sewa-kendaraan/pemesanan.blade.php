@@ -142,6 +142,36 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
         }
     }
 
+    /**
+     * Lama sewa terbesar yang masuk akal untuk satuan yang sedang dipilih.
+     *
+     * Angkanya sudah lama berdiri di config('orcha.satuan_sewa') — jam 23,
+     * paket 12 jam 2, hari 30 — dan sampai hari ini tidak ada satu pun yang
+     * membacanya. Di atas 23 jam satuannya memang hari: rentang yang sama
+     * persis berharga Rp 350.000 sebagai "hari × 1" dan Rp 1.320.000 sebagai
+     * "jam × 24".
+     */
+    public function maksDurasi(): int
+    {
+        $maks = config('orcha.satuan_sewa.'.$this->satuan.'.maks');
+
+        return is_numeric($maks) ? (int) $maks : 30;
+    }
+
+    /**
+     * Satuan berganti, lamanya ikut dijepit.
+     *
+     * Tanpa ini "24" yang sudah diketik pada satuan jam bertahan saat
+     * satuannya diganti — lalu ditolak validasi dengan pesan yang
+     * menyebutkan angka yang tidak pernah dipilih penyewa.
+     */
+    public function updatedSatuan(): void
+    {
+        if ((int) $this->durasi > $this->maksDurasi()) {
+            $this->durasi = $this->maksDurasi();
+        }
+    }
+
     private function sesuaikanPilihan(): void
     {
         $mobil = $this->kendaraanTerpilih();
@@ -157,6 +187,8 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
         if ($mobil->tarif($this->satuan) === null) {
             $this->satuan = 'hari';
         }
+
+        $this->updatedSatuan();
 
         // Unit yang tidak dilepas tanpa sopir memaksa pilihannya. Tanpa ini,
         // berpindah dari mobil ke HiAce meninggalkan "lepas kunci" terpilih pada
@@ -176,7 +208,10 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                 'required',
                 Rule::in($this->luarKota ? ['hari'] : array_keys(config('orcha.satuan_sewa'))),
             ],
-            'durasi' => 'required|integer|min:1|max:30',
+            // Batasnya ikut satuannya — lihat maksDurasi(). max:30 untuk
+            // semua satuan membuat "Per jam × 24" sah, dan itu rentang yang
+            // sama dengan "Per hari × 1" dengan harga 3,8 kali lipat.
+            'durasi' => 'required|integer|min:1|max:'.$this->maksDurasi(),
             'tanggalMulai' => 'required|date|after_or_equal:today',
             'jamMulai' => 'required|date_format:H:i',
             // Menyembunyikan pilihannya di layar tidak cukup: permintaan yang
@@ -642,6 +677,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
             // kosong, yang memang jawaban yang benar: belum bisa dihitung.
             'estimasi' => $mobil?->estimasiBiaya($this->satuan, (int) $this->durasi, $this->denganSopir === 'ya', $this->luarKota),
             'bersopir' => $this->bersopir(),
+            'maksDurasi' => $this->maksDurasi(),
         ];
     }
 }; ?>
@@ -977,7 +1013,7 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
                                     @endphp
 
                                     <div class="relative">
-                                        <input id="sk-durasi" type="number" min="1" max="30" required
+                                        <input id="sk-durasi" type="number" min="1" max="{{ $maksDurasi }}" required
                                             wire:model.live="durasi"
                                             class="isian-orcha [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none {{ $satuan === '12jam' ? 'isian-satuan-lebar' : 'isian-satuan' }} @error('durasi') isian-galat @enderror">
                                         <span
