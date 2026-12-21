@@ -724,6 +724,220 @@ class PenyewaanController extends ApiController
         ]);
     }
 
+    /**
+     * Mengubah pesanan sewa yang sudah tercatat.
+     *
+     * Sampai sekarang pesanan sewa TIDAK bisa diubah sama sekali: yang ada
+     * hanya status, vendor, serah terima, dan pembayaran. Salah ketik
+     * tanggal, penyewa minta mundur sehari, nomor WhatsApp keliru — satu-
+     * satunya jalan keluar membatalkan lalu mencatat ulang. Kodenya
+     * berganti, jejaknya putus, dan pesanan yang sebenarnya jalan tercatat
+     * sebagai "batal" — ikut mengotori rekap pembatalan yang dipakai
+     * menilai vendor.
+     *
+     * Tiga keputusan yang menentukan di sini, semuanya soal uang:
+     *
+     * 1. Vendor dan modal TIDAK PERNAH disentuh. Angka modal adalah harga
+     *    yang benar-benar disepakati dengan vendor untuk pesanan ini, sering
+     *    berbeda dari daftar harga. Menghitungnya ulang dari katalog akan
+     *    menghapus kesepakatan itu diam-diam. Kalau durasinya berubah,
+     *    modalnya memang jadi usang — maka itu DIBERITAHUKAN, bukan
+     *    diperbaiki sendiri.
+     *
+     * 2. Harga sewa dihitung ulang HANYA kalau yang diubah memang
+     *    menentukannya (satuan, durasi, sopir, luar kota). Membetulkan nomor
+     *    WhatsApp tidak boleh menggeser harga yang sudah disepakati — dan
+     *    daftar harga bisa saja sudah naik sejak pesanan ini dibuat.
+     *
+     * 3. Ganti UNIT sengaja tidak termasuk. Unit lain berarti tarif lain,
+     *    vendor lain, dan modal lain sekaligus — itu pesanan baru, bukan
+     *    perubahan. Yang sudah ada untuk itu: pencarian vendor, yang memang
+     *    bertugas mencarikan unit pengganti.
+     */
+    public function update(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'min:3', 'max:120'],
+            'whatsapp' => ['required', 'string', 'max:25', fn ($a, $nilai, $gagal) => NomorTelepon::sah($nilai)
+                ? null
+                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+            'email' => ['nullable', 'email', 'max:150'],
+            'transmisi' => ['required', 'in:Manual,Matic'],
+            'satuan' => ['required', 'in:'.implode(',', array_keys(config('orcha.satuan_sewa')))],
+            'durasi' => ['required', 'integer', 'min:1', 'max:30'],
+            'tanggal_mulai' => ['required', 'date'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            'dengan_sopir' => ['required', 'boolean'],
+            'luar_kota' => ['required', 'boolean'],
+            'lokasi_antar' => ['required', 'string', 'min:4', 'max:191'],
+            'lokasi_kembali' => ['nullable', 'string', 'min:4', 'max:191'],
+            'tujuan' => ['nullable', 'string', 'min:3', 'max:191'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+            'catatan_internal' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $mobil = $penyewaan->kendaraan;
+
+        /*
+         | Unit yang sudah lenyap dari katalog.
+         |
+         | car_id boleh menunjuk unit yang sudah dihapus — pesanan lama tidak
+         | ikut terhapus bersamanya, dan memang tidak boleh. Tanpa penjagaan
+         | ini seluruh pemeriksaan di bawah melempar pada null, dan admin
+         | mendapat 500 saat mencoba membetulkan satu huruf nama.
+         */
+        if (! $mobil) {
+            return response()->json([
+                'message' => 'Unit pesanan ini sudah tidak ada di katalog, jadi harganya tidak bisa dihitung ulang.',
+            ], 422);
+        }
+
+        // Pemeriksaan yang sama persis dengan store(): aturan unit tidak
+        // boleh longgar hanya karena pesanannya sudah terlanjur ada.
+        if ($mobil->tarif($data['satuan']) === null) {
+            return response()->json([
+                'message' => 'Unit ini tidak disewakan dengan satuan '.$data['satuan'].'.',
+            ], 422);
+        }
+
+        if (! in_array($data['transmisi'], $mobil->transmisi_tersedia_list, true)) {
+            return response()->json([
+                'message' => 'Transmisi '.$data['transmisi'].' tidak tersedia untuk unit ini.',
+            ], 422);
+        }
+
+        if (! $data['dengan_sopir'] && ! $mobil->lepas_kunci) {
+            return response()->json([
+                'message' => $mobil->type_label.' hanya disewakan bersama sopir kami.',
+            ], 422);
+        }
+
+        $denganSopir = (bool) $data['dengan_sopir'];
+        $luarKota = (bool) $data['luar_kota'];
+        $durasi = (int) $data['durasi'];
+
+        $selesai = PenyewaanKendaraan::hitungSelesai(
+            $data['tanggal_mulai'], $data['jam_mulai'], $data['satuan'], $durasi
+        );
+
+        /*
+         | Apakah yang berubah MENENTUKAN harga?
+         |
+         | Dibandingkan sebelum apa pun disimpan. Sesudah update() nilai
+         | lamanya sudah hilang, dan perbandingan apa pun sesudah itu selalu
+         | menjawab "tidak berubah".
+         */
+        $hargaBergeser = $penyewaan->satuan !== $data['satuan']
+            || (int) $penyewaan->durasi !== $durasi
+            || (bool) $penyewaan->dengan_sopir !== $denganSopir
+            || (bool) $penyewaan->luar_kota !== $luarKota;
+
+        $sebelum = $penyewaan->ringkasPerubahan();
+
+        $ubah = [
+            'nama' => $data['nama'],
+            'whatsapp' => $data['whatsapp'],
+            'email' => $data['email'] ?? null,
+            'transmisi' => $data['transmisi'],
+            'satuan' => $data['satuan'],
+            'durasi' => $durasi,
+            'tanggal_mulai' => $data['tanggal_mulai'],
+            'jam_mulai' => $data['jam_mulai'],
+            'tanggal_selesai' => $selesai->toDateString(),
+            'jam_selesai' => $selesai->format('H:i'),
+            'dengan_sopir' => $denganSopir,
+            'luar_kota' => $luarKota,
+            'lokasi_antar' => $data['lokasi_antar'],
+            // ?? dan ?: keduanya perlu: medan nullable yang TIDAK DIKIRIM
+            // sama sekali tidak ada di $data, dan yang dikirim kosong ada
+            // tapi bernilai ''. Keduanya berarti "pakai titik jemputnya".
+            'lokasi_kembali' => ($data['lokasi_kembali'] ?? null) ?: $data['lokasi_antar'],
+            'tujuan' => $denganSopir ? ($data['tujuan'] ?? null) : null,
+            'catatan' => $data['catatan'] ?? null,
+        ];
+
+        if (array_key_exists('catatan_internal', $data)) {
+            $ubah['catatan_internal'] = $data['catatan_internal'] ?: null;
+        }
+
+        if ($hargaBergeser) {
+            $ubah['estimasi_biaya'] = $mobil->estimasiBiaya($data['satuan'], $durasi, $denganSopir, $luarKota);
+            $ubah['rincian_estimasi'] = $mobil->rincianEstimasi($data['satuan'], $durasi, $denganSopir, $luarKota) ?: null;
+        }
+
+        $penyewaan->update($ubah);
+        $penyewaan->refresh();
+
+        $this->catat($request, 'Pesanan sewa diubah', [
+            'kode' => $penyewaan->kode,
+            // Hanya bagian 'ringkas'-nya: catat() melempar "Array to string
+            // conversion" pada larik, dan seluruh permintaannya jadi 500
+            // padahal datanya sudah tersimpan benar.
+            'dari' => $sebelum['ringkas'],
+            'ke' => $penyewaan->ringkasPerubahan()['ringkas'],
+        ]);
+
+        $balasan = ['data' => new PenyewaanResource($penyewaan)];
+        $peringatan = [];
+
+        /*
+         | Modal yang jadi usang.
+         |
+         | Durasi naik dari dua hari jadi lima, modalnya tetap harga dua
+         | hari — dan untung di layar Keuntungan Sewa jadi lebih besar
+         | daripada yang sebenarnya. Tidak dihitung ulang (lihat catatan di
+         | atas), jadi satu-satunya yang menahan angka salah itu adalah
+         | kalimat ini.
+         */
+        if ($hargaBergeser && $penyewaan->modal !== null) {
+            $peringatan[] = [
+                'jenis' => 'modal_usang',
+                'pesan' => 'Harga sewanya ikut dihitung ulang, tetapi modal ke vendor TIDAK —'
+                    .' itu angka yang Anda sepakati sendiri. Periksa lagi modalnya ke vendor,'
+                    .' kalau tidak untung di laporan jadi lebih besar daripada yang sebenarnya.',
+            ];
+        }
+
+        /*
+         | Bentrok sesudah jadwalnya digeser. Diberitahukan, tidak pernah
+         | diblokir — alasannya sama persis dengan store().
+         */
+        $bentrok = PenyewaanKendaraan::bentrok(
+            $mobil->id, $penyewaan->jadwal_mulai, $penyewaan->jadwal_selesai, $penyewaan->id
+        );
+
+        if ($bentrok->isNotEmpty()) {
+            $peringatan[] = [
+                'jenis' => 'bentrok_unit',
+                'pesan' => $mobil->name.' sudah dipesan '.$bentrok->count()
+                    .' pesanan lain pada jam yang bertabrakan sesudah jadwalnya digeser.',
+                'pesanan' => $this->ringkasBentrok($bentrok),
+            ];
+        }
+
+        /*
+         | Jadwal yang digeser SESUDAH unitnya diserahkan.
+         |
+         | Denda keterlambatan dihitung dari tanggal selesai, dan unit yang
+         | sudah di tangan penyewa berarti angka itu sedang dipakai. Menggeser
+         | tenggatnya tanpa menyebutkan apa pun membuat denda yang sudah
+         | tercatat berhenti cocok dengan jadwalnya.
+         */
+        if ($penyewaan->diserahkan_pada && $penyewaan->tanggal_selesai?->toDateString() !== $sebelum['selesai']) {
+            $peringatan[] = [
+                'jenis' => 'tenggat_bergeser',
+                'pesan' => 'Unit ini sudah diserahkan, dan tenggat kembalinya baru saja bergeser.'
+                    .' Denda keterlambatan dihitung dari tenggat itu — periksa lagi kalau sudah ada yang tercatat.',
+            ];
+        }
+
+        if ($peringatan !== []) {
+            $balasan['peringatan'] = $peringatan;
+        }
+
+        return response()->json($balasan);
+    }
+
     public function ubahStatus(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
         /*

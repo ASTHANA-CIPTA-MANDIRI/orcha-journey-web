@@ -210,6 +210,9 @@ class PenyewaanResource extends JsonResource
             'pembayaran_diterima' => TagihanPesanan::diterimaPerJenis($this->resource),
 
             'catatan' => $this->catatan,
+            // Milik admin, bukan penyewa: tidak pernah dikirim ke mana pun
+            // selain layar admin.
+            'catatan_internal' => $this->catatan_internal,
             'status' => $this->status,
             'status_label' => $this->status_label,
 

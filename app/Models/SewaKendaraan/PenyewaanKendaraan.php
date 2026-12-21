@@ -57,6 +57,7 @@ class PenyewaanKendaraan extends Model
         'estimasi_biaya',
         'rincian_estimasi',
         'catatan',
+        'catatan_internal',
         'status',
         'alasan_pembatalan',
         'catatan_pembatalan',
@@ -98,6 +99,29 @@ class PenyewaanKendaraan extends Model
                 $sewa->kode = $kode;
             }
         });
+    }
+
+    /**
+     * Ringkasan satu baris untuk jejak audit.
+     *
+     * catat() hanya menerima skalar pada 'dari' dan 'ke' — larik di situ
+     * melempar "Array to string conversion" dan seluruh permintaannya jadi
+     * 500, padahal datanya sendiri sudah tersimpan benar. Pelajaran yang
+     * sudah dibayar sekali di vendor().
+     *
+     * @return array{ringkas: string, selesai: ?string}
+     */
+    public function ringkasPerubahan(): array
+    {
+        return [
+            'ringkas' => trim(
+                $this->nama.' · '
+                .($this->tanggal_mulai?->toDateString() ?? '—').' '.($this->jam_mulai ?? '')
+                .' · '.$this->durasi.' '.$this->satuan
+                .' · Rp '.number_format((int) $this->estimasi_biaya, 0, ',', '.')
+            ),
+            'selesai' => $this->tanggal_selesai?->toDateString(),
+        ];
     }
 
     public function kendaraan(): BelongsTo
