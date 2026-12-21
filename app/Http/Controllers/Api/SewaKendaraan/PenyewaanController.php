@@ -597,6 +597,91 @@ class PenyewaanController extends ApiController
         ]]);
     }
 
+    /**
+     * Rekap pembatalan: berapa banyak, karena apa, dan dari vendor mana.
+     *
+     * Inilah alasan kolom alasan_pembatalan ada. Satu pembatalan selalu
+     * terasa wajar sendirian — yang tidak kelihatan adalah polanya: vendor
+     * yang tiga kali dalam sebulan membatalkan karena "unitnya ternyata
+     * tidak ada" sedang menjual armada yang tidak ia punya, dan sampai
+     * angkanya dijumlahkan, tiap kejadiannya dimaafkan satu per satu.
+     *
+     * Rentang BAWAANNYA 90 hari, bukan seumur hidup: pola yang dicari
+     * pola yang sedang berjalan, dan vendor yang bermasalah dua tahun lalu
+     * lalu berbenah tidak boleh tampak sama buruknya dengan yang sekarang.
+     */
+    public function rekapPembatalan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'dari' => 'nullable|date',
+            'sampai' => 'nullable|date|after_or_equal:dari',
+        ]);
+
+        $dari = isset($data['dari'])
+            ? Carbon::parse($data['dari'])->startOfDay()
+            : now()->subDays(90)->startOfDay();
+
+        $sampai = isset($data['sampai'])
+            ? Carbon::parse($data['sampai'])->endOfDay()
+            : now()->endOfDay();
+
+        $label = (array) config('orcha.alasan_pembatalan_sewa');
+
+        $batal = PenyewaanKendaraan::with('vendor')
+            ->where('status', 'batal')
+            ->whereNotNull('dibatalkan_pada')
+            ->whereBetween('dibatalkan_pada', [$dari, $sampai])
+            ->get();
+
+        /*
+         | Pembanding, bukan cuma jumlah mentah. "Tujuh pembatalan" tidak
+         | bisa dinilai tanpa tahu dari berapa pesanan — tujuh dari sepuluh
+         | dan tujuh dari tiga ratus adalah dua keadaan yang berbeda, dan
+         | yang dibaca admin dari angka telanjang selalu yang menakutkan.
+         */
+        $semua = PenyewaanKendaraan::whereBetween('created_at', [$dari, $sampai])->count();
+
+        $perAlasan = $batal->groupBy('alasan_pembatalan')
+            ->map(fn ($baris, $kunci) => [
+                'alasan' => (string) $kunci,
+                'label' => $label[$kunci] ?? 'Lainnya',
+                'jumlah' => $baris->count(),
+            ])
+            ->sortByDesc('jumlah')
+            ->values()
+            ->all();
+
+        /*
+         | Per vendor hanya yang sebabnya memang DI PIHAK VENDOR. Penyewa
+         | yang berubah rencana bukan salah vendornya, dan menghitungnya ke
+         | sana membuat vendor tersibuk tampak paling buruk — ia cuma
+         | kebagian pesanan terbanyak.
+         */
+        $sebabVendor = ['unit_tidak_ada', 'vendor_batal', 'unit_rusak'];
+
+        $perVendor = $batal
+            ->filter(fn (PenyewaanKendaraan $sewa) => $sewa->vendor_id
+                && in_array($sewa->alasan_pembatalan, $sebabVendor, true))
+            ->groupBy('vendor_id')
+            ->map(fn ($baris) => [
+                'vendor_id' => (int) $baris->first()->vendor_id,
+                'nama' => $baris->first()->vendor?->nama ?? 'Vendor terhapus',
+                'jumlah' => $baris->count(),
+            ])
+            ->sortByDesc('jumlah')
+            ->values()
+            ->all();
+
+        return response()->json(['data' => [
+            'dari' => $dari->toDateString(),
+            'sampai' => $sampai->toDateString(),
+            'jumlah_batal' => $batal->count(),
+            'jumlah_pesanan' => $semua,
+            'per_alasan' => $perAlasan,
+            'per_vendor' => $perVendor,
+        ]]);
+    }
+
     public function show(PenyewaanKendaraan $penyewaan): JsonResponse
     {
         // Nama vendor tiap penawaran ikut dimuat di sini, bukan satu kueri per
@@ -641,17 +726,61 @@ class PenyewaanController extends ApiController
 
     public function ubahStatus(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
+        /*
+         | Alasan WAJIB saat membatalkan, dan hanya saat itu.
+         |
+         | Status 'batal' dulu bisa dipasang tanpa satu kata pun, dan tiga
+         | bulan kemudian tidak ada yang bisa menjawab kenapa. Pertanyaannya
+         | nyata: vendor yang sering membuat pesanan batal karena unitnya
+         | ternyata tidak ada harus bisa dibedakan dari penyewa yang memang
+         | berubah rencana — dan itu cuma terlihat kalau alasannya tercatat.
+         |
+         | Mewajibkannya pada status LAIN akan salah dengan cara yang lebih
+         | buruk: admin yang cuma memajukan pesanan ke "berjalan" dipaksa
+         | mengarang alasan, dan kolom yang diisi karangan berhenti berguna.
+         */
+        $membatalkan = $request->input('status') === 'batal';
+
         $data = $request->validate([
             'status' => 'required|in:'.implode(',', array_keys(config('orcha.status_penyewaan'))),
+            'alasan_pembatalan' => [
+                $membatalkan ? 'required' : 'nullable',
+                'in:'.implode(',', array_keys((array) config('orcha.alasan_pembatalan_sewa'))),
+            ],
+            'catatan_pembatalan' => 'nullable|string|max:500',
+        ], [
+            'alasan_pembatalan.required' => 'Sebutkan kenapa pesanan ini dibatalkan.',
         ]);
 
         $sebelum = $penyewaan->status;
-        $penyewaan->update($data);
+
+        $ubah = ['status' => $data['status']];
+
+        if ($membatalkan) {
+            $ubah['alasan_pembatalan'] = $data['alasan_pembatalan'];
+            $ubah['catatan_pembatalan'] = $data['catatan_pembatalan'] ?? null;
+            // Dipasang sekali: pesanan yang dibatalkan lalu dibatalkan lagi
+            // tetap batal pada tanggal yang pertama.
+            $ubah['dibatalkan_pada'] = $penyewaan->dibatalkan_pada ?? now();
+        } elseif ($sebelum === 'batal') {
+            /*
+             | Dibatalkan lalu dihidupkan kembali: jejak pembatalannya DIBUANG.
+             | Alasan yang tertinggal pada pesanan yang kembali berjalan
+             | terbaca sebagai pesanan yang batal — dan di daftar, pesanan itu
+             | akan ikut terhitung sebagai pembatalan vendor yang sama.
+             */
+            $ubah['alasan_pembatalan'] = null;
+            $ubah['catatan_pembatalan'] = null;
+            $ubah['dibatalkan_pada'] = null;
+        }
+
+        $penyewaan->update($ubah);
 
         $this->catat($request, 'ubah status penyewaan', [
             'kode' => $penyewaan->kode,
             'dari' => $sebelum,
             'ke' => $data['status'],
+            'alasan' => $ubah['alasan_pembatalan'] ?? null,
         ]);
 
         return response()->json([

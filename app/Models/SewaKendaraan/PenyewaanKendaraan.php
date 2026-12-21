@@ -58,6 +58,9 @@ class PenyewaanKendaraan extends Model
         'rincian_estimasi',
         'catatan',
         'status',
+        'alasan_pembatalan',
+        'catatan_pembatalan',
+        'dibatalkan_pada',
     ];
 
     protected $casts = [
@@ -78,6 +81,7 @@ class PenyewaanKendaraan extends Model
         'denda_kerusakan' => 'integer',
         'denda_lain' => 'integer',
         'luar_kota' => 'boolean',
+        'dibatalkan_pada' => 'datetime',
     ];
 
     /**

@@ -212,6 +212,20 @@ class PenyewaanResource extends JsonResource
             'catatan' => $this->catatan,
             'status' => $this->status,
             'status_label' => $this->status_label,
+
+            /*
+             | Jejak pembatalan. Labelnya ikut dikirim, bukan cuma kuncinya:
+             | lemon yang menerjemahkan sendiri akan berbeda begitu satu
+             | alasan ditambahkan di sini, dan yang terbaca admin lalu
+             | "unit_tidak_ada" mentah.
+             */
+            'alasan_pembatalan' => $this->alasan_pembatalan,
+            'alasan_pembatalan_label' => $this->alasan_pembatalan
+                ? (config('orcha.alasan_pembatalan_sewa')[$this->alasan_pembatalan] ?? 'Lainnya')
+                : null,
+            'catatan_pembatalan' => $this->catatan_pembatalan,
+            'dibatalkan_pada' => $this->dibatalkan_pada?->toIso8601String(),
+
             'dibuat_pada' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -821,6 +821,30 @@ return [
     ],
 
     /*
+    | Alasan pembatalan SEWA KENDARAAN — daftar sendiri, bukan yang di atas.
+    |
+    | Daftar perjalanan bercerita tentang pesertanya: kesehatan, cuaca,
+    | urusan keluarga. Pembatalan sewa paling sering bukan soal penyewanya
+    | sama sekali melainkan soal unitnya — vendor yang ternyata tidak punya
+    | mobilnya, atau unit yang rusak sehari sebelum diserahkan. Dipaksa
+    | memakai daftar perjalanan, admin memilih "Lainnya" untuk sebab yang
+    | paling sering terjadi, dan kolomnya berhenti bisa dijumlahkan.
+    |
+    | Itu yang membuat daftar ini ada: pertanyaan "vendor mana yang paling
+    | sering membatalkan" hanya bisa dijawab kalau sebabnya bisa dibedakan.
+    */
+    'alasan_pembatalan_sewa' => [
+        'unit_tidak_ada' => 'Unit tidak tersedia',
+        'vendor_batal' => 'Vendor membatalkan',
+        'unit_rusak' => 'Unit rusak / tidak laik jalan',
+        'penyewa_batal' => 'Penyewa membatalkan',
+        'penyewa_tak_datang' => 'Penyewa tidak datang',
+        'syarat_tak_terpenuhi' => 'Syarat jaminan tidak terpenuhi',
+        'kembar' => 'Pesanan kembar',
+        'lainnya' => 'Lainnya',
+    ],
+
+    /*
     | Jenis pembayaran yang bisa dikonfirmasi pelanggan lewat formulir.
     |
     | 'sebagian' TIDAK ikut di formulir publik — pilihannya disusun sendiri di

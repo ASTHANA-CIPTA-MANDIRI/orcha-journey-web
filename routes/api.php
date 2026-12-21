@@ -340,6 +340,8 @@ Route::prefix('v1')
         Route::get('/penyewaan/perhatian', [PenyewaanController::class, 'perhatian']);
         // Juga sebelum /{penyewaan}, dan karena alasan yang sama.
         Route::get('/penyewaan/cek-bentrok', [PenyewaanController::class, 'cekBentrok']);
+        // Juga sebelum /{penyewaan}, dan karena alasan yang sama.
+        Route::get('/penyewaan/rekap-pembatalan', [PenyewaanController::class, 'rekapPembatalan']);
 
         // Bagian kendaraan yang diperiksa saat serah terima — dulu dipatok di
         // config, sekarang dikelola admin sendiri.

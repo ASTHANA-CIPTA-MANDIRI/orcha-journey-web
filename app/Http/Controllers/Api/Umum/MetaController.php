@@ -148,6 +148,7 @@ class MetaController extends ApiController
                 'satuan_sewa' => config('orcha.satuan_sewa'),
                 'keperluan_kontak' => config('orcha.keperluan_kontak'),
                 'alasan_pembatalan' => config('orcha.alasan_pembatalan'),
+                'alasan_pembatalan_sewa' => config('orcha.alasan_pembatalan_sewa'),
                 'wilayah' => WilayahTambahan::gabungan(),
                 'wilayah_kustom' => WilayahTambahan::kustom(),
                 // Provinsi beserta wilayahnya: admin cukup memilih provinsi,
