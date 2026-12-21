@@ -338,6 +338,8 @@ Route::prefix('v1')
         Route::post('/penyewaan', [PenyewaanController::class, 'store']);
         // Sebelum /{penyewaan}: tanpa ini "perhatian" terbaca sebagai nomor.
         Route::get('/penyewaan/perhatian', [PenyewaanController::class, 'perhatian']);
+        // Juga sebelum /{penyewaan}, dan karena alasan yang sama.
+        Route::get('/penyewaan/cek-bentrok', [PenyewaanController::class, 'cekBentrok']);
 
         // Bagian kendaraan yang diperiksa saat serah terima — dulu dipatok di
         // config, sekarang dikelola admin sendiri.
@@ -359,6 +361,17 @@ Route::prefix('v1')
         Route::patch('/penyewaan/{penyewaan}/serah-terima', [PenyewaanController::class, 'serahTerima']);
         Route::get('/penyewaan/{penyewaan}/kwitansi', [PenyewaanController::class, 'kwitansi']);
         Route::post('/penyewaan/{penyewaan}/berkas-jaminan', [PenyewaanController::class, 'berkasJaminan']);
+
+        /*
+         | Uang masuk untuk sewa kendaraan, dicatat admin sendiri.
+         |
+         | Pasangan dari /pendaftaran/{pendaftaran}/pembayaran, dan sengaja
+         | memakai controller yang SAMA: badannya satu, cuma bentuk balasannya
+         | yang berbeda. Sebelum ini tidak ada jalur mana pun yang bisa
+         | mencatat pembayaran sewa — satu-satunya cara uang sewa tercatat
+         | adalah penyewa mengunggah buktinya sendiri di borang publik.
+         */
+        Route::post('/penyewaan/{penyewaan}/pembayaran', [PembayaranController::class, 'catatManualSewa']);
 
         Route::get('/kendaraan', [KendaraanController::class, 'index']);
         Route::get('/kendaraan/{kendaraan}', [KendaraanController::class, 'show']);

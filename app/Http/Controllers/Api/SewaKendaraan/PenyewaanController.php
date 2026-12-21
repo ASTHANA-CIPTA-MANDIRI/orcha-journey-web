@@ -15,8 +15,10 @@ use App\Support\NotaSewa;
 use App\Support\Pemeriksaan;
 use App\Support\SalinanPelanggan;
 use App\Support\SewaKendaraan\KeuntunganSewa;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class PenyewaanController extends ApiController
 {
@@ -151,7 +153,113 @@ class PenyewaanController extends ApiController
             'ke' => $sewa->status,
         ]);
 
-        return response()->json(['data' => new PenyewaanResource($sewa->fresh())], 201);
+        /*
+         | Bentrok unit: DIBERITAHUKAN, tidak pernah diblokir.
+         |
+         | PenyewaanKendaraan::bentrok() sudah ada sejak lama dan lengkap,
+         | tetapi sampai sekarang satu-satunya pemakainya atribut
+         | perlu_dicarikan — store() tidak pernah memanggilnya. Akibatnya dua
+         | pesanan untuk unit dan jam yang sama bisa masuk tanpa satu pun
+         | tanda, dan yang mengetahuinya orang kedua, di pagi keberangkatan.
+         |
+         | Tidak diblokir, dan itu bukan kelonggaran: armada di katalog bukan
+         | unit milik sendiri melainkan CONTOH. Dua pesanan pada unit yang
+         | sama memang terjadi dan memang sah — yang kedua tinggal dicarikan
+         | dari vendor lain. Menolaknya berarti menolak pesanan yang
+         | sebenarnya bisa dilayani. Yang dibutuhkan admin bukan penghalang,
+         | melainkan tahu pada saat mencatat, bukan pada hari H.
+         */
+        $bentrok = PenyewaanKendaraan::bentrok(
+            $mobil->id, $sewa->jadwal_mulai, $sewa->jadwal_selesai, $sewa->id
+        );
+
+        $balasan = ['data' => new PenyewaanResource($sewa->fresh())];
+
+        if ($bentrok->isNotEmpty()) {
+            $balasan['peringatan'] = [
+                'jenis' => 'bentrok_unit',
+                'pesan' => $mobil->name.' sudah dipesan '.$bentrok->count()
+                    .' pesanan lain pada jam yang bertabrakan. Unit untuk pesanan ini'
+                    .' perlu dicarikan ke vendor lain.',
+                'pesanan' => $this->ringkasBentrok($bentrok),
+            ];
+
+            $this->catat($request, 'Penyewaan dicatat saat unitnya sudah terpesan', [
+                'kode' => $sewa->kode,
+                'unit' => $mobil->name,
+                'bentrok_dengan' => $bentrok->pluck('kode')->all(),
+            ]);
+        }
+
+        return response()->json($balasan, 201);
+    }
+
+    /**
+     * Apakah unit ini sudah terpesan pada rentang itu — SEBELUM pesanannya
+     * dibuat.
+     *
+     * Dipakai borang "sewa baru" di lemon supaya peringatannya muncul saat
+     * admin masih memilih, bukan sesudah pesanannya terlanjur tercatat.
+     * Peringatan yang datang sesudah tersimpan tetap berguna, tapi yang
+     * datang sebelum itu bisa mengubah keputusan — misalnya memilih unit lain
+     * yang memang bebas.
+     *
+     * Tidak membuat apa pun dan tidak mengubah apa pun.
+     */
+    public function cekBentrok(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'car_id' => ['required', 'integer', 'exists:cars,id'],
+            'satuan' => ['required', 'in:'.implode(',', array_keys(config('orcha.satuan_sewa')))],
+            'durasi' => ['required', 'integer', 'min:1', 'max:30'],
+            'tanggal_mulai' => ['required', 'date'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            // Dipakai saat memeriksa untuk pesanan yang SUDAH ada: tanpa ini
+            // pesanan itu bentrok dengan dirinya sendiri.
+            'kecuali' => ['nullable', 'integer'],
+        ]);
+
+        $selesai = PenyewaanKendaraan::hitungSelesai(
+            $data['tanggal_mulai'], $data['jam_mulai'], $data['satuan'], (int) $data['durasi']
+        );
+
+        $mulai = Carbon::parse($data['tanggal_mulai'].' '.$data['jam_mulai']);
+
+        $bentrok = PenyewaanKendaraan::bentrok(
+            (int) $data['car_id'], $mulai, $selesai, $data['kecuali'] ?? null
+        );
+
+        return response()->json([
+            'data' => [
+                'bentrok' => $bentrok->isNotEmpty(),
+                'jumlah' => $bentrok->count(),
+                'sampai' => $selesai->format('Y-m-d H:i'),
+                'pesanan' => $this->ringkasBentrok($bentrok),
+            ],
+        ]);
+    }
+
+    /**
+     * Ringkasan pesanan yang bertabrakan — secukupnya untuk dikenali admin.
+     *
+     * Nomor WhatsApp penyewa lain TIDAK ikut. Yang bertanya "kenapa unitnya
+     * bentrok" perlu tahu pesanan mana, bukan nomor telepon orang lain; dan
+     * layar ini bisa dibuka siapa pun yang boleh mencatat sewa.
+     *
+     * @param  Collection<int, PenyewaanKendaraan>  $bentrok
+     * @return array<int, array<string, mixed>>
+     */
+    private function ringkasBentrok($bentrok): array
+    {
+        return $bentrok->map(fn (PenyewaanKendaraan $lain) => [
+            'id' => $lain->id,
+            'kode' => $lain->kode,
+            'nama' => $lain->nama,
+            'status' => $lain->status,
+            'status_label' => $lain->status_label,
+            'mulai' => $lain->jadwal_mulai?->format('Y-m-d H:i'),
+            'selesai' => $lain->jadwal_selesai?->format('Y-m-d H:i'),
+        ])->values()->all();
     }
 
     /**

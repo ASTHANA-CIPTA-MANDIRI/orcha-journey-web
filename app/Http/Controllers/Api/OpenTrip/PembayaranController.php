@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembayaranResource;
 use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
 use App\Support\MulaiPembayaranDoku;
@@ -169,8 +170,23 @@ class PembayaranController extends ApiController
      *
      * Karena itu ia dicatat di jejak audit dengan nama admin yang memasukkannya.
      */
-    public function catatManual(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
-    {
+    /**
+     * Badan bersama untuk pencatatan manual, dipakai pendaftaran MAUPUN
+     * penyewaan kendaraan.
+     *
+     * Dijadikan satu, bukan disalin. Yang dikerjakan keduanya sama persis
+     * sampai ke kalimat jejak auditnya; yang berbeda cuma bentuk balasannya.
+     * Dua salinan berarti aturan "bukti boleh kosong di jalur admin" dan
+     * "langsung berstatus diterima" harus diingat dua kali — dan yang
+     * terlupakan satu akan jadi jalur yang diam-diam menuntut gambar, atau
+     * yang diam-diam menaruh catatan admin di antrean menunggu.
+     *
+     * @return array{0: KonfirmasiPembayaran, 1: string}
+     */
+    private function catatPembayaranManual(
+        PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
+        Request $request
+    ): array {
         $data = $request->validate([
             'nominal' => ['required', 'integer', 'min:1', 'max:10000000000'],
             'tanggal_transfer' => ['required', 'date', 'before_or_equal:today'],
@@ -203,7 +219,7 @@ class PembayaranController extends ApiController
         ]);
 
         $pembayaran = KonfirmasiPembayaran::create([
-            'kode' => $pendaftaran->kode,
+            'kode' => $pesanan->kode,
             'jenis' => $data['jenis'],
             'nominal' => $data['nominal'],
             'tanggal_transfer' => $data['tanggal_transfer'],
@@ -233,7 +249,7 @@ class PembayaranController extends ApiController
         ]);
 
         $this->catat($request, 'catat pembayaran manual', [
-            'kode' => $pendaftaran->kode,
+            'kode' => $pesanan->kode,
             'nominal' => $pembayaran->nominal,
             'jenis' => $pembayaran->jenis,
             'bank' => $pembayaran->bank_pengirim,
@@ -247,17 +263,37 @@ class PembayaranController extends ApiController
         // Satu kejadian, satu langkah — sama seperti menyetujui bukti
         // pelanggan: statusnya ikut maju tanpa perlu diingat admin.
         $pesan = 'Pembayaran dicatat.';
-        $statusBaru = StatusPendaftaran::selaraskan($pendaftaran->fresh());
+        $statusBaru = StatusPendaftaran::selaraskan($pesanan->fresh());
 
         if ($statusBaru) {
-            $label = config('orcha.status_pendaftaran')[$statusBaru] ?? $statusBaru;
+            /*
+             | Label diambil dari daftar status MILIK jenis pesanannya.
+             |
+             | Sewa kendaraan punya daftar sendiri (config orcha.status_penyewaan)
+             | dan isinya memang berbeda: ia tidak mengenal "Lunas" — sesudah
+             | dibayar, yang berikutnya terjadi unitnya diserahkan. Memakai
+             | daftar pendaftaran untuk sewa akan memunculkan kata yang tidak
+             | pernah bisa dicapai pesanan itu.
+             */
+            $daftar = $pesanan instanceof PenyewaanKendaraan
+                ? (array) config('orcha.status_penyewaan')
+                : (array) config('orcha.status_pendaftaran');
+
+            $label = $daftar[$statusBaru] ?? $statusBaru;
             $pesan .= " Status pesanan ikut menjadi {$label}.";
 
             $this->catat($request, 'status pesanan menyesuaikan pembayaran', [
-                'kode' => $pendaftaran->kode,
+                'kode' => $pesanan->kode,
                 'ke' => $statusBaru,
             ]);
         }
+
+        return [$pembayaran, $pesan];
+    }
+
+    public function catatManual(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
+    {
+        [$pembayaran, $pesan] = $this->catatPembayaranManual($pendaftaran, $request);
 
         return response()->json([
             'pesan' => $pesan,
@@ -266,6 +302,36 @@ class PembayaranController extends ApiController
                 'nominal' => $pembayaran->nominal,
                 'status_pendaftaran' => $pendaftaran->fresh()->status,
                 'tagihan' => TagihanPesanan::untuk($pendaftaran->fresh(), hanyaDiterima: true),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Pembayaran sewa kendaraan yang diterima admin sendiri.
+     *
+     * Sampai sekarang TIDAK ADA tempat mencatatnya, dan akibatnya terbaca di
+     * layar: status "DP Masuk" sudah lama berdiri di daftar status sewa, dan
+     * halaman detailnya sudah lama punya baris "Sudah dibayar / Sisa yang
+     * harus dibayar" — tetapi nominalnya tidak pernah bisa terisi kecuali
+     * penyewa kebetulan mengunggah buktinya sendiri lewat borang publik.
+     * Penyewa yang membayar tunai di tempat, atau yang cuma mengabari lewat
+     * WhatsApp, tidak tercatat sama sekali.
+     *
+     * Yang menghubungkannya KODE pesanan, bukan relasi keras — sama seperti
+     * bukti dari pelanggan. Karena itu baris yang dibuat di sini otomatis
+     * ikut terhitung oleh TagihanPesanan::diterimaPerJenis().
+     */
+    public function catatManualSewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        [$pembayaran, $pesan] = $this->catatPembayaranManual($penyewaan, $request);
+
+        return response()->json([
+            'pesan' => $pesan,
+            'data' => [
+                'id' => $pembayaran->id,
+                'nominal' => $pembayaran->nominal,
+                'status_penyewaan' => $penyewaan->fresh()->status,
+                'tagihan' => TagihanPesanan::untuk($penyewaan->fresh(), hanyaDiterima: true),
             ],
         ], 201);
     }
