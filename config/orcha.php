@@ -1200,6 +1200,32 @@ return [
         'rekening' => [
             // ['bank' => 'BCA', 'nomor' => '0000000000'],
         ],
+
+        /*
+         | Rekening yang sama, tapi untuk MATA ADMIN saja.
+         |
+         | Dibedakan dari 'rekening' di atas dengan sengaja, dan perbedaannya
+         | bukan gaya: yang di atas dibaca halaman publik Ketentuan Pembayaran,
+         | jadi mengisinya berarti memampang nomornya di situs — persis yang
+         | dilarang komentar di atasnya. Yang di sini hanya keluar lewat
+         | /api/v1/rujukan, yang berkunci dan berdaftar-IP, dan dipakai lemon
+         | untuk membacakannya kepada pelanggan lewat WhatsApp.
+         |
+         | Jadi satu sumber untuk satu nomor. Sebelum ini nomornya tidak ada di
+         | mana pun dalam kode dan admin mengetiknya dari ingatan tiap kali —
+         | satu digit salah di sana berarti uang pelanggan berpindah ke
+         | rekening orang lain, dan tidak ada yang bisa menariknya kembali.
+         |
+         | Kalau rekening perusahaan berganti, DI SINI tempatnya diganti.
+         */
+        'rekening_admin' => [
+            'bank' => 'Bank Mandiri',
+            'nomor' => '1370027110804',
+            // Diturunkan dari 'atas_nama' di atas, bukan diketik lagi: dua
+            // tempat yang menyebut nama penerima adalah dua tempat yang bisa
+            // berbeda, dan yang membacanya tidak punya cara tahu mana benar.
+            'atas_nama' => null,
+        ],
         // Hanya transfer bank. QRIS dan tunai sempat tercantum padahal tidak
         // dilayani — dan cara bayar yang dijanjikan di situs tapi ditolak saat
         // pemesanan justru bikin pelanggan ragu.
