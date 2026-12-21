@@ -350,6 +350,9 @@ Route::prefix('v1')
         Route::patch('/bagian-pemeriksaan/{bagian}', [BagianPemeriksaanController::class, 'update']);
         Route::delete('/bagian-pemeriksaan/{bagian}', [BagianPemeriksaanController::class, 'destroy']);
         Route::get('/penyewaan/{penyewaan}', [PenyewaanController::class, 'show']);
+        // SEBELUM /{penyewaan}: tanpa ini "status-massal" terbaca sebagai
+        // nomor pesanan dan permintaannya berakhir 404.
+        Route::patch('/penyewaan/status-massal', [PenyewaanController::class, 'statusMassal']);
         Route::patch('/penyewaan/{penyewaan}', [PenyewaanController::class, 'update']);
         Route::patch('/penyewaan/{penyewaan}/status', [PenyewaanController::class, 'ubahStatus']);
         Route::patch('/penyewaan/{penyewaan}/vendor', [PenyewaanController::class, 'vendor']);
@@ -375,6 +378,9 @@ Route::prefix('v1')
          | adalah penyewa mengunggah buktinya sendiri di borang publik.
          */
         Route::post('/penyewaan/{penyewaan}/pembayaran', [PembayaranController::class, 'catatManualSewa']);
+        // Mesinnya (MulaiPembayaranDoku) sudah menerima penyewaan sejak lama;
+        // yang belum ada cuma pintunya.
+        Route::post('/penyewaan/{penyewaan}/bayar-doku', [PembayaranController::class, 'bayarDokuSewa']);
 
         Route::get('/kendaraan', [KendaraanController::class, 'index']);
         Route::get('/kendaraan/{kendaraan}', [KendaraanController::class, 'show']);

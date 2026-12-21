@@ -415,6 +415,35 @@ class PembayaranController extends ApiController
      */
     public function bayarDoku(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
     {
+        return $this->mulaiTagihanDoku($pendaftaran, $request);
+    }
+
+    /**
+     * Membuatkan halaman bayar untuk pesanan SEWA.
+     *
+     * MulaiPembayaranDoku::untuk() sudah menerima PenyewaanKendaraan sejak
+     * lama — mesinnya lengkap, yang belum ada cuma pintunya. Jadi penyewa
+     * yang sudah siap membayar tetap harus transfer manual lalu mengirim
+     * tangkapan layarnya, dan admin mencocokkannya sendiri dengan mutasi
+     * rekening: pekerjaan yang justru hendak dihapus Bantu Bayar.
+     */
+    public function bayarDokuSewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        return $this->mulaiTagihanDoku($penyewaan, $request);
+    }
+
+    /**
+     * Jalur bersama kedua jenis pesanan.
+     *
+     * Disatukan, bukan disalin: aturan nominal, daftar channel, dan
+     * penerjemahan RuntimeException jadi 422 adalah hal yang kalau
+     * bercabang akan bercabang DIAM-DIAM — dua layar yang menolak dengan
+     * kalimat berbeda untuk sebab yang sama.
+     */
+    private function mulaiTagihanDoku(
+        PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
+        Request $request,
+    ): JsonResponse {
         if (! config('doku.aktif')) {
             return response()->json([
                 'pesan' => 'Pembayaran lewat DOKU sedang tidak aktif di server ini.',
@@ -463,7 +492,7 @@ class PembayaranController extends ApiController
 
         try {
             $bayar = MulaiPembayaranDoku::untuk(
-                $pendaftaran,
+                $pesanan,
                 $data['jenis'],
                 array_filter([$data['metode'] ?? null]),
                 isset($data['nominal']) ? (int) $data['nominal'] : null,
@@ -480,7 +509,7 @@ class PembayaranController extends ApiController
         }
 
         $this->catat($request, 'buatkan halaman bayar DOKU', [
-            'kode' => $pendaftaran->kode,
+            'kode' => $pesanan->kode,
             'invoice' => $bayar->invoice,
             'jenis' => $bayar->jenis,
             'nominal' => $bayar->nominal,

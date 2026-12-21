@@ -754,6 +754,64 @@ class PenyewaanController extends ApiController
      *    perubahan. Yang sudah ada untuk itu: pencarian vendor, yang memang
      *    bertugas mencarikan unit pengganti.
      */
+    /**
+     * Mengubah keadaan BEBERAPA pesanan sewa sekaligus.
+     *
+     * Di musim ramai dua puluh pesanan ditutup satu per satu, dan tiap
+     * pesanan berarti membuka halamannya, memilih keadaannya, menunggu
+     * balasannya. Kembaran persis dari statusMassal() milik pendaftaran
+     * trip, beserta kedua pengecualiannya — dan satu lagi yang khas sewa.
+     *
+     * TIGA keadaan yang sengaja tidak bisa diberikan massal:
+     *
+     * - 'batal', dengan alasan yang sama seperti di trip DITAMBAH satu:
+     *   sejak pembatalan sewa wajib menyebut alasannya, membatalkan dua
+     *   puluh pesanan sekaligus berarti dua puluh alasan yang sama — dan
+     *   rekap "Kenapa Sewa Batal" yang dipakai menilai vendor jadi
+     *   menghitung satu kejadian sebagai dua puluh.
+     *
+     * - Pesanan yang SUDAH batal tidak ikut diubah: menghidupkannya lewat
+     *   tindakan massal berarti pesanan yang sebabnya sudah tercatat
+     *   kembali jalan tanpa ada yang memeriksa unitnya masih ada.
+     */
+    public function statusMassal(Request $request): JsonResponse
+    {
+        $dibolehkan = collect(array_keys(config('orcha.status_penyewaan', [])))
+            ->reject(fn ($satu) => $satu === 'batal')
+            ->values();
+
+        $data = $request->validate([
+            'id' => 'required|array|min:1|max:200',
+            'id.*' => 'integer',
+            'status' => 'required|in:'.$dibolehkan->implode(','),
+        ], [
+            'status.in' => 'Pembatalan tidak bisa diberikan ke banyak pesanan sekaligus. '
+                .'Tiap pembatalan wajib menyebut sebabnya, dan sebab yang disalin dua puluh kali '
+                .'membuat rekap pembatalan menghitung satu kejadian sebagai dua puluh.',
+        ], ['id' => 'daftar pesanan']);
+
+        $baris = PenyewaanKendaraan::whereIn('id', $data['id'])->get();
+
+        $bisa = $baris->reject(fn ($satu) => $satu->status === 'batal');
+
+        foreach ($bisa as $satu) {
+            $satu->update(['status' => $data['status']]);
+        }
+
+        $this->catat($request, 'ubah keadaan beberapa pesanan sewa', [
+            'ke' => $data['status'],
+            'jumlah' => $bisa->count(),
+            'kode' => $bisa->pluck('kode')->implode(', '),
+        ]);
+
+        $dilewati = $baris->count() - $bisa->count();
+
+        return response()->json([
+            'pesan' => $bisa->count().' pesanan diperbarui.'
+                .($dilewati > 0 ? ' '.$dilewati.' yang sudah batal dilewati.' : ''),
+        ]);
+    }
+
     public function update(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
         $data = $request->validate([
