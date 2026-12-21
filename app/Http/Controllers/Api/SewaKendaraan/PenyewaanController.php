@@ -834,6 +834,32 @@ class PenyewaanController extends ApiController
             'catatan_internal' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        /*
+         | Pesanan yang sudah DIBATALKAN tidak bisa diubah.
+         |
+         | Bukan kerapian: catatan pesanan batal adalah buktinya. Admin,
+         | penyewa, dan layar "Kenapa Sewa Batal" sama-sama membaca baris itu
+         | untuk menjawab "apa yang dibatalkan, dan kenapa" — dan jawabannya
+         | berubah diam-diam kalau jadwal, unit, atau harganya masih bisa
+         | ditulis ulang sesudahnya. Alasan pembatalannya tetap tersimpan,
+         | sementara hal yang dibatalkan berganti.
+         |
+         | Diperiksa DI SINI, bukan cuma dengan menyembunyikan tombolnya di
+         | panel admin. Muatan PATCH bisa dikirim tanpa pernah melewati satu
+         | tombol pun, dan panel bukan satu-satunya yang memanggil API ini.
+         |
+         | Pembatalan tetap satu arah, dan itu disengaja: tidak ada "buka
+         | kembali". Penyewa yang berubah pikiran dicatat sebagai pesanan
+         | BARU — kalau tidak, satu baris akan mewakili dua kesepakatan yang
+         | berbeda, dan laporan pembatalan kehilangan satu kejadian.
+         */
+        if ($penyewaan->status === 'batal') {
+            return response()->json([
+                'message' => 'Pesanan ini sudah dibatalkan, jadi isinya tidak bisa diubah lagi. '
+                    .'Kalau penyewanya jadi menyewa, catat sebagai pesanan baru.',
+            ], 422);
+        }
+
         $mobil = $penyewaan->kendaraan;
 
         /*

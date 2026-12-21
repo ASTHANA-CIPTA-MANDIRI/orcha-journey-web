@@ -277,3 +277,58 @@ test('unit yang hanya disewakan bersama sopir tetap menolak sewa lepas kunci', f
         ->assertStatus(422)
         ->assertJsonFragment(['message' => $mobil->type_label.' hanya disewakan bersama sopir kami.']);
 });
+
+test('pesanan yang sudah dibatalkan tidak bisa diubah', function () {
+    /*
+     | Catatan pesanan batal adalah BUKTINYA.
+     |
+     | Layar "Kenapa Sewa Batal" dan rekap vendor sama-sama membaca baris itu
+     | untuk menjawab "apa yang dibatalkan, dan kenapa". Jawabannya berubah
+     | diam-diam kalau jadwal, unit, atau harganya masih bisa ditulis ulang
+     | sesudah pembatalan: alasannya tetap, hal yang dibatalkan berganti.
+     |
+     | Diperiksa di SISI SERVER, bukan dengan menyembunyikan tombolnya saja —
+     | karena itulah uji ini memanggil endpoint-nya langsung, tanpa melewati
+     | satu tombol pun, persis seperti muatan yang dikirim tangan.
+     */
+    $mobil = mobilUbah();
+    $sewa = sewaUbah($mobil, ['status' => 'batal', 'alasan_pembatalan' => 'unit_tidak_ada']);
+
+    $balasan = $this->withHeaders(kepalaUbah())
+        ->patchJson("/api/v1/penyewaan/{$sewa->id}", isiUbah(['nama' => 'Budi Diubah']));
+
+    $balasan->assertStatus(422);
+    expect($balasan->json('message'))->toContain('sudah dibatalkan');
+
+    // Dan benar-benar tidak tersentuh — pesan 422 yang tetap menyimpan
+    // perubahannya adalah cacat yang paling sulit terlihat.
+    expect($sewa->fresh()->nama)->toBe('Budi');
+});
+
+test('alasan pembatalannya tidak ikut tertimpa saat pengubahan ditolak', function () {
+    /*
+     | Yang dijaga di sini bukan status-nya, melainkan alasannya. Kalau
+     | penolakan dipasang SESUDAH baris disimpan — urutan yang gampang
+     | tertukar saat penjagaan dipindah ke bawah — statusnya tetap 'batal'
+     | sementara alasannya sudah hilang, dan rekap pembatalan kehilangan
+     | satu-satunya keterangan yang dipakai menilai vendor.
+     */
+    $mobil = mobilUbah();
+    $sewa = sewaUbah($mobil, [
+        'status' => 'batal',
+        'alasan_pembatalan' => 'vendor_batal',
+        'catatan_pembatalan' => 'Vendor mundur H-1',
+    ]);
+
+    $this->withHeaders(kepalaUbah())
+        ->patchJson("/api/v1/penyewaan/{$sewa->id}", isiUbah(['durasi' => 9]))
+        ->assertStatus(422);
+
+    $sesudah = $sewa->fresh();
+
+    expect($sesudah->status)->toBe('batal')
+        ->and($sesudah->alasan_pembatalan)->toBe('vendor_batal')
+        ->and($sesudah->catatan_pembatalan)->toBe('Vendor mundur H-1')
+        ->and((int) $sesudah->durasi)->toBe(2)
+        ->and((int) $sesudah->estimasi_biaya)->toBe(700000);
+});
