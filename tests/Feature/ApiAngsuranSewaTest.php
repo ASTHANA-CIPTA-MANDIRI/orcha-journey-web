@@ -258,18 +258,25 @@ test('sewa yang mulainya sudah dekat tidak bisa dicicil', function () {
      | Ini batasan yang paling mudah terlupa, dan akibat melupakannya bukan
      | penyewa tertolong melainkan unit yang berangkat belum dibayar.
      |
-     | Tujuh hari adalah PERBATASANNYA sejak jaraknya turun ke tujuh: tenggat
-     | H+7, termin pertama besok, tersedia 6 hari — kurang sehari dari satu
-     | jarak. Delapan hari sudah boleh, dan itu diuji di bawah.
+     | Perbatasannya PINDAH ke dua hari sejak jarak minimalnya dicabut
+     | (22 Des 2026). Mulai lusa: tenggat H+2, termin pertama besok, tersisa
+     | satu hari — cuma satu tanggal untuk ditempati, sedangkan cicilan
+     | paling sedikit dua. Tiga hari sudah boleh, dan itu diuji di bawah.
+     |
+     | Yang menolak di sini kalendernya, bukan aturan: tidak ada dua tanggal
+     | berbeda sebelum unitnya berangkat.
      */
-    $mepet = sewaAngsuran(5_000_000, 7);
+    $mepet = sewaAngsuran(5_000_000, 2);
 
     $data = $this->getJson('/api/v1/penyewaan/'.$mepet->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
         ->json('data');
 
     expect($data['boleh_diangsur'])->toBeFalse()
-        ->and($data['alasan'])->toContain('tenggat pelunasan tidak cukup');
+        ->and($data['alasan'])->toContain('Waktunya cuma cukup untuk 1 cicilan')
+        // Dan BUKAN aturan jarak: sewa tidak punya jarak minimal lagi, dan
+        // aturan palsu membuat admin menggeser tanggal yang tidak menolak.
+        ->and($data['alasan'])->not->toContain('jarak minimal');
 });
 
 test('tenggat sewa SAAT UNIT DISERAHKAN, bukan H-5 seperti trip', function () {
@@ -282,16 +289,16 @@ test('tenggat sewa SAAT UNIT DISERAHKAN, bukan H-5 seperti trip', function () {
      | Lima hari itu menentukan: ia selisih antara "3 termin muat" dan
      | "cuma 2".
      |
-     | Dibuktikan di perbatasannya, dan perbatasannya PINDAH saat jarak sewa
-     | turun dari 14 ke 7 hari (22 Des 2026). Dulu 29 hari; dengan jarak
-     | tujuh, 29 hari lolos juga kalau lima harinya masih dipotong — ujinya
-     | tetap hijau sambil berhenti membuktikan apa pun.
+     | Dibuktikan di perbatasannya, dan perbatasannya sudah PINDAH dua kali
+     | pada 22 Des 2026: jarak sewa turun 14 → 7, lalu dicabut sama sekali.
+     | Tanpa jarak minimal, yang membatasi tinggal banyaknya HARI — jadi
+     | perbatasan lima-harinya diuji di tempat yang paling sempit.
      |
-     | Sekarang: mulai 15 hari lagi. Tenggat = H+15, termin pertama besok
-     | (H+1), tersedia 14 hari = tepat dua jarak tujuh → 3 termin. Kalau lima
-     | hari itu masih dipotong, tersedia 9 hari dan yang muat cuma 2.
+     | Mulai 3 hari lagi: tenggat = H+3, termin pertama besok (H+1), tersedia
+     | 2 hari → 3 termin. Kalau lima hari itu masih dipotong, tenggatnya
+     | jatuh SEBELUM termin pertama dan yang muat cuma 1.
      */
-    $sewa = sewaAngsuran(5_000_000, 15);
+    $sewa = sewaAngsuran(5_000_000, 3);
 
     $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
@@ -323,21 +330,24 @@ test('trip TIDAK ikut berubah: tenggatnya tetap H-5 sebelum berangkat', function
         ->toBe($trip->tanggal_berangkat->copy()->subDays($hari)->toDateString());
 });
 
-test('jarak antar termin sewa TUJUH hari: mulai 15 hari lagi sudah bisa dicicil', function () {
+test('tanpa jarak minimal: sewa yang mulai 3 hari lagi sudah bisa dicicil', function () {
     /*
      | Permintaan pemilik proyek 22 Des 2026, sesudah diberi tahu bahwa jarak
      | 14 hari membuat cicilan sewa praktis tidak pernah tersedia: "buat jarak
      | antar termin khusus sewa 7 hari".
      |
-     | Perbatasannya diuji, bukan tengah rentangnya. Mulai 15 hari lagi:
-     | tenggat = H+15 (hari unit diserahkan), termin pertama besok (H+1),
-     | tersedia 14 hari = TEPAT dua jarak → 3 termin = uang muka + 2 cicilan,
-     | lantai sewa yang berlaku sejak 22 Des 2026.
+     | Permintaan pemilik proyek 22 Des 2026, sesudah membaca penolakan pada
+     | sewa yang mulai 8 hari lagi: "untuk cicilan jangan berikan jarak
+     | minimal".
      |
-     | Dengan jarak empat belas, intdiv(14, 14) + 1 = 2 — kurang satu dari
-     | lantainya, jadi uji ini merah kalau angkanya kembali ikut trip.
+     | Perbatasannya diuji, bukan tengah rentangnya. Mulai 3 hari lagi:
+     | tenggat = H+3 (hari unit diserahkan), termin pertama besok (H+1),
+     | tersisa 2 hari → 3 termin = uang muka + 2 cicilan, lantai sewa.
+     |
+     | Dengan jarak tujuh, intdiv(2, 7) + 1 = 1 dan pilihannya kelabu; dengan
+     | empat belas pun sama. Jadi uji ini merah kalau jaraknya kembali.
      */
-    $sewa = sewaAngsuran(5_000_000, 15);
+    $sewa = sewaAngsuran(5_000_000, 3);
 
     $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
@@ -351,7 +361,15 @@ test('jarak antar termin sewa TUJUH hari: mulai 15 hari lagi sudah bisa dicicil'
 
     expect($jadwal)->toHaveCount(3)
         ->and(end($jadwal)['jatuh_tempo']->toDateString())
-        ->toBe($sewa->tanggal_mulai->toDateString());
+        ->toBe($sewa->tanggal_mulai->toDateString())
+        /*
+         | Dan tanggalnya BERBEDA satu sama lain. Tanpa jarak minimal, dua
+         | cicilan yang jatuh di hari yang sama adalah bentuk gagal yang
+         | paling mungkin — dan ia tidak akan membuat apa pun merah, cuma
+         | menghasilkan dua tagihan yang mustahil dibedakan penyewa.
+         */
+        ->and(collect($jadwal)->pluck('jatuh_tempo')->map->toDateString()->unique())
+        ->toHaveCount(3);
 });
 
 test('sewa yang cuma muat SATU cicilan ditolak, dan alasannya menyebut angkanya', function () {
@@ -365,7 +383,7 @@ test('sewa yang cuma muat SATU cicilan ditolak, dan alasannya menyebut angkanya'
      | hitung lalu menggeser tanggal sewa untuk memperbaiki hal yang tidak
      | rusak.
      */
-    $sewa = sewaAngsuran(5_000_000, 8);
+    $sewa = sewaAngsuran(5_000_000, 2);
 
     $data = $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
@@ -397,10 +415,11 @@ test('jarak trip TIDAK ikut turun: tetap empat belas hari', function () {
 
     expect(RencanaAngsuran::maksTermin($trip))->toBe(2)
         ->and(RencanaAngsuran::jarakHari($trip))->toBe(14)
-        ->and(RencanaAngsuran::jarakHari(sewaAngsuran(5_000_000, 20)))->toBe(7);
+        // Sewa: SATU, artinya tanpa jarak minimal sejak 22 Des 2026.
+        ->and(RencanaAngsuran::jarakHari(sewaAngsuran(5_000_000, 20)))->toBe(1);
 });
 
-test('alasan penolakan sewa menyebut TUJUH hari, bukan angka trip', function () {
+test('alasan penolakan sewa TIDAK menyebut jarak minimal; trip masih', function () {
     /*
      | Angka yang disebut harus angka yang menolak. Pesannya dulu membaca
      | kunci config trip langsung, jadi sewa yang ditolak karena jaraknya
@@ -408,13 +427,13 @@ test('alasan penolakan sewa menyebut TUJUH hari, bukan angka trip', function () 
      | menunda pesanan seminggu lebih lama daripada perlu, atau menyimpulkan
      | cicilan sewa tidak mungkin sama sekali.
      */
-    $mepet = sewaAngsuran(5_000_000, 5);
+    $mepet = sewaAngsuran(5_000_000, 2);
 
     $alasan = $this->getJson('/api/v1/penyewaan/'.$mepet->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
         ->json('data.alasan');
 
-    expect($alasan)->toContain('minimal 7 hari')
+    expect($alasan)->not->toContain('jarak minimal')
         ->and($alasan)->not->toContain('14 hari');
 
     // Pembanding: trip yang ditolak karena kalender tetap menyebut 14.
@@ -461,20 +480,18 @@ test('alasan penolakan menyebut TANGGALNYA, bukan cuma aturannya', function () {
      | Jadi yang dijaga di sini bukan kerapian kalimat: ia yang menentukan
      | apakah admin berhenti mencari atau terus mengira layarnya rusak.
      */
-    $mepet = sewaAngsuran(5_000_000, 4);
+    $mepet = sewaAngsuran(5_000_000, 2);
 
     $alasan = $this->getJson('/api/v1/penyewaan/'.$mepet->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
         ->json('data.alasan');
 
     expect($alasan)
-        // Aturannya tetap disebut — penjaga lama bergantung padanya.
-        ->toContain('minimal 7 hari')
         // Kata patokannya KHAS SEWA: "mulai", bukan "jatuh tempo pelunasan".
         ->toContain('Sewanya mulai ')
         ->toContain($mepet->tanggal_mulai->translatedFormat('j F Y'))
         // Sisa harinya disebut angka, supaya bisa dicocokkan sendiri.
-        ->toContain('tinggal 3 hari');
+        ->toContain('tinggal 1 hari');
 
     /*
      | Trip memakai kata yang BERBEDA, dan itu bukan selera: tenggat trip

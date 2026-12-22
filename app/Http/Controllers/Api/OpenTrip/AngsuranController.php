@@ -377,12 +377,22 @@ class AngsuranController extends ApiController
         $minCicilan = max(1, RencanaAngsuran::minTermin($pendaftaran) - 1);
         $muat = max(0, RencanaAngsuran::maksTermin($pendaftaran) - 1);
 
+        /*
+         | Kalimat jaraknya DITINGGALKAN kalau tidak ada jaraknya.
+         |
+         | Sewa tidak punya jarak minimal lagi sejak 22 Des 2026, dan
+         | "butuh jarak minimal 1 hari" adalah aturan yang terdengar seperti
+         | penahan padahal bukan — yang menolak di situ murni kalendernya,
+         | dan admin yang membaca aturan palsu akan mencoba menggesernya.
+         */
+        $sebabJarak = $jarak > 1
+            ? ' Cicilan butuh jarak minimal '.$jarak.' hari antar pembayaran.'
+            : '';
+
         $aturan = $muat < 1
-            ? 'Waktu sampai tenggat pelunasan tidak cukup untuk satu cicilan pun. '
-                .'Cicilan butuh jarak minimal '.$jarak.' hari antar pembayaran.'
-            : 'Waktu sampai tenggat pelunasan cuma cukup untuk '.$muat.' cicilan, '
-                .'sedangkan paling sedikit '.$minCicilan.'. '
-                .'Cicilan butuh jarak minimal '.$jarak.' hari antar pembayaran.';
+            ? 'Waktunya tidak cukup untuk satu cicilan pun.'.$sebabJarak
+            : 'Waktunya cuma cukup untuk '.$muat.' cicilan, '
+                .'sedangkan paling sedikit '.$minCicilan.'.'.$sebabJarak;
 
         if (! $ruang) {
             return $aturan;

@@ -1338,7 +1338,16 @@ return [
             'jarak_hari' => 14,
 
             /*
-             | Sewa kendaraan berjarak TUJUH hari, dan bedanya bukan selera.
+             | Sewa kendaraan: TANPA jarak minimal (nilainya 1).
+             |
+             | Riwayatnya: semula ikut trip (14 hari), lalu diturunkan ke 7
+             | pada 22 Des 2026, lalu dicabut sama sekali hari itu juga
+             | setelah penolakannya terbaca di layar sungguhan. Alasan
+             | penurunan yang pertama masih berlaku dan dibiarkan di bawah —
+             | ia yang menjelaskan KENAPA angka trip tidak boleh dipakai di
+             | sini sama sekali.
+             |
+             | Alasan lama, saat angkanya tujuh:
              |
              | Dua angka di atas bekerja sama: jarak menentukan berapa termin
              | muat, dan yang membatasinya adalah tenggat pelunasan. Trip
@@ -1363,7 +1372,28 @@ return [
              | Angka trip SENGAJA tidak ikut turun. Yang dipisah di sini cuma
              | jaraknya; tangga harganya tetap satu untuk keduanya.
              */
-            'jarak_hari_sewa' => 7,
+            /*
+             | SATU sejak 22 Des 2026 — artinya tidak ada jarak minimal untuk
+             | sewa. Permintaan pemilik proyek, setelah membaca penolakan
+             | "cuma cukup untuk 1 cicilan" pada sewa yang mulai 8 hari lagi:
+             | "untuk cicilan jangan berikan jarak minimal".
+             |
+             | Yang HILANG cuma penghalangnya, bukan jadwalnya. susun() tidak
+             | pernah memakai angka ini untuk menaruh tanggal — ia selalu
+             | membagi rentang antara besok dan hari unit diserahkan rata
+             | sebanyak cicilannya, sehingga yang terakhir mendarat tepat di
+             | hari penyerahan. Angka ini hanya dipakai maksMenurutKalender()
+             | untuk memutuskan berapa yang MUAT, dan satu berarti sebanyak
+             | hari yang tersisa.
+             |
+             | Yang tersisa sebagai penolak kalender: sewa yang mulai besok
+             | atau lusa. Di situ memang tidak ada dua tanggal berbeda untuk
+             | ditempati dua cicilan, dan itu bukan aturan melainkan kalender.
+             |
+             | Kuncinya TIDAK dihapus: trip tetap 14 hari, dan menghapusnya
+             | berarti sewa diam-diam ikut ke angka trip lagi.
+             */
+            'jarak_hari_sewa' => 1,
 
             /*
              | Berapa hari sebelum jatuh tempo termin, pelanggan diingatkan.
