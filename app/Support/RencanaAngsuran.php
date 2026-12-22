@@ -343,6 +343,36 @@ class RencanaAngsuran
      * lima hari yang dipotong tanpa dasar adalah lima hari yang menentukan
      * satu termin muat atau tidak.
      */
+    /**
+     * Tenggat dan sisa harinya, untuk DIJELASKAN kepada admin.
+     *
+     * Pesan penolakan dulu cuma menyebut aturannya ("butuh jarak minimal 7
+     * hari") tanpa satu pun angka yang bisa dicocokkan admin. Di layar sewa
+     * yang tertulis "ditunggu kembali", dan tenggat pelunasan sewa bukan
+     * tanggal itu melainkan tanggal MULAInya — jadi yang membacanya tidak
+     * punya cara memeriksa kebenarannya, dan mulai mencari pilihan cicilan
+     * yang disangkanya hilang. Dilaporkan pemilik proyek 22 Des 2026:
+     * "untuk termin nya di mana?".
+     *
+     * Null kalau tenggatnya tidak diketahui — trip tanpa tanggal berangkat.
+     * Hari bisa negatif: tenggatnya sudah lewat.
+     *
+     * @return array{tenggat: Carbon, hari: int}|null
+     */
+    public static function ruangKalender(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): ?array
+    {
+        $tenggat = self::tenggat($pesanan);
+
+        if (! $tenggat) {
+            return null;
+        }
+
+        return [
+            'tenggat' => $tenggat,
+            'hari' => (int) self::mulai()->diffInDays($tenggat, false),
+        ];
+    }
+
     private static function tenggat(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): ?Carbon
     {
         if ($pesanan instanceof PenyewaanKendaraan) {

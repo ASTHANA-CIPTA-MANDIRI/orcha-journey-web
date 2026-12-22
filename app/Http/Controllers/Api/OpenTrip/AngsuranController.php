@@ -301,8 +301,61 @@ class AngsuranController extends ApiController
          | pesanannya seminggu lebih lama daripada perlu — angka yang disebut
          | harus angka yang menolaknya.
          */
-        return 'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-            .'Angsuran butuh jarak minimal '
-            .RencanaAngsuran::jarakHari($pendaftaran).' hari antar termin.';
+        /*
+         | Angkanya DISEBUT, bukan cuma aturannya.
+         |
+         | Sebelum ini kalimatnya berhenti pada "butuh jarak minimal 7 hari" —
+         | aturan tanpa satu pun angka yang bisa dicocokkan admin. Di layar
+         | sewa yang tertulis besar justru "ditunggu kembali", dan tenggat
+         | pelunasan sewa bukan tanggal itu melainkan tanggal MULAInya. Jadi
+         | yang membacanya tidak punya cara memeriksa kebenarannya, lalu
+         | mencari pilihan cicilan yang disangkanya hilang dari layar.
+         | Dilaporkan pemilik proyek 22 Des 2026: "untuk termin nya di mana?".
+         |
+         | Patokannya disebut dengan kata yang sesuai jenis pesanannya: sewa
+         | dihitung sampai HARI MULAI, trip sampai jatuh tempo pelunasan yang
+         | jatuh beberapa hari sebelum berangkat. Satu kalimat untuk keduanya
+         | akan benar di satu sisi dan menyesatkan di sisi lain.
+         */
+        $jarak = RencanaAngsuran::jarakHari($pendaftaran);
+        $ruang = RencanaAngsuran::ruangKalender($pendaftaran);
+
+        $aturan = 'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
+            .'Angsuran butuh jarak minimal '.$jarak.' hari antar termin.';
+
+        if (! $ruang) {
+            return $aturan;
+        }
+
+        $patokan = $pendaftaran instanceof PenyewaanKendaraan
+            ? 'Sewanya mulai '
+            : 'Pelunasannya jatuh tempo ';
+
+        /*
+         | Nol dan minus dibedakan dari "tinggal n hari".
+         |
+         | "Tinggal 0 hari" dan "tinggal -3 hari" adalah kalimat yang membuat
+         | orang berhenti membaca dan bertanya. Keduanya keadaan yang sah:
+         | sewa yang mulai hari ini, dan tagihan yang tenggatnya sudah lewat.
+         */
+        $sisa = match (true) {
+            $ruang['hari'] < 0 => 'tenggatnya sudah lewat',
+            $ruang['hari'] === 0 => 'tidak ada hari tersisa',
+            default => 'tinggal '.$ruang['hari'].' hari',
+        };
+
+        /*
+         | Fakta yang bisa dicocokkan DULU, aturannya sesudahnya.
+         |
+         | Yang dicari admin saat membaca ini bukan aturannya — ia sudah tahu
+         | ada aturan, itu sebabnya ia membaca. Yang ia cari: tanggal berapa,
+         | dan kurang berapa. Aturan di depan membuat kalimatnya dibaca
+         | separuh lalu ditinggalkan.
+         */
+        // Koma, bukan tanda pisah: lemon sudah memakai tanda pisah untuk
+        // menyambung "Belum bisa dicicil — ", dan dua tanda pisah dalam satu
+        // kalimat membuat keduanya berhenti memisahkan apa pun.
+        return $patokan.$ruang['tenggat']->translatedFormat('j F Y')
+            .', '.$sisa.'. '.$aturan;
     }
 }

@@ -368,3 +368,69 @@ test('jalur angsuran sewa tetap berkunci', function () {
         ['jumlah_termin' => 3], ['Accept' => 'application/json'])
         ->assertStatus(401);
 });
+
+test('alasan penolakan menyebut TANGGALNYA, bukan cuma aturannya', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "untuk termin nya di mana?".
+     |
+     | Pilihan cicilannya tidak hilang — ia memang disembunyikan untuk pesanan
+     | yang tidak memenuhi syarat, dan kalimat penolakannya sudah tampil. Yang
+     | kurang: kalimat itu cuma menyebut ATURAN ("butuh jarak minimal 7 hari")
+     | tanpa satu pun angka yang bisa dicocokkan admin.
+     |
+     | Dan di layar sewa salah-bacanya hampir pasti: yang tertulis besar di
+     | sana "ditunggu kembali", sedangkan tenggat yang menolak adalah tanggal
+     | MULAI sewanya. Admin yang mencocokkan dua tanggal itu akan menyimpulkan
+     | kalimatnya salah, lalu mencari pilihan yang disangkanya hilang.
+     |
+     | Jadi yang dijaga di sini bukan kerapian kalimat: ia yang menentukan
+     | apakah admin berhenti mencari atau terus mengira layarnya rusak.
+     */
+    $mepet = sewaAngsuran(5_000_000, 4);
+
+    $alasan = $this->getJson('/api/v1/penyewaan/'.$mepet->id.'/angsuran', kepalaAngsuranSewa())
+        ->assertOk()
+        ->json('data.alasan');
+
+    expect($alasan)
+        // Aturannya tetap disebut — penjaga lama bergantung padanya.
+        ->toContain('minimal 7 hari')
+        // Kata patokannya KHAS SEWA: "mulai", bukan "jatuh tempo pelunasan".
+        ->toContain('Sewanya mulai ')
+        ->toContain($mepet->tanggal_mulai->translatedFormat('j F Y'))
+        // Sisa harinya disebut angka, supaya bisa dicocokkan sendiri.
+        ->toContain('tinggal 3 hari');
+
+    /*
+     | Trip memakai kata yang BERBEDA, dan itu bukan selera: tenggat trip
+     | jatuh beberapa hari SEBELUM berangkat, jadi "tripnya mulai" akan
+     | menyebut tanggal yang bukan tanggal yang menolaknya.
+     */
+    $trip = PendaftaranOpenTrip::create([
+        'nama' => 'Joko', 'whatsapp' => '0814', 'jumlah_peserta' => 2,
+        'harga_jual' => 2_500_000, 'nama_paket' => 'Bromo',
+        'tanggal_berangkat' => now()->addDays(10)->toDateString(),
+    ])->fresh();
+
+    expect($this->getJson('/api/v1/pendaftaran/'.$trip->id.'/angsuran', kepalaAngsuranSewa())
+        ->assertOk()->json('data.alasan'))
+        ->toContain('Pelunasannya jatuh tempo ')
+        ->not->toContain('Sewanya mulai');
+});
+
+test('tenggat yang sudah lewat tidak berbunyi "tinggal minus sekian hari"', function () {
+    /*
+     | Keadaan yang sah: pesanan yang sewanya sudah mulai tapi belum lunas.
+     | "Tinggal -3 hari" adalah kalimat yang membuat orang berhenti membaca
+     | dan bertanya — dan yang bertanya tentang kalimatnya berhenti membaca
+     | isinya.
+     */
+    $lewat = sewaAngsuran(5_000_000, -3);
+
+    $alasan = $this->getJson('/api/v1/penyewaan/'.$lewat->id.'/angsuran', kepalaAngsuranSewa())
+        ->assertOk()
+        ->json('data.alasan');
+
+    expect($alasan)->toContain('tenggatnya sudah lewat')
+        ->not->toContain('tinggal -');
+});
