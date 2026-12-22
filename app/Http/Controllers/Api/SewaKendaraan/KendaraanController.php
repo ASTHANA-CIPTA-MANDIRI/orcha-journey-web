@@ -299,7 +299,7 @@ class KendaraanController extends ApiController
              | lebih mahal), dan validator yang menolaknya memaksa admin
              | mengarang angka supaya borangnya mau tersimpan.
              */
-            'vendor_id' => 'nullable|integer|exists:tbl_vendor,id',
+            'vendor_id' => 'nullable|integer|exists:tbl_vendor_sewa,id',
             'milik_sendiri' => 'nullable|boolean',
             'modal_hari' => 'nullable|numeric|min:0|max:1000000000',
             'modal_luar_kota' => 'nullable|numeric|min:0|max:1000000000',

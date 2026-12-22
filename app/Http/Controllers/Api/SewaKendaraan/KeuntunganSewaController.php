@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\SewaKendaraan;
 
 use App\Http\Controllers\Api\ApiController;
-use App\Models\Rab\Vendor;
+use App\Models\SewaKendaraan\VendorSewa;
 use App\Support\SewaKendaraan\KeuntunganSewa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,12 +23,18 @@ class KeuntunganSewaController extends ApiController
     {
         return response()->json([
             'data' => KeuntunganSewa::laporan($this->saringan($request)) + [
-                // Daftar vendor untuk pemilih di lemon.
-                'vendor' => Vendor::orderBy('nama')->get(['id', 'nama', 'jenis'])
-                    ->map(fn (Vendor $v) => [
+                /*
+                 | Daftar vendor untuk pemilih di lemon — vendor SEWA, bukan
+                 | vendor RAB. Sebelum keduanya dipisah (22 Des 2026) saringan
+                 | ini menawarkan seluruh vendor termasuk katering dan tiket
+                 | masuk, yang tidak akan pernah punya satu pun pesanan sewa:
+                 | separuh pilihannya menghasilkan laporan kosong.
+                 */
+                'vendor' => VendorSewa::orderBy('nama')->get(['id', 'nama', 'provinsi'])
+                    ->map(fn (VendorSewa $v) => [
                         'id' => $v->id,
                         'nama' => $v->nama,
-                        'jenis' => $v->jenis,
+                        'provinsi' => $v->provinsi,
                     ])->all(),
             ],
         ]);

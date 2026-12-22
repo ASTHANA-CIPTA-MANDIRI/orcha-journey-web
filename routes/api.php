@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\SewaKendaraan\KatalogKendaraanController;
 use App\Http\Controllers\Api\SewaKendaraan\KendaraanController;
 use App\Http\Controllers\Api\SewaKendaraan\KeuntunganSewaController;
 use App\Http\Controllers\Api\SewaKendaraan\PenyewaanController;
+use App\Http\Controllers\Api\SewaKendaraan\VendorSewaController;
 use App\Http\Controllers\Api\Umum\DashboardController;
 use App\Http\Controllers\Api\Umum\JejakAuditController;
 use App\Http\Controllers\Api\Umum\KalenderController;
@@ -364,6 +365,34 @@ Route::prefix('v1')
          */
         Route::post('/penyewaan/{penyewaan}/penawaran', [PenyewaanController::class, 'catatPenawaran']);
         Route::delete('/penyewaan/{penyewaan}/penawaran/{penawaran}', [PenyewaanController::class, 'hapusPenawaran']);
+        /*
+         | Vendor SEWA KENDARAAN — daftarnya sendiri, bukan /vendor milik RAB.
+         |
+         | Dipisah 22 Des 2026 atas permintaan pemilik proyek. Dua daftar yang
+         | dipakai dua orang untuk dua pekerjaan berbeda; digabung, admin sewa
+         | menggulir melewati vendor dokumentasi dan asuransi sementara admin
+         | RAB melihat pemilik armada yang tidak pernah ia pakai.
+         */
+        Route::get('/vendor-sewa', [VendorSewaController::class, 'index']);
+        Route::post('/vendor-sewa', [VendorSewaController::class, 'store']);
+        /*
+         | SEBELUM /vendor-sewa/{vendor}: rute berparameter yang terdaftar
+         | lebih dulu akan membaca "unit" sebagai nomor vendor, dan
+         | permintaannya berakhir 404.
+         */
+        Route::get('/vendor-sewa/unit/{kendaraan}', [VendorSewaController::class, 'perUnit']);
+        Route::get('/vendor-sewa/{vendor}/rincian', [VendorSewaController::class, 'rincian']);
+        /*
+         | Satu jalan untuk menambah DAN memperbarui harga: barisnya
+         | ditentukan pasangan (vendor, unit), jadi tidak ada id yang perlu
+         | diketahui pemanggil lebih dulu — dan tidak ada tebakan "sudah ada
+         | atau belum" yang salah tepat saat dua admin menyimpan bersamaan.
+         */
+        Route::post('/vendor-sewa/{vendor}/harga', [VendorSewaController::class, 'simpanHarga']);
+        Route::delete('/vendor-sewa/{vendor}/harga/{harga}', [VendorSewaController::class, 'hapusHarga']);
+        Route::patch('/vendor-sewa/{vendor}', [VendorSewaController::class, 'update']);
+        Route::delete('/vendor-sewa/{vendor}', [VendorSewaController::class, 'destroy']);
+
         Route::patch('/penyewaan/{penyewaan}/serah-terima', [PenyewaanController::class, 'serahTerima']);
         Route::get('/penyewaan/{penyewaan}/kwitansi', [PenyewaanController::class, 'kwitansi']);
         Route::post('/penyewaan/{penyewaan}/berkas-jaminan', [PenyewaanController::class, 'berkasJaminan']);

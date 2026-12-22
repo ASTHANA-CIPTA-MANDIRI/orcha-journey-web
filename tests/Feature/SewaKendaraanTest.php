@@ -4,9 +4,9 @@ use App\Mail\PemberitahuanFormulir;
 use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\PaketWisata\TravelPackage;
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 use App\Support\NotaSewa;
 use App\Support\SewaKendaraan\KeuntunganSewa;
 use App\Support\TagihanPesanan;
@@ -1159,12 +1159,11 @@ test('satuan sewa tertulis di dalam isian lama sewa', function (string $satuan, 
  | dan vendorUji() sudah dipakai ApiRabTest — tabrakannya fatal, tetapi hanya
  | muncul saat rangkaian penuh dijalankan, tidak pernah saat --filter.
  */
-function vendorSewaUji(array $ubah = []): Vendor
+function vendorSewaUji(array $ubah = []): VendorSewa
 {
-    return Vendor::create(array_merge([
+    return VendorSewa::create(array_merge([
         'nama' => 'CV Rekanan Uji',
         'kontak' => '0812-0000-0000',
-        'jenis' => 'transportasi',
         'aktif' => true,
     ], $ubah));
 }
@@ -1425,7 +1424,7 @@ test('laporan memisahkan per unit dan per vendor', function () {
         ->and($laporan['per_vendor'][0]['untung'])->toBe(1000000);
 });
 
-test('halaman vendor menjumlahkan belanja lewat sewa, bukan RAB saja', function () {
+test('halaman vendor SEWA menjumlahkan belanja lewat pesanan sewa', function () {
     $vendor = vendorSewaUji();
     $mobil = buatMobil();
 
@@ -1434,23 +1433,27 @@ test('halaman vendor menjumlahkan belanja lewat sewa, bukan RAB saja', function 
     sewaUntukLaporan($mobil, ['vendor_id' => $vendor->id]);                       // belum dicatat
     sewaUntukLaporan($mobil, ['vendor_id' => $vendor->id, 'modal' => 900000, 'status' => 'batal']);
 
-    $data = $this->getJson("/api/v1/vendor/{$vendor->id}/rincian", [
+    $data = $this->getJson("/api/v1/vendor-sewa/{$vendor->id}/rincian", [
         'X-Orcha-Key' => config('orcha.api.kunci'),
         'X-Orcha-Admin' => 'admin@phoenix.test',
     ])->assertOk()->json('data');
 
     /*
-     | Untuk vendor armada, di sinilah belanjanya — bukan di RAB. Sebelumnya
-     | halaman vendor hanya menjumlahkan RAB, sehingga vendor transportasi
-     | yang sudah dipakai puluhan kali tetap tampak belum pernah dibelanjakan.
+     | Untuk pemilik armada, DI SINILAH belanjanya — unit disewa satu per satu
+     | lewat pesanan, bukan lewat RAB paket. Angka inilah yang dipakai menawar
+     | harga tahun depan.
+     |
+     | Pindah dari /vendor/{id}/rincian ke /vendor-sewa/{id}/rincian saat
+     | vendor sewa disendirikan (22 Des 2026). Kuncinya ikut disederhanakan:
+     | di halaman vendor RAB ia harus bernama 'belanja_sewa' untuk dibedakan
+     | dari belanja RAB, di sini tidak ada jalur kedua yang perlu dibedakan.
      */
-    expect($data['belanja_sewa'])->toBe(800000)
+    expect($data['belanja'])->toBe(800000)
         // Yang belum dicatat disebut jumlahnya, tidak dihitung nol: selama
         // angkanya belum nol, belanja di atas masih kurang.
         ->and($data['sewa_tanpa_modal'])->toBe(1)
         // Yang batal tidak ikut ke mana pun.
-        ->and($data['sewa_jumlah'])->toBe(3)
-        ->and($data['belanja_total'])->toBe($data['belanja'] + 800000);
+        ->and($data['sewa_jumlah'])->toBe(3);
 });
 
 /* ------------------- KABAR HARIAN & PENJADWAL ------------------- */

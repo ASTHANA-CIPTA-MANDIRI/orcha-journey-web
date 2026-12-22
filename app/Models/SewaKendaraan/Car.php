@@ -2,7 +2,6 @@
 
 namespace App\Models\SewaKendaraan;
 
-use App\Models\Rab\Vendor;
 use App\Support\SewaKendaraan\NomorPolisi;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -284,7 +283,7 @@ class Car extends Model
      */
     public function vendor(): BelongsTo
     {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
+        return $this->belongsTo(VendorSewa::class, 'vendor_id');
     }
 
     /**
@@ -317,9 +316,45 @@ class Car extends Model
      */
     public function rincianModal(string $satuan, int $durasi, bool $denganSopir = false, bool $luarKota = false): array
     {
-        $tarif = $luarKota
-            ? ($this->modal_luar_kota ?? $this->modal_per_hari)
-            : $this->tarifModal($satuan);
+        return $this->rincianModalDari(
+            $this->tarifModal($satuan),
+            // Fallback luar kota jatuh ke tarif HARIAN, bukan ke tarif satuan
+            // yang dipesan. Dipertahankan apa adanya dari bentuk sebelum
+            // metode ini dipecah: sewa luar kota ditagihkan harian walaupun
+            // pesanannya berjalan dalam satuan jam.
+            $this->modal_luar_kota ?? $this->modal_per_hari,
+            $this->modal_sopir === null ? null : (int) $this->modal_sopir,
+            $satuan, $durasi, $denganSopir, $luarKota,
+        );
+    }
+
+    /**
+     * Rincian modal dengan tarif DARI MANA PUN — satu aturan, dua sumber angka.
+     *
+     * Dipecah dari rincianModal() saat harga per vendor lahir (22 Des 2026).
+     * Sebelumnya aturannya membaca kolom modal_* langsung, jadi menghitung
+     * modal menurut vendor B menuntut menyalin seluruh aturan ke tempat
+     * kedua: fallback luar kota, pembulatan hari, dan syarat kapan sopir ikut
+     * dihitung. Dua salinan aturan uang selalu berselisih suatu saat, dan
+     * selisihnya muncul sebagai angka untung yang berbeda di dua layar untuk
+     * pesanan yang sama — tanpa satu pun galat.
+     *
+     * $tarifLuarKota yang kosong jatuh ke tarif HARIAN, bukan ke nol:
+     * sebagian vendor tidak membedakan keduanya, dan nol di situ membuat
+     * untungnya terbaca sebesar seluruh harga jual.
+     *
+     * @return array<int, array{label: string, keterangan: string, jumlah: int}>
+     */
+    public function rincianModalDari(
+        ?int $tarifSatuan,
+        ?int $tarifLuarKota,
+        ?int $tarifSopir,
+        string $satuan,
+        int $durasi,
+        bool $denganSopir = false,
+        bool $luarKota = false,
+    ): array {
+        $tarif = $luarKota ? ($tarifLuarKota ?? $tarifSatuan) : $tarifSatuan;
 
         if ($tarif === null || $durasi < 1) {
             return [];
@@ -343,11 +378,11 @@ class Car extends Model
         // Sopir hanya ditambahkan bila memang dipesan DAN tarif jualnya pun
         // menambahkannya. Unit yang harganya sudah termasuk sopir berarti
         // vendornya juga sudah menghitung sopir di harga unit.
-        if ($denganSopir && ! $this->termasukSopir($luarKota) && $this->modal_sopir) {
+        if ($denganSopir && ! $this->termasukSopir($luarKota) && $tarifSopir) {
             $rincian[] = [
                 'label' => 'Modal sopir',
-                'keterangan' => $this->kali((int) $this->modal_sopir, $hari, 'hari'),
-                'jumlah' => (int) $this->modal_sopir * $hari,
+                'keterangan' => $this->kali($tarifSopir, $hari, 'hari'),
+                'jumlah' => $tarifSopir * $hari,
             ];
         }
 

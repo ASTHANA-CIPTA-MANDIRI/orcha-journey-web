@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 
 /*
  | Pembatalan sewa yang beralasan.
@@ -196,7 +196,7 @@ test('pembatalan yang sebabnya di pihak PENYEWA tidak dibebankan ke vendor', fun
      | ia cuma kebagian pesanan terbanyak. Yang dicari daftar ini vendor
      | yang pesanannya batal KARENA dia.
      */
-    $vendor = Vendor::create(['nama' => 'CV Rejeki Transport', 'aktif' => true]);
+    $vendor = VendorSewa::create(['nama' => 'CV Rejeki Transport', 'aktif' => true]);
 
     $milikVendor = sewaUntukBatal(['vendor_id' => $vendor->id]);
     $this->withHeaders(kepalaBatalSewa())

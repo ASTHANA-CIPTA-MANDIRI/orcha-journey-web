@@ -4,6 +4,7 @@ namespace App\Http\Resources\SewaKendaraan;
 
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\BerkasRahasia;
+use App\Support\SewaKendaraan\PilihanVendor;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,6 +14,42 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PenyewaanResource extends JsonResource
 {
+    /**
+     * Ikut mengirim daftar vendor yang bisa memasok unitnya.
+     *
+     * NYALA SEBAGAI BAWAAN, dimatikan sekali untuk koleksi di bawah. Arah
+     * sebaliknya — mati, lalu dinyalakan tiap pemanggil — pernah dipilih dan
+     * ditinggalkan: pesanan tunggal dipulangkan dari sembilan tempat
+     * (menyimpan, memilih vendor, mencatat penawaran, membatalkan, …), dan
+     * satu saja yang lupa menyalakannya membuat kartunya kosong HANYA
+     * sesudah tindakan tertentu. Gejala seperti itu tidak terbaca sebagai
+     * cacat kode; ia terbaca sebagai "kadang-kadang vendornya tidak muncul".
+     */
+    private bool $pilihanVendor = true;
+
+    /**
+     * Daftar TIDAK ikut menghitung pilihan vendor.
+     *
+     * Hitungannya satu kueri per baris. Di layar daftar itu sepuluh kueri
+     * untuk kolom yang tidak ditampilkan sama sekali, dan di dasbor ia
+     * menempel pada halaman yang dibuka paling sering.
+     */
+    public static function collection($resource)
+    {
+        $koleksi = parent::collection($resource);
+
+        $koleksi->collection->each(fn (self $r) => $r->tanpaPilihanVendor());
+
+        return $koleksi;
+    }
+
+    public function tanpaPilihanVendor(): static
+    {
+        $this->pilihanVendor = false;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         return [
@@ -127,7 +164,11 @@ class PenyewaanResource extends JsonResource
                 'id' => $this->vendor->id,
                 'nama' => $this->vendor->nama,
                 'kontak' => $this->vendor->kontak,
-                'jenis' => $this->vendor->jenis,
+                // 'jenis' dulu ada di tbl_vendor dan menyebut macam usahanya
+                // (katering, tiket, armada). Vendor sewa semuanya pemilik
+                // armada, jadi kolom itu tidak ikut pindah; yang berguna di
+                // layar sewa adalah wilayah layanannya.
+                'provinsi' => $this->vendor->provinsi,
             ] : null,
             'vendor_ditentukan' => $this->vendor_ditentukan,
             // Unit milik sendiri tidak perlu dicarikan vendornya — dan tanpa
@@ -194,6 +235,14 @@ class PenyewaanResource extends JsonResource
             // Berapa yang belum membalas — satu-satunya jawaban yang menuntut
             // tindakan, dan yang menjawab "masih menunggu siapa".
             'penawaran_menunggu' => $this->penawaran->where('jawaban', 'menunggu')->count(),
+            /*
+             | Siapa yang BISA memasok unit ini, berikut harga dan untungnya —
+             | permintaan pemilik proyek 22 Des 2026. Bedanya dari 'penawaran'
+             | di atas: penawaran merekam siapa yang SUDAH DITANYA untuk
+             | pesanan ini, pilihan_vendor menjawab siapa yang pantas ditanya
+             | SEBELUM satu telepon pun diangkat.
+             */
+            'pilihan_vendor' => $this->pilihanVendor ? PilihanVendor::untuk($this->resource) : [],
             'untung' => $this->untung,
             'margin_persen' => $this->margin_persen,
 

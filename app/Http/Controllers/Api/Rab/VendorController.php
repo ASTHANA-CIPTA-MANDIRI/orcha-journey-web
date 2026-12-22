@@ -6,7 +6,6 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\Rab\MasterHarga;
 use App\Models\Rab\RabBiaya;
 use App\Models\Rab\Vendor;
-use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\LogoBerkas;
 use App\Support\Rab\HitungRab;
 use App\Support\RincianBiaya;
@@ -45,30 +44,6 @@ class VendorController extends ApiController
              */
             ->when($request->boolean('tanpa_kontak'), fn ($q) => $q->whereNull('kontak'))
             ->withCount('harga')
-
-            /*
-             | Rekam jejak sewa, hanya saat diminta.
-             |
-             | Dipakai pemilih vendor di layar Sewa Kendaraan. Di sana admin
-             | memilih di antara beberapa vendor yang sama-sama bisa memasok
-             | unit yang diminta — dan kalau harganya kebetulan sama, tidak
-             | ada satu pun keterangan yang membedakan mereka. "Sudah 7 kali,
-             | margin 24%" adalah keterangan itu.
-             |
-             | Di balik saringan sendiri karena ini TIGA subkueri tambahan,
-             | dan layar daftar vendor di RAB tidak membutuhkannya sama
-             | sekali.
-             |
-             | Yang BATAL tidak dihitung: vendor tidak bisa dinilai dari
-             | pesanan yang tidak pernah jadi. Margin hanya dari yang modalnya
-             | sudah dicatat — pesanan tanpa modal akan terbaca sebagai untung
-             | sebesar seluruh harga sewa.
-             */
-            ->when($request->boolean('rekam_sewa'), fn ($q) => $q
-                ->withCount(['penyewaan as sewa_pesanan' => fn ($s) => $s->where('status', '!=', 'batal')])
-                ->withMax(['penyewaan as sewa_terakhir' => fn ($s) => $s->where('status', '!=', 'batal')], 'tanggal_mulai')
-                ->withSum(['penyewaan as sewa_omzet' => fn ($s) => $s->where('status', '!=', 'batal')->whereNotNull('modal')], 'estimasi_biaya')
-                ->withSum(['penyewaan as sewa_modal' => fn ($s) => $s->where('status', '!=', 'batal')->whereNotNull('modal')], 'modal'))
 
             ->orderBy('nama')
             ->paginate($this->perHalaman($request));
@@ -352,57 +327,10 @@ class VendorController extends ApiController
         $halaman = max(1, (int) $request->integer('halaman', 1));
         $potong = $perRab->forPage($halaman, $perHalaman)->values();
 
-        /*
-         | Belanja lewat SEWA KENDARAAN, dihitung terpisah dari RAB.
-         |
-         | Untuk vendor armada justru di sinilah belanjanya: unit disewa satu
-         | per satu lewat pesanan sewa, bukan lewat RAB paket. Selama ini
-         | halaman vendor hanya menjumlahkan RAB, sehingga vendor transportasi
-         | yang sudah dipakai puluhan kali tetap tampak "belum pernah
-         | dibelanjakan" — dan angka itulah yang dipakai menawar harga tahun
-         | depan.
-         |
-         | Yang dijumlahkan hanya pesanan yang MODALNYA SUDAH DICATAT. Pesanan
-         | yang modalnya masih kosong tidak dihitung nol, melainkan disebut
-         | jumlahnya tersendiri: "Rp 0 dari 12 pesanan" dan "Rp 0 dari 0
-         | pesanan" adalah dua keadaan yang sangat berbeda.
-         |
-         | Yang batal tidak ikut: unitnya tidak jadi dipakai.
-         */
-        $sewaSemua = PenyewaanKendaraan::where('vendor_id', $vendor->id)
-            ->where('status', '!=', 'batal')
-            ->orderByDesc('id')
-            ->get();
-
-        $sewaBermodal = $sewaSemua->whereNotNull('modal');
-        $belanjaSewa = (int) $sewaBermodal->sum('modal');
-
-        $sewaPotong = $sewaSemua->take(10)->map(fn (PenyewaanKendaraan $sewa) => [
-            'id' => $sewa->id,
-            'kode' => $sewa->kode,
-            'nama' => $sewa->nama,
-            'kendaraan' => $sewa->nama_kendaraan,
-            'tanggal_mulai' => $sewa->tanggal_mulai?->toDateString(),
-            'durasi_label' => $sewa->durasi_label,
-            'status' => $sewa->status,
-            'status_label' => config("orcha.status_penyewaan.{$sewa->status}") ?? $sewa->status,
-            'modal' => $sewa->modal,
-            'modal_teks' => $sewa->modal === null ? null : RincianBiaya::rupiah((int) $sewa->modal),
-        ])->values();
-
         return response()->json(['data' => [
             'vendor' => $this->baris($vendor->loadCount('harga')),
             'harga' => $harga,
             'rab' => $potong,
-            'sewa' => $sewaPotong,
-            'sewa_jumlah' => $sewaSemua->count(),
-            'sewa_tanpa_modal' => $sewaSemua->count() - $sewaBermodal->count(),
-            'belanja_sewa' => $belanjaSewa,
-            'belanja_sewa_teks' => RincianBiaya::rupiah($belanjaSewa),
-            // Dua jalur belanja dijumlahkan, supaya tawar-menawar tahun depan
-            // memakai angka yang utuh.
-            'belanja_total' => $belanja + $belanjaSewa,
-            'belanja_total_teks' => RincianBiaya::rupiah($belanja + $belanjaSewa),
             'rab_meta' => [
                 'halaman' => $halaman,
                 'halaman_terakhir' => max(1, (int) ceil($perRab->count() / $perHalaman)),
@@ -473,7 +401,7 @@ class VendorController extends ApiController
     /** @return array<string, mixed> */
     private function baris(Vendor $v): array
     {
-        return array_merge([
+        return [
             'id' => $v->id,
             'nama' => $v->nama,
             'kontak' => $v->kontak,
@@ -485,40 +413,6 @@ class VendorController extends ApiController
             // dihapus — angka yang perlu dilihat SEBELUM menekan hapus.
             'jumlah_harga' => (int) ($v->harga_count ?? 0),
             'diubah_pada' => $v->updated_at?->toIso8601String(),
-        ], $this->rekamSewa($v));
-    }
-
-    /**
-     * Rekam jejak vendor ini di sewa kendaraan.
-     *
-     * Larik KOSONG kalau tidak diminta — bukan kunci berisi nol. Nol berarti
-     * "belum pernah dipakai", dan itu keterangan yang akan tampil di layar;
-     * mengirimkannya pada permintaan yang tidak meminta rekam jejak membuat
-     * pemanggil mana pun menampilkan "belum pernah dipakai" untuk vendor yang
-     * sebenarnya sering dipakai.
-     *
-     * @return array<string, mixed>
-     */
-    private function rekamSewa(Vendor $v): array
-    {
-        if ($v->sewa_pesanan === null) {
-            return [];
-        }
-
-        $omzet = (int) ($v->sewa_omzet ?? 0);
-        $modal = (int) ($v->sewa_modal ?? 0);
-
-        return [
-            'sewa_pesanan' => (int) $v->sewa_pesanan,
-            'sewa_terakhir' => $v->sewa_terakhir,
-            /*
-             | null, BUKAN nol, saat belum ada satu pun pesanan yang modalnya
-             | dicatat. Margin 0% berarti "dijual seharga modalnya" — jawaban
-             | yang sangat berbeda dari "belum bisa dihitung", dan yang pertama
-             | akan membuat vendor yang belum pernah dicatat modalnya terbaca
-             | sebagai vendor terburuk.
-             */
-            'sewa_margin_persen' => $omzet > 0 ? round(($omzet - $modal) / $omzet * 100, 1) : null,
         ];
     }
 }

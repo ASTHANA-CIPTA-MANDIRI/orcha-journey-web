@@ -2,7 +2,6 @@
 
 namespace App\Models\SewaKendaraan;
 
-use App\Models\Rab\Vendor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,11 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Merekam PROSES mencari unit, bukan hasilnya. Hasilnya tetap di
  * PenyewaanKendaraan::vendor_id — lihat alasannya di migrasinya.
  *
- * Kelas yang disebut relasinya ditulis lewat `use` di atas, bukan nama
- * telanjang: model di repo ini terbagi per fitur, jadi `Vendor::class` tanpa
- * `use` akan resolve ke App\Models\SewaKendaraan\Vendor — kelas yang tidak
- * pernah ada. belongsTo() menerima STRING, jadi galatnya baru muncul saat
- * relasinya DIPANGGIL, bukan saat berkasnya dimuat.
+ * Vendornya VendorSewa, bukan App\Models\Rab\Vendor — sejak vendor sewa
+ * disendirikan dari vendor RAB (22 Des 2026, permintaan pemilik proyek).
+ * Keduanya satu namespace dengan berkas ini sekarang, jadi `use` tidak lagi
+ * diperlukan di sini; yang tetap berlaku adalah sebabnya dulu diperlukan —
+ * belongsTo() menerima STRING, jadi kelas yang salah resolve baru melempar
+ * saat relasinya DIPANGGIL, bukan saat berkasnya dimuat.
  */
 class PenawaranSewa extends Model
 {
@@ -52,7 +52,7 @@ class PenawaranSewa extends Model
 
     public function vendor(): BelongsTo
     {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
+        return $this->belongsTo(VendorSewa::class, 'vendor_id');
     }
 
     public function getJawabanLabelAttribute(): string

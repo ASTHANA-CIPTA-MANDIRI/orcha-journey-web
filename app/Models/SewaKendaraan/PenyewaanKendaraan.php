@@ -2,7 +2,6 @@
 
 namespace App\Models\SewaKendaraan;
 
-use App\Models\Rab\Vendor;
 use App\Support\KodePesanan;
 use App\Support\Pemeriksaan;
 use Carbon\Carbon;
@@ -399,7 +398,7 @@ class PenyewaanKendaraan extends Model
      */
     public function vendor(): BelongsTo
     {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
+        return $this->belongsTo(VendorSewa::class, 'vendor_id');
     }
 
     /**
@@ -429,11 +428,26 @@ class PenyewaanKendaraan extends Model
      */
     public function getUntungAttribute(): ?int
     {
-        if ($this->modal === null) {
+        return $this->untungDari($this->modal);
+    }
+
+    /**
+     * Untung seandainya modalnya sekian — dipakai membandingkan vendor.
+     *
+     * Dipisah dari getUntungAttribute() saat pilihan vendor lahir (22 Des
+     * 2026). Layar itu harus memperlihatkan untung untuk BEBERAPA vendor
+     * sekaligus, sementara pesanannya baru punya satu modal; tanpa pemisahan
+     * ini rumusnya tersalin ke tempat kedua, dan dua rumus untuk angka uang
+     * yang sama pasti berselisih suatu saat — di layar yang justru dipakai
+     * memutuskan vendor mana yang dipilih.
+     */
+    public function untungDari(?int $modal): ?int
+    {
+        if ($modal === null) {
             return null;
         }
 
-        return (int) $this->estimasi_biaya - (int) $this->modal;
+        return (int) $this->estimasi_biaya - $modal;
     }
 
     /**
@@ -442,13 +456,19 @@ class PenyewaanKendaraan extends Model
      */
     public function getMarginPersenAttribute(): ?float
     {
+        return $this->marginDari($this->modal);
+    }
+
+    /** Margin seandainya modalnya sekian. Pasangan dari untungDari(). */
+    public function marginDari(?int $modal): ?float
+    {
         $jual = (int) $this->estimasi_biaya;
 
-        if ($this->modal === null || $jual < 1) {
+        if ($modal === null || $jual < 1) {
             return null;
         }
 
-        return round(($jual - (int) $this->modal) / $jual * 100, 1);
+        return round(($jual - $modal) / $jual * 100, 1);
     }
 
     /**

@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenawaranSewa;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 
 /**
  * Rekam penawaran: siapa saja yang sudah ditanya untuk satu pesanan sewa.
@@ -39,9 +39,9 @@ function sewaPenawaran(): PenyewaanKendaraan
     ]);
 }
 
-function vendorPenawaran(string $nama): Vendor
+function vendorPenawaran(string $nama): VendorSewa
 {
-    return Vendor::create(['nama' => $nama, 'jenis' => 'Armada', 'aktif' => true]);
+    return VendorSewa::create(['nama' => $nama, 'aktif' => true]);
 }
 
 /** Daftar penawaran satu pesanan, apa adanya dari API. */

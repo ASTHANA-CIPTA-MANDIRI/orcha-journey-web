@@ -2,12 +2,16 @@
 
 namespace App\Models\Rab;
 
-use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Dari siapa sebuah harga dibeli.
+ *
+ * HANYA untuk RAB dan paket wisata. Vendor sewa kendaraan punya tabelnya
+ * sendiri sejak 22 Des 2026 (App\Models\SewaKendaraan\VendorSewa) atas
+ * permintaan pemilik proyek — jangan disambungkan kembali ke sini, sebabnya
+ * ditulis panjang di migrasi sendirikan_vendor_sewa_kendaraan.
  *
  * Satu vendor memasok banyak harga — Hiace, Elf, dan bus besar dari pemilik
  * armada yang sama — jadi nomornya hidup di satu tempat. Nomor yang berganti
@@ -37,24 +41,6 @@ class Vendor extends Model
     public function harga(): HasMany
     {
         return $this->hasMany(MasterHarga::class, 'vendor_id');
-    }
-
-    /**
-     * Penyewaan kendaraan yang unitnya dipasok vendor ini.
-     *
-     * Dipakai menyusun rekam jejaknya di pemilih vendor layar Sewa: berapa
-     * kali dipakai, marginnya berapa, terakhir kapan. Tanpa itu, dua vendor
-     * yang sama-sama bisa memasok Avanza dengan harga yang sama tidak punya
-     * satu pun pembeda di layar.
-     *
-     * Disebut dengan ::class berikut namespace penuhnya lewat `use` di atas —
-     * BUKAN nama telanjang. hasMany() menerima STRING, jadi kelas yang salah
-     * resolve baru melempar saat relasinya benar-benar dipanggil, bukan saat
-     * berkasnya dimuat.
-     */
-    public function penyewaan(): HasMany
-    {
-        return $this->hasMany(PenyewaanKendaraan::class, 'vendor_id');
     }
 
     public function scopeAktif($q)

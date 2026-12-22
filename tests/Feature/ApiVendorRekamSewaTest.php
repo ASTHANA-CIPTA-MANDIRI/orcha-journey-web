@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 
 /**
  * Rekam jejak vendor di sewa kendaraan, untuk pemilih vendor di lemon.
@@ -18,17 +18,16 @@ function kepalaRekam(): array
     return ['X-Orcha-Key' => 'kunci-uji-rekam', 'Accept' => 'application/json'];
 }
 
-function vendorRekam(array $ubah = []): Vendor
+function vendorRekam(array $ubah = []): VendorSewa
 {
-    return Vendor::create(array_merge([
+    return VendorSewa::create(array_merge([
         'nama' => 'Vendor Uji',
         'kontak' => '08120000000',
-        'jenis' => 'Armada',
         'aktif' => true,
     ], $ubah));
 }
 
-function sewaVendor(Vendor $v, array $ubah = []): PenyewaanKendaraan
+function sewaVendor(VendorSewa $v, array $ubah = []): PenyewaanKendaraan
 {
     return PenyewaanKendaraan::create(array_merge([
         'vendor_id' => $v->id,
@@ -50,30 +49,56 @@ function sewaVendor(Vendor $v, array $ubah = []): PenyewaanKendaraan
 }
 
 /** Satu baris vendor dari daftar, dicari menurut idnya. */
-function barisVendor(int $id, string $kueri = 'rekam_sewa=1'): array
+function barisVendor(int $id, string $kueri = ''): array
 {
-    $data = test()->getJson('/api/v1/vendor?'.$kueri.'&per_halaman=100', kepalaRekam())
+    $data = test()->getJson('/api/v1/vendor-sewa?'.$kueri.'&per_halaman=100', kepalaRekam())
         ->assertOk()->json('data');
 
     return collect($data)->firstWhere('id', $id) ?? [];
 }
 
-test('rekam jejak hanya ikut saat diminta', function () {
+test('rekam jejak SELALU ikut di daftar vendor sewa, tanpa perlu diminta', function () {
     /*
-     | Tiga subkueri tambahan, dan layar daftar vendor di RAB tidak
-     | membutuhkan satu pun di antaranya.
+     | DIBALIK saat vendor sewa disendirikan (22 Des 2026). Dulu rekam jejak
+     | ini menumpang daftar vendor RAB di balik saringan `rekam_sewa=1`, dan
+     | saringannya benar di sana: tiga subkueri tambahan untuk keterangan yang
+     | layar RAB tidak pernah tampilkan.
      |
-     | Yang dijaga bukan cuma "hemat kueri": larik KOSONG, bukan kunci berisi
-     | nol. Nol berarti "belum pernah dipakai" dan itu keterangan yang tampil
-     | di layar — mengirimkannya pada permintaan yang tidak memintanya membuat
-     | pemanggil menulis "belum pernah dipakai" untuk vendor yang sering
-     | dipakai.
+     | Di daftar vendor SEWA keadaannya terbalik. "Sudah 7 kali, margin 24%"
+     | adalah satu-satunya keterangan yang membedakan dua vendor yang
+     | sama-sama bisa memasok Avanza dengan harga yang sama — itu isi
+     | layarnya, bukan tambahan. Di balik saringan, satu pemanggil yang lupa
+     | mengirimnya membuat seluruh kolom kosong tanpa ada yang tahu kenapa.
+     |
+     | Perubahan ini AMAN karena endpointnya baru: tidak ada pemanggil lama
+     | yang bergantung pada larik tanpa kunci-kunci ini.
      */
     $v = vendorRekam();
     sewaVendor($v);
 
-    expect(barisVendor($v->id, 'rekam_sewa=1'))->toHaveKey('sewa_pesanan')
-        ->and(barisVendor($v->id, ''))->not->toHaveKey('sewa_pesanan');
+    expect(barisVendor($v->id))->toHaveKey('sewa_pesanan')
+        ->and(barisVendor($v->id)['sewa_pesanan'])->toBe(1);
+});
+
+test('daftar vendor RAB TIDAK lagi memulangkan rekam jejak sewa', function () {
+    /*
+     | Sisi lain dari pemisahan, dan wajib ada: mencabutnya dari satu tempat
+     | tanpa penjaga di tempat asalnya membuat kedua salinan hidup
+     | berdampingan sampai salah satunya pelan-pelan berbeda — tepat keadaan
+     | yang membuat pemisahan ini diminta.
+     |
+     | Vendor RAB dan vendor sewa kini dua tabel, jadi vendor sewa di bawah
+     | tidak akan muncul di sana sama sekali. Yang dijaga: parameter
+     | `rekam_sewa` sudah tidak berarti apa-apa di endpoint lama.
+     */
+    $v = vendorRekam();
+    sewaVendor($v);
+
+    $data = test()->getJson('/api/v1/vendor?rekam_sewa=1&per_halaman=100', kepalaRekam())
+        ->assertOk()->json('data');
+
+    expect(collect($data)->firstWhere('id', $v->id))->toBeNull()
+        ->and(collect($data)->filter(fn ($b) => array_key_exists('sewa_pesanan', $b)))->toBeEmpty();
 });
 
 test('rekam jejak menghitung pesanan, margin, dan kapan terakhir dipakai', function () {
@@ -135,20 +160,23 @@ test('vendor yang belum pernah dipakai tetap terbit, dengan nol', function () {
         ->and($baris['sewa_margin_persen'])->toBeNull();
 });
 
-test('relasi penyewaan pada Vendor benar-benar bisa dipanggil', function () {
+test('keempat relasi VendorSewa benar-benar bisa dipanggil', function () {
     /*
      | hasMany() menerima STRING, jadi kelas yang salah resolve baru melempar
-     | saat relasinya DIPANGGIL — bukan saat berkasnya dimuat. Dan di sini
-     | jebakannya nyata: Vendor hidup di App\Models\Rab sementara
-     | PenyewaanKendaraan di App\Models\SewaKendaraan, jadi penyebutan tanpa
-     | `use` akan resolve ke App\Models\Rab\PenyewaanKendaraan — kelas yang
-     | tidak pernah ada.
+     | saat relasinya DIPANGGIL — bukan saat berkasnya dimuat, dan karena itu
+     | bisa lolos dari uji yang tidak menyentuhnya. VendorSewa punya EMPAT
+     | relasi sekaligus (harga, unit, penyewaan, penawaran) dan semuanya lahir
+     | pada hari yang sama; satu salah ketik di antaranya tidak akan terlihat
+     | sampai layar yang memakainya dibuka.
      */
     $v = vendorRekam();
     sewaVendor($v);
 
     expect($v->penyewaan()->count())->toBe(1)
-        ->and($v->penyewaan->first())->toBeInstanceOf(PenyewaanKendaraan::class);
+        ->and($v->penyewaan->first())->toBeInstanceOf(PenyewaanKendaraan::class)
+        ->and($v->harga()->count())->toBe(0)
+        ->and($v->unit()->count())->toBe(0)
+        ->and($v->penawaran()->count())->toBe(0);
 });
 
 test('saringan hanya_aktif menyaring, dan "aktif" BUKAN namanya', function () {

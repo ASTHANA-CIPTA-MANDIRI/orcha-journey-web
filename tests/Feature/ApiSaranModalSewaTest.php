@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 
 /**
  * Saran modal dari katalog unit, di detail penyewaan.
@@ -74,7 +74,7 @@ test('saran modal menyebut vendor pemilik unitnya, bukan cuma angkanya', functio
      | dipasok beberapa vendor, mana yang memang punya unit INI. Angka tanpa
      | nama hanya memindahkan tebakannya ke pertanyaan berikutnya.
      */
-    $vendor = Vendor::create(['nama' => 'CV Pemilik Unit', 'jenis' => 'Armada', 'aktif' => true]);
+    $vendor = VendorSewa::create(['nama' => 'CV Pemilik Unit', 'aktif' => true]);
     $mobil = mobilSaran(['modal_per_hari' => 200_000, 'vendor_id' => $vendor->id]);
 
     $saran = saranDari(sewaSaran($mobil));

@@ -1206,7 +1206,7 @@ class PenyewaanController extends ApiController
     public function catatPenawaran(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
         $data = $request->validate([
-            'vendor_id' => 'required|integer|exists:tbl_vendor,id',
+            'vendor_id' => 'required|integer|exists:tbl_vendor_sewa,id',
             'jawaban' => 'nullable|string|in:'.implode(',', array_keys(PenawaranSewa::JAWABAN)),
             /*
              | Boleh kosong, dan kosong berarti "belum menyebut harga" — bukan
@@ -1304,7 +1304,7 @@ class PenyewaanController extends ApiController
     public function vendor(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
     {
         $data = $request->validate([
-            'vendor_id' => 'nullable|integer|exists:tbl_vendor,id',
+            'vendor_id' => 'nullable|integer|exists:tbl_vendor_sewa,id',
             'modal' => 'nullable|numeric|min:0|max:1000000000',
             'catatan_modal' => 'nullable|string|max:500',
         ]);

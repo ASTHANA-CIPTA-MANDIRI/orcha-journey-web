@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\Rab\Vendor;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Models\SewaKendaraan\VendorSewa;
 
 /*
  | Mengubah pesanan sewa yang sudah tercatat.
@@ -126,7 +126,7 @@ test('modal ke vendor TIDAK PERNAH dihitung ulang', function () {
      | ulang dari katalog menghapus kesepakatan itu diam-diam, dan yang
      | ketahuan belakangan cuma untungnya yang ganjil.
      */
-    $vendor = Vendor::create(['nama' => 'CV Rejeki']);
+    $vendor = VendorSewa::create(['nama' => 'CV Rejeki']);
     $mobil = mobilUbah();
     $sewa = sewaUbah($mobil, ['vendor_id' => $vendor->id, 'modal' => 480000]);
 
@@ -146,7 +146,7 @@ test('modal yang jadi usang DIBERITAHUKAN, bukan didiamkan', function () {
      | menahan untung palsu di laporan adalah kalimat peringatan ini.
      | Tanpa penjaga ini, mencabut peringatannya tidak menggagalkan apa pun.
      */
-    $vendor = Vendor::create(['nama' => 'CV Rejeki']);
+    $vendor = VendorSewa::create(['nama' => 'CV Rejeki']);
     $mobil = mobilUbah();
     $sewa = sewaUbah($mobil, ['vendor_id' => $vendor->id, 'modal' => 480000]);
 
