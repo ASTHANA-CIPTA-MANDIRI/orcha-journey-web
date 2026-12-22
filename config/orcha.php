@@ -1278,7 +1278,7 @@ return [
             ],
 
             /*
-             | Jarak minimal antar termin, dalam hari.
+             | Jarak minimal antar termin, dalam hari — untuk OPEN TRIP.
              |
              | Empat belas hari sejalan dengan siklus gajian dua mingguan, dan
              | inilah yang menentukan berapa termin MUAT sampai tenggat
@@ -1287,6 +1287,34 @@ return [
              | menghadapi tagihan baru tiap minggu.
              */
             'jarak_hari' => 14,
+
+            /*
+             | Sewa kendaraan berjarak TUJUH hari, dan bedanya bukan selera.
+             |
+             | Dua angka di atas bekerja sama: jarak menentukan berapa termin
+             | muat, dan yang membatasinya adalah tenggat pelunasan. Trip
+             | dipesan berbulan-bulan di muka dan tenggatnya H-5, jadi empat
+             | belas hari masih menyisakan ruang untuk tiga termin.
+             |
+             | Sewa tidak begitu. Tenggatnya HARI UNIT DISERAHKAN — tidak ada
+             | H-5 yang bisa dipinjam — dan unitnya biasa dipesan satu sampai
+             | tiga minggu sebelum dipakai. Dengan jarak empat belas hari,
+             | cicilan sewa praktis hanya terbuka untuk pesanan yang mulainya
+             | 29 hari lagi ke atas: aturan yang ada di kertas tetapi hampir
+             | tidak pernah bisa dipakai siapa pun, dan itu lebih buruk
+             | daripada tidak menawarkannya sama sekali — admin menjanjikannya
+             | lewat telepon lalu menemukan pilihannya kelabu.
+             |
+             | Tujuh hari membuka pesanan yang mulainya 8 hari lagi (2 termin)
+             | dan 15 hari lagi (3 termin) — rentang tempat sewa sungguhan
+             | dipesan. Alasan "tagihan baru tiap minggu" yang menahan trip
+             | tidak berlaku di sini: rencana sewa habis dalam dua sampai tiga
+             | minggu, bukan berbulan-bulan.
+             |
+             | Angka trip SENGAJA tidak ikut turun. Yang dipisah di sini cuma
+             | jaraknya; tangga harganya tetap satu untuk keduanya.
+             */
+            'jarak_hari_sewa' => 7,
 
             /*
              | Berapa hari sebelum jatuh tempo termin, pelanggan diingatkan.

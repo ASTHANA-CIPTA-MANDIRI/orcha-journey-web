@@ -146,7 +146,7 @@ class RencanaAngsuran
             return 1;
         }
 
-        $jarak = max(1, (int) config('orcha.pembayaran.angsuran.jarak_hari', 14));
+        $jarak = self::jarakHari($pesanan);
         $tersedia = self::mulai()->diffInDays($tenggat, false);
 
         if ($tersedia < 0) {
@@ -360,6 +360,25 @@ class RencanaAngsuran
     }
 
     /** Jatuh tempo termin pertama: besok, sesuai batas uang muka. */
+    /**
+     * Jarak minimal antar termin untuk pesanan ini, dalam hari.
+     *
+     * Sewa berjarak lebih rapat daripada trip, dan alasannya ada di config.
+     * Publik karena pesan penolakan di AngsuranController menyebut angkanya —
+     * dan angka yang disebut WAJIB angka yang sama dengan yang menolak.
+     * Sebelum ini pesannya membaca config langsung, jadi sewa yang ditolak
+     * karena jaraknya tujuh hari tetap berbunyi "minimal 14 hari": admin
+     * menunda pesanan seminggu lebih lama daripada perlu.
+     */
+    public static function jarakHari(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
+    {
+        $kunci = $pesanan instanceof PenyewaanKendaraan
+            ? 'orcha.pembayaran.angsuran.jarak_hari_sewa'
+            : 'orcha.pembayaran.angsuran.jarak_hari';
+
+        return max(1, (int) config($kunci, 14));
+    }
+
     private static function mulai(): Carbon
     {
         return now()->startOfDay()

@@ -294,8 +294,15 @@ class AngsuranController extends ApiController
                 .' di bawah ambang angsuran (Rp '.number_format($ambang, 0, ',', '.').').';
         }
 
+        /*
+         | Jaraknya ditanyakan untuk PESANAN INI, bukan dibaca dari satu kunci
+         | config. Sewa berjarak tujuh hari dan trip empat belas; pesan yang
+         | menyebut 14 untuk sewa yang ditolak membuat admin menunda
+         | pesanannya seminggu lebih lama daripada perlu — angka yang disebut
+         | harus angka yang menolaknya.
+         */
         return 'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
             .'Angsuran butuh jarak minimal '
-            .config('orcha.pembayaran.angsuran.jarak_hari').' hari antar termin.';
+            .RencanaAngsuran::jarakHari($pendaftaran).' hari antar termin.';
     }
 }
