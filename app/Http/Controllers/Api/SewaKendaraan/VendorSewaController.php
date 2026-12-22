@@ -31,6 +31,21 @@ class VendorSewaController extends ApiController
             ->cari($request->string('cari')->toString())
             ->when($request->boolean('hanya_aktif'), fn ($q) => $q->aktif())
             ->when($request->boolean('tanpa_kontak'), fn ($q) => $q->whereNull('kontak'))
+            /*
+             | Dua saringan yang angkanya SUDAH dihitung di meta.ringkas:
+             | `tanpa_unit` dan yang nonaktif. Angka yang tampil tetapi tidak
+             | bisa dibuka adalah jebakan — yang membaca "3 vendor tanpa unit"
+             | akan menekannya, dan kalau tekanan itu tidak menyaring apa pun
+             | daftarnya terbaca seolah angka ringkasnya salah.
+             |
+             | `status` dipakai, bukan `hanya_aktif` yang kedua: hanya_aktif
+             | hanya bisa mengatakan "sembunyikan yang mati", sedangkan yang
+             | dicari admin justru sebaliknya — mana saja yang sudah dimatikan,
+             | supaya bisa dihidupkan lagi saat vendornya kembali bekerja sama.
+             */
+            ->when($request->string('status')->toString() === 'aktif', fn ($q) => $q->where('aktif', true))
+            ->when($request->string('status')->toString() === 'nonaktif', fn ($q) => $q->where('aktif', false))
+            ->when($request->boolean('tanpa_unit'), fn ($q) => $q->doesntHave('harga'))
             ->untukProvinsi($request->string('provinsi')->toString() ?: null)
             /*
              | Berapa unit yang terdaftar padanya. Vendor tanpa satu pun unit
@@ -75,6 +90,15 @@ class VendorSewaController extends ApiController
                     'aktif' => VendorSewa::aktif()->count(),
                     'tanpa_kontak' => VendorSewa::whereNull('kontak')->count(),
                     'tanpa_unit' => VendorSewa::doesntHave('harga')->count(),
+                    /*
+                     | Provinsi yang BENAR-BENAR ada isinya, supaya saringan
+                     | wilayah di lemon berupa pilihan dan bukan kotak ketik.
+                     | Nama provinsi yang harus diketik persis akan salah eja
+                     | sekali lalu memulangkan daftar kosong, dan kosong di
+                     | situ terbaca sebagai "tidak ada vendor di sana".
+                     */
+                    'provinsi' => VendorSewa::whereNotNull('provinsi')
+                        ->distinct()->orderBy('provinsi')->pluck('provinsi'),
                 ],
             ],
         );

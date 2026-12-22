@@ -292,6 +292,52 @@ test('vendor tanpa satu pun unit dihitung tersendiri di ringkasnya', function ()
         ->and($ringkas['tanpa_unit'])->toBe(1);
 });
 
+test('angka ringkas bisa DIBUKA: tanpa unit dan yang nonaktif benar-benar menyaring', function () {
+    /*
+     | Angka ringkas yang tidak bisa ditekan adalah jebakan.
+     |
+     | meta.ringkas sudah menghitung `tanpa_unit` dan `aktif` sejak awal, tetapi
+     | daftarnya hanya mengenal `hanya_aktif` dan `tanpa_kontak`. Admin yang
+     | membaca "1 vendor tanpa unit" akan menekannya; kalau tekanan itu tidak
+     | menyaring apa pun, daftar yang terbit utuh terbaca seolah angkanya salah
+     | — dan yang berikutnya ia lakukan adalah berhenti memercayai ringkasnya.
+     |
+     | `status=nonaktif` tidak bisa diwakili `hanya_aktif`: yang itu hanya bisa
+     | MENYEMBUNYIKAN yang mati, sedangkan yang dicari admin justru daftar yang
+     | sudah dimatikan, supaya bisa dihidupkan lagi.
+     */
+    $punya = VendorSewa::create(['nama' => 'Punya Unit']);
+    VendorSewa::create(['nama' => 'Belum Didaftar']);
+    VendorSewa::create(['nama' => 'Sudah Berhenti', 'aktif' => false]);
+
+    HargaVendorSewa::create([
+        'vendor_sewa_id' => $punya->id, 'car_id' => unitVs()->id, 'harga_per_hari' => 300_000,
+    ]);
+
+    $tanpaUnit = test()->getJson('/api/v1/vendor-sewa?tanpa_unit=1', kepalaVendorSewa())
+        ->assertOk()->json('data');
+
+    expect(collect($tanpaUnit)->pluck('nama')->sort()->values()->all())
+        ->toBe(['Belum Didaftar', 'Sudah Berhenti']);
+
+    $mati = test()->getJson('/api/v1/vendor-sewa?status=nonaktif', kepalaVendorSewa())
+        ->assertOk()->json('data');
+
+    expect(collect($mati)->pluck('nama')->all())->toBe(['Sudah Berhenti']);
+
+    $hidup = test()->getJson('/api/v1/vendor-sewa?status=aktif', kepalaVendorSewa())
+        ->assertOk()->json('data');
+
+    expect(collect($hidup)->pluck('nama')->sort()->values()->all())
+        ->toBe(['Belum Didaftar', 'Punya Unit']);
+
+    // Status yang tidak dikenal TIDAK menyaring apa pun, bukan memulangkan
+    // daftar kosong: alamat yang salah ketik tidak boleh terbaca sebagai
+    // "tidak ada vendor".
+    expect(test()->getJson('/api/v1/vendor-sewa?status=entah', kepalaVendorSewa())
+        ->assertOk()->json('data'))->toHaveCount(3);
+});
+
 test('ketiga kolom vendor jalur sewa benar-benar menunjuk tabel BARU', function () {
     /*
      | Pembuktian bahwa migrasi pemisahannya berlaku, bukan cuma tabelnya ada.
