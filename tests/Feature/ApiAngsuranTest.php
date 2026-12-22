@@ -100,7 +100,7 @@ test('jumlah termin di luar yang diizinkan ditolak endpoint, bukan hanya layar',
     $this->postJson('/api/v1/pendaftaran/'.$pendaftaran->id.'/angsuran',
         ['jumlah_termin' => 5], kepalaAngsuran())
         ->assertStatus(422)
-        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'Maksimal 3 termin'));
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'maksimal 3 termin'));
 
     expect(Angsuran::count())->toBe(0);
 });

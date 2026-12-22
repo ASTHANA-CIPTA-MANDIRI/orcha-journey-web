@@ -223,7 +223,13 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
 
         $pilihan = [];
 
-        for ($n = 2; $n <= RencanaAngsuran::maksTermin($pesanan); $n++) {
+        // Lantainya DITANYAKAN, tidak ditulis 2 di sini: sejak 22 Des 2026
+        // sewa berlantai 3 (uang muka + 2 cicilan). Halaman ini memang cuma
+        // melayani trip, tempat lantainya masih 2 — tetapi angka yang
+        // diketik tetap angka yang suatu hari berbeda dari yang dipakai
+        // susun() menolak, dan selisih itu muncul sebagai pilihan kosong
+        // tanpa sebab.
+        for ($n = RencanaAngsuran::minTermin($pesanan); $n <= RencanaAngsuran::maksTermin($pesanan); $n++) {
             $jadwal = RencanaAngsuran::susun($pesanan, $n);
 
             if ($jadwal !== []) {

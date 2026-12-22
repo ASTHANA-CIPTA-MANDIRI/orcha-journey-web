@@ -88,7 +88,7 @@ test('sewa sejuta ke atas boleh dicicil, di bawahnya tidak', function () {
      | penolakan pun merakit kalimatnya dari min('min_total'), jadi tidak ada
      | angka kedua yang bisa ketinggalan diubah.
      */
-    $ambang = (int) collect(config('orcha.pembayaran.angsuran.tangga'))->min('min_total');
+    $ambang = (int) collect(config('orcha.pembayaran.angsuran.tangga_sewa'))->min('min_total');
 
     expect($ambang)->toBe(1_000_000);
 
@@ -99,7 +99,27 @@ test('sewa sejuta ke atas boleh dicicil, di bawahnya tidak', function () {
     $this->getJson('/api/v1/penyewaan/'.$pas->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
         ->assertJsonPath('data.boleh_diangsur', true)
-        ->assertJsonPath('data.maks_termin', 3);
+        /*
+         | LIMA CICILAN, enam termin — dan keduanya ditegaskan, karena
+         | keduanya dikirim dan dua layar membaca yang berbeda.
+         |
+         | Uang muka terhitung termin pertama dan BUKAN cicilan: "dp tidak di
+         | hitung sebagai cicilan", 22 Des 2026. Trip pada total yang sama
+         | tetap berhenti di tiga termin; penjaganya di ApiAngsuranTest.
+         |
+         | Enam puluh hari menyisakan ruang kalender untuk sembilan termin,
+         | jadi yang membatasi di sini benar-benar tangga harganya.
+         */
+        ->assertJsonPath('data.maks_termin', 6)
+        ->assertJsonPath('data.maks_cicilan', 5)
+        ->assertJsonPath('data.min_termin', 3)
+        ->assertJsonPath('data.min_cicilan', 2)
+        /*
+         | Pilihannya PERSIS 2x, 3x, 4x, 5x cicilan — itu yang disebut pemilik
+         | proyek, dan "1x cicilan" sengaja tidak ada: uang muka lalu sisanya
+         | sekali lagi sudah punya bentuknya sendiri (DP, lalu Pelunasan).
+         */
+        ->assertJsonPath('data.pilihan', fn ($p) => collect($p)->pluck('jumlah_cicilan')->all() === [2, 3, 4, 5]);
 
     // Serupiah di bawahnya: tidak, dan alasannya disebut.
     $kurang = sewaAngsuran($ambang - 1, 60);
@@ -113,14 +133,24 @@ test('sewa sejuta ke atas boleh dicicil, di bawahnya tidak', function () {
         ->and($data['alasan'])->toContain('Rp 1.000.000');
 });
 
-test('tangga yang sama dengan trip: sepuluh juta membuka 5 termin', function () {
-    // Satu tangga untuk dua jenis pesanan. Tangga kedua berarti dua aturan
-    // yang suatu hari berbeda, dan bedanya baru ketahuan dari keluhan.
+test('sewa besar berhenti di 5 termin, tidak menaik lagi', function () {
+    /*
+     | Dulu uji ini bernama "tangga yang sama dengan trip" dan itu BENAR
+     | sampai 22 Des 2026: satu tangga untuk dua jenis pesanan, dan dua belas
+     | juta membuka 5 termin lewat jenjang sepuluh juta.
+     |
+     | Sejak tangga sewa dipisah, angkanya tetap 5 tetapi SEBABNYA berganti —
+     | sekarang 5 adalah atapnya, dicapai sudah sejak sejuta. Namanya ikut
+     | diganti karena nama yang menyebut sebab yang sudah tidak berlaku lebih
+     | menyesatkan daripada tidak ada nama: yang membacanya nanti akan
+     | menyimpulkan kedua tangga masih satu.
+     */
     $besar = sewaAngsuran(12_000_000, 120);
 
     $this->getJson('/api/v1/penyewaan/'.$besar->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
-        ->assertJsonPath('data.maks_termin', 5);
+        ->assertJsonPath('data.maks_cicilan', 5)
+        ->assertJsonPath('data.maks_termin', 6);
 });
 
 test('termin pertama sebesar UANG MUKA 30 persen, bukan sepertiga rata', function () {
@@ -191,10 +221,30 @@ test('jumlah termin di luar yang diizinkan ditolak SERVER, bukan cuma layar', fu
      */
     $sewa = sewaAngsuran(5_000_000, 90);
 
+    /*
+     | ENAM, karena lima sudah BOLEH sejak tangga sewa dipisah 22 Des 2026.
+     | Angka yang diminta di sini harus satu di atas batasnya, kalau tidak
+     | ujinya berhenti menguji penolakan dan mulai menguji penerimaan —
+     | diam-diam, sambil tetap hijau kalau penolakannya ikut longgar.
+     |
+     | Kalendernya sengaja lapang (90 hari = ruang 13 termin) supaya yang
+     | menolak benar-benar tangganya.
+     */
     $this->withHeaders(kepalaAngsuranSewa())
-        ->postJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', ['jumlah_termin' => 5])
+        ->postJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', ['jumlah_termin' => 7])
         ->assertStatus(422)
-        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'Maksimal 3'));
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'maksimal 6 termin'));
+
+    /*
+     | Dan LANTAInya ditolak juga, di endpoint — bukan cuma tidak ditawarkan
+     | di layar. Muatan bisa dikirim tanpa pernah melewati layar mana pun,
+     | dan "uang muka + 1 cicilan" yang lolos dari pintu ini akan terbit
+     | sebagai jadwal yang tidak pernah ada tombolnya.
+     */
+    $this->withHeaders(kepalaAngsuranSewa())
+        ->postJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', ['jumlah_termin' => 2])
+        ->assertStatus(422)
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'Minimal 3'));
 
     expect(Angsuran::aktifUntuk($sewa->kode))->toBeNull();
 });
@@ -273,33 +323,58 @@ test('trip TIDAK ikut berubah: tenggatnya tetap H-5 sebelum berangkat', function
         ->toBe($trip->tanggal_berangkat->copy()->subDays($hari)->toDateString());
 });
 
-test('jarak antar termin sewa TUJUH hari: mulai 8 hari lagi sudah bisa dicicil', function () {
+test('jarak antar termin sewa TUJUH hari: mulai 15 hari lagi sudah bisa dicicil', function () {
     /*
      | Permintaan pemilik proyek 22 Des 2026, sesudah diberi tahu bahwa jarak
      | 14 hari membuat cicilan sewa praktis tidak pernah tersedia: "buat jarak
      | antar termin khusus sewa 7 hari".
      |
-     | Perbatasannya diuji, bukan tengah rentangnya. Mulai 8 hari lagi:
-     | tenggat = H+8 (hari unit diserahkan), termin pertama besok (H+1),
-     | tersedia 7 hari = TEPAT satu jarak → 2 termin.
+     | Perbatasannya diuji, bukan tengah rentangnya. Mulai 15 hari lagi:
+     | tenggat = H+15 (hari unit diserahkan), termin pertama besok (H+1),
+     | tersedia 14 hari = TEPAT dua jarak → 3 termin = uang muka + 2 cicilan,
+     | lantai sewa yang berlaku sejak 22 Des 2026.
      |
-     | Dengan jarak empat belas, intdiv(7, 14) + 1 = 1 dan pilihannya kelabu —
-     | jadi uji ini merah kalau angkanya kembali ikut trip.
+     | Dengan jarak empat belas, intdiv(14, 14) + 1 = 2 — kurang satu dari
+     | lantainya, jadi uji ini merah kalau angkanya kembali ikut trip.
      */
-    $sewa = sewaAngsuran(5_000_000, 8);
+    $sewa = sewaAngsuran(5_000_000, 15);
 
     $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
         ->assertOk()
         ->assertJsonPath('data.boleh_diangsur', true)
-        ->assertJsonPath('data.maks_termin', 2);
+        ->assertJsonPath('data.maks_termin', 3)
+        ->assertJsonPath('data.maks_cicilan', 2);
 
     // Dan terminnya benar-benar bisa diterbitkan, bukan cuma ditawarkan:
     // yang terakhir mendarat tepat di hari unit diserahkan.
-    $jadwal = RencanaAngsuran::susun($sewa, 2);
+    $jadwal = RencanaAngsuran::susun($sewa, 3);
 
-    expect($jadwal)->toHaveCount(2)
+    expect($jadwal)->toHaveCount(3)
         ->and(end($jadwal)['jatuh_tempo']->toDateString())
         ->toBe($sewa->tanggal_mulai->toDateString());
+});
+
+test('sewa yang cuma muat SATU cicilan ditolak, dan alasannya menyebut angkanya', function () {
+    /*
+     | Akibat langsung dari lantai 2 cicilan, dan yang paling mudah terbaca
+     | sebagai kemunduran kalau kalimatnya diam: mulai 8 hari lagi dulu masih
+     | menawarkan "uang muka + 1 cicilan". Sekarang tidak.
+     |
+     | Bukan karena tidak ada ruang — ruangnya ada, cukup untuk satu. Admin
+     | berhak membaca bedanya, kalau tidak ia menyangka kalendernya salah
+     | hitung lalu menggeser tanggal sewa untuk memperbaiki hal yang tidak
+     | rusak.
+     */
+    $sewa = sewaAngsuran(5_000_000, 8);
+
+    $data = $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
+        ->assertOk()
+        ->json('data');
+
+    expect($data['boleh_diangsur'])->toBeFalse()
+        ->and($data['pilihan'])->toBe([])
+        ->and($data['alasan'])->toContain('cuma cukup untuk 1 cicilan')
+        ->and($data['alasan'])->toContain('paling sedikit 2');
 });
 
 test('jarak trip TIDAK ikut turun: tetap empat belas hari', function () {
@@ -433,4 +508,39 @@ test('tenggat yang sudah lewat tidak berbunyi "tinggal minus sekian hari"', func
 
     expect($alasan)->toContain('tenggatnya sudah lewat')
         ->not->toContain('tinggal -');
+});
+
+test('tangga sewa TERPISAH dari trip, dan jatuh kembali kalau kuncinya kosong', function () {
+    /*
+     | Permintaan pemilik proyek 22 Des 2026: "boleh di cicil nya sampai 5x".
+     |
+     | Dipisah, bukan dinaikkan untuk semuanya. Trip dibayar lewat rombongan
+     | yang satu orang menalangi dulu, dan lima termin di sana berarti lima
+     | kali penagihan ke orang yang sama untuk satu keberangkatan. Sewa tidak
+     | begitu: yang membayar penyewa itu sendiri.
+     |
+     | Instance TANPA disimpan sudah cukup — yang ditanyakan tangga() cuma
+     | jenis pesanannya, dan uji yang menyentuh basis data untuk pertanyaan
+     | yang tidak menyentuhnya cuma jadi lambat.
+     */
+    $sewa = RencanaAngsuran::tangga(new PenyewaanKendaraan);
+    $trip = RencanaAngsuran::tangga(new PendaftaranOpenTrip);
+
+    expect(collect($sewa)->max('maks_termin'))->toBe(6)
+        ->and(collect($sewa)->min('min_total'))->toBe(1_000_000)
+        // Trip TIDAK ikut naik — ini sisi yang mudah rusak tanpa terasa.
+        ->and(collect($trip)->min('min_total'))->toBe(1_000_000);
+
+    // Pada total yang sama persis, keduanya menjawab berbeda: 5 dan 3.
+    expect(RencanaAngsuran::ambangHarga(new PenyewaanKendaraan))->toBe(1_000_000);
+
+    /*
+     | Config yang belum diperbarui di satu lingkungan tidak boleh berarti
+     | "tidak ada sewa yang bisa diangsur sama sekali" — itu kemunduran diam
+     | yang baru ketahuan dari admin yang menelepon.
+     */
+    config()->set('orcha.pembayaran.angsuran.tangga_sewa', []);
+
+    expect(RencanaAngsuran::tangga(new PenyewaanKendaraan))
+        ->toBe(config('orcha.pembayaran.angsuran.tangga'));
 });

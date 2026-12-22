@@ -60,10 +60,11 @@ class AngsuranController extends ApiController
     private function tampilkan(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran): JsonResponse
     {
         $maks = RencanaAngsuran::maksTermin($pendaftaran);
+        $min = RencanaAngsuran::minTermin($pendaftaran);
 
         $pilihan = [];
 
-        for ($n = 2; $n <= $maks; $n++) {
+        for ($n = $min; $n <= $maks; $n++) {
             $jadwal = RencanaAngsuran::susun($pendaftaran, $n);
 
             if ($jadwal === []) {
@@ -72,6 +73,19 @@ class AngsuranController extends ApiController
 
             $pilihan[] = [
                 'jumlah_termin' => $n,
+
+                /*
+                 | Berapa CICILANNYA — satu kurang dari terminnya, karena
+                 | uang muka bukan cicilan.
+                 |
+                 | Dikirim dari sini, tidak dihitung lagi di layar: pemilik
+                 | proyek menghitungnya begitu ("dp tidak di hitung sebagai
+                 | cicilan"), dan pengurangan satu yang diulang di tiap
+                 | pemanggil adalah pengurangan yang suatu hari terlewat di
+                 | salah satunya — lalu dua layar menyebut angka berbeda
+                 | untuk jadwal yang sama.
+                 */
+                'jumlah_cicilan' => $n - 1,
                 'termin' => array_map(fn ($b) => [
                     'urutan' => $b['urutan'],
                     'label' => $b['label'],
@@ -87,7 +101,17 @@ class AngsuranController extends ApiController
         return response()->json([
             'data' => [
                 'maks_termin' => $maks,
-                'boleh_diangsur' => $maks >= 2,
+                'min_termin' => $min,
+
+                /*
+                 | Dalam satuan CICILAN juga, karena itu satuan yang dipakai
+                 | admin saat bertanya ke penyewa: "mau dicicil berapa kali?".
+                 | Layar menyebut angka ini, bukan terminnya.
+                 */
+                'maks_cicilan' => max(0, $maks - 1),
+                'min_cicilan' => max(1, $min - 1),
+
+                'boleh_diangsur' => $maks >= $min,
 
                 /*
                  | Lunas dikirim terpisah dari boleh_diangsur.
@@ -116,7 +140,7 @@ class AngsuranController extends ApiController
                 'ingatkan_hari_sebelum' => (int) config('orcha.pembayaran.angsuran.ingatkan_hari_sebelum', 3),
                 // Alasan penolakan disebut, bukan sekadar "tidak boleh". Admin
                 // yang harus menjelaskannya ke pelanggan butuh kalimatnya.
-                'alasan' => $maks >= 2 ? null : self::alasanTolak($pendaftaran),
+                'alasan' => $maks >= $min ? null : self::alasanTolak($pendaftaran),
                 'pilihan' => $pilihan,
                 'rencana' => self::bentukRencana(Angsuran::aktifUntuk($pendaftaran->kode)),
             ],
@@ -161,7 +185,8 @@ class AngsuranController extends ApiController
         if (! $rencana) {
             return response()->json([
                 'pesan' => 'Jumlah termin itu tidak diizinkan untuk pesanan ini. '
-                    .'Maksimal '.RencanaAngsuran::maksTermin($pendaftaran).' termin.',
+                    .'Minimal '.RencanaAngsuran::minTermin($pendaftaran)
+                    .', maksimal '.RencanaAngsuran::maksTermin($pendaftaran).' termin.',
             ], 422);
         }
 
@@ -287,7 +312,14 @@ class AngsuranController extends ApiController
          | angka yang bukan angka yang menolaknya.
          */
         $total = (int) ($tagihan['total'] ?? 0);
-        $ambang = collect(config('orcha.pembayaran.angsuran.tangga', []))->min('min_total') ?? 0;
+        /*
+         | Ambangnya ditanyakan untuk PESANAN INI, bukan dibaca dari satu
+         | kunci config — sama alasannya dengan jarak hari di bawah. Sewa
+         | punya tangganya sendiri sejak 22 Des 2026, dan kalimat yang
+         | menyebut ambang trip untuk sewa yang ditolak membuat admin
+         | menunggu angka yang bukan angka penahannya.
+         */
+        $ambang = RencanaAngsuran::ambangHarga($pendaftaran);
 
         if ($total < $ambang) {
             return 'Total tagihan Rp '.number_format($total, 0, ',', '.')
@@ -320,8 +352,29 @@ class AngsuranController extends ApiController
         $jarak = RencanaAngsuran::jarakHari($pendaftaran);
         $ruang = RencanaAngsuran::ruangKalender($pendaftaran);
 
-        $aturan = 'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-            .'Angsuran butuh jarak minimal '.$jarak.' hari antar termin.';
+        /*
+         | Dihitung dalam CICILAN, bukan termin, dan angkanya disebut.
+         |
+         | Uang muka bukan cicilan — begitu pemilik proyek menghitungnya, dan
+         | begitu pula yang tertulis di layar. Kalimat yang menyebut "termin"
+         | memaksa admin menerjemahkan sendiri saat menjelaskannya lewat
+         | telepon, dan terjemahan itu meleset satu ke salah satu arah.
+         |
+         | Dua keadaan yang berbeda dan tidak boleh berbunyi sama: tidak ada
+         | ruang sama sekali, dan ada ruang tetapi kurang dari lantainya.
+         | Yang kedua itu yang baru muncul sejak lantai sewa naik ke 2
+         | cicilan (22 Des 2026) — admin berhak tahu bahwa yang menolak
+         | bukan "tidak muat" melainkan "cuma muat satu".
+         */
+        $minCicilan = max(1, RencanaAngsuran::minTermin($pendaftaran) - 1);
+        $muat = max(0, RencanaAngsuran::maksTermin($pendaftaran) - 1);
+
+        $aturan = $muat < 1
+            ? 'Waktu sampai tenggat pelunasan tidak cukup untuk satu cicilan pun. '
+                .'Cicilan butuh jarak minimal '.$jarak.' hari antar pembayaran.'
+            : 'Waktu sampai tenggat pelunasan cuma cukup untuk '.$muat.' cicilan, '
+                .'sedangkan paling sedikit '.$minCicilan.'. '
+                .'Cicilan butuh jarak minimal '.$jarak.' hari antar pembayaran.';
 
         if (! $ruang) {
             return $aturan;

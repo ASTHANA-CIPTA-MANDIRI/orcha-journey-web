@@ -1278,6 +1278,55 @@ return [
             ],
 
             /*
+             | Tangga SEWA KENDARAAN, terpisah dari trip sejak 22 Des 2026.
+             |
+             | Satu jenjang saja: lewat sejuta, boleh sampai LIMA CICILAN —
+             | enam termin, karena uang muka terhitung termin pertama dan
+             | BUKAN cicilan. Pemilik proyek menyebutnya begitu: "dp tidak di
+             | hitung sebagai cicilan ... lalu sisa dari dp tadi di bagi
+             | dengan cicilan yang di pilih cust".
+             | Permintaan pemilik proyek, dan jenjang kedua yang membedakan
+             | sepuluh juta tidak dipakai di sini karena yang benar-benar
+             | membatasi sewa bukan harganya melainkan kalendernya — tenggat
+             | sewa adalah hari unit diserahkan, jadi pesanan yang mulainya
+             | tiga minggu lagi tetap berhenti di 3 termin berapa pun
+             | harganya. Tangga dua jenjang di tempat ini cuma akan
+             | menjanjikan angka yang kalendernya potong lagi semenit
+             | kemudian.
+             |
+             | Angka trip SENGAJA tidak ikut naik: trip dibayar lewat
+             | rombongan yang satu orang menalangi dulu, dan lima termin di
+             | sana berarti lima kali penagihan ke orang yang sama untuk satu
+             | keberangkatan.
+             |
+             | Dibaca lewat RencanaAngsuran::tangga($pesanan) — satu pintu,
+             | dipakai penghitung maks termin SEKALIGUS perakit kalimat
+             | penolakannya. Dua pembaca yang memilih kuncinya sendiri-sendiri
+             | adalah dua tempat yang bisa menyebut ambang berbeda.
+             */
+            'tangga_sewa' => [
+                ['min_total' => 1_000_000, 'maks_termin' => 6],
+            ],
+
+            /*
+             | Paling SEDIKIT berapa termin untuk sewa. Tiga = uang muka + 2
+             | cicilan.
+             |
+             | Satu cicilan saja (uang muka lalu sisanya sekali lagi) sudah
+             | punya bentuknya sendiri yang lebih sederhana: DP, lalu
+             | Pelunasan. Menawarkannya lagi di bawah nama "cicilan 1×" berarti
+             | dua jalan untuk satu hal, dan yang satu membawa jadwal plus
+             | pengingat yang harus diurus.
+             |
+             | Akibatnya yang harus diterima, bukan diabaikan: sewa yang
+             | mulainya kurang dari 15 hari lagi kehilangan cicilan sama
+             | sekali — dua cicilan menuntut 14 hari pada jarak tujuh hari.
+             | Sebelum ini ia masih menawarkan satu. Alasannya disebutkan
+             | dengan angka di AngsuranController::alasanTolak().
+             */
+            'min_termin_sewa' => 3,
+
+            /*
              | Jarak minimal antar termin, dalam hari — untuk OPEN TRIP.
              |
              | Empat belas hari sejalan dengan siklus gajian dua mingguan, dan

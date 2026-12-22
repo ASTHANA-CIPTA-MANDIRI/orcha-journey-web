@@ -115,13 +115,72 @@ class RencanaAngsuran
             return 1;
         }
 
-        return min(self::maksMenurutHarga($tagihan['total']), self::maksMenurutKalender($pesanan));
+        return min(
+            self::maksMenurutHarga($tagihan['total'], $pesanan),
+            self::maksMenurutKalender($pesanan),
+        );
+    }
+
+    /**
+     * Tangga harga yang berlaku untuk pesanan ini.
+     *
+     * Sewa punya tangganya sendiri sejak 22 Des 2026 — lewat sejuta boleh
+     * sampai lima kali, sementara trip berhenti di tiga. SATU pintu untuk
+     * keduanya, karena pembacanya dua: penghitung maks termin di bawah, dan
+     * perakit kalimat penolakan di AngsuranController yang menyebutkan
+     * ambangnya. Pembaca yang memilih kunci config sendiri-sendiri adalah
+     * dua tempat yang bisa menyebut ambang berbeda untuk satu pesanan.
+     *
+     * Jatuh kembali ke tangga trip kalau kunci sewanya kosong: config yang
+     * belum diperbarui di satu lingkungan tidak boleh berarti "tidak ada
+     * pesanan yang bisa diangsur sama sekali".
+     *
+     * @return array<int, array{min_total: int|string, maks_termin: int|string}>
+     */
+    public static function tangga(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): array
+    {
+        $tangga = $pesanan instanceof PenyewaanKendaraan
+            ? (array) config('orcha.pembayaran.angsuran.tangga_sewa', [])
+            : [];
+
+        return $tangga !== []
+            ? $tangga
+            : (array) config('orcha.pembayaran.angsuran.tangga', []);
+    }
+
+    /**
+     * Paling SEDIKIT berapa termin yang boleh diterbitkan untuk pesanan ini.
+     *
+     * Termin menghitung uang muka sebagai yang pertama, jadi angka ini selalu
+     * satu lebih besar daripada jumlah cicilan terkecil. Sewa berhenti di 3
+     * (uang muka + 2 cicilan) sejak 22 Des 2026: satu cicilan saja sudah
+     * punya bentuknya sendiri yang lebih sederhana — DP lalu Pelunasan — dan
+     * bentuk itu tidak menyeret jadwal serta pengingat yang harus diurus.
+     *
+     * Tidak pernah di bawah 2: satu termin bukan angsuran, itu pembayaran
+     * biasa.
+     */
+    public static function minTermin(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
+    {
+        $min = $pesanan instanceof PenyewaanKendaraan
+            ? (int) config('orcha.pembayaran.angsuran.min_termin_sewa', 2)
+            : 2;
+
+        return max(2, $min);
+    }
+
+    /** Ambang terkecil yang membuat pesanan ini boleh diangsur sama sekali. */
+    public static function ambangHarga(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
+    {
+        $ambang = collect(self::tangga($pesanan))->min('min_total');
+
+        return (int) ($ambang ?? 0);
     }
 
     /** Tangga harga; ambang pertama yang terpenuhi yang berlaku. */
-    private static function maksMenurutHarga(int $total): int
+    private static function maksMenurutHarga(int $total, PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
     {
-        foreach ((array) config('orcha.pembayaran.angsuran.tangga', []) as $jenjang) {
+        foreach (self::tangga($pesanan) as $jenjang) {
             if ($total >= (int) $jenjang['min_total']) {
                 return (int) $jenjang['maks_termin'];
             }
@@ -170,7 +229,15 @@ class RencanaAngsuran
         $tagihan = TagihanPesanan::untuk($pesanan);
         $maks = self::maksTermin($pesanan);
 
-        if ($tagihan === [] || $jumlahTermin < 2 || $jumlahTermin > $maks) {
+        /*
+         | Lantainya DITANYAKAN untuk pesanan ini, bukan tetap 2.
+         |
+         | Sewa berhenti di 3 (uang muka + 2 cicilan). Dulu angka 2 ditulis
+         | di sini apa adanya, dan selama begitu permintaan "uang muka + 1
+         | cicilan" tetap diterbitkan jadwalnya walaupun layar tidak pernah
+         | menawarkannya — muatan bisa dikirim tanpa melewati layar mana pun.
+         */
+        if ($tagihan === [] || $jumlahTermin < self::minTermin($pesanan) || $jumlahTermin > $maks) {
             return [];
         }
 
