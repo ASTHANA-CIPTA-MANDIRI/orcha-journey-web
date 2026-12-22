@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\OpenTrip;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\OpenTrip\Angsuran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\RencanaAngsuran;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,12 @@ use Illuminate\Http\Request;
  * BERAPA KALI DITENTUKAN SISTEM. Admin memilih dari yang diizinkan, tidak
  * pernah mengetik angkanya sendiri — dan batas itu ditegakkan di sini, bukan
  * hanya di layar. Layar bisa dilewati; endpoint tidak.
+ *
+ * MELAYANI DUA JENIS PESANAN: pendaftaran open trip dan penyewaan kendaraan.
+ * Disatukan, bukan disalin — RencanaAngsuran sudah menerima keduanya sejak
+ * lama, dan controller kedua berarti dua tempat yang menolak dengan kalimat
+ * berbeda untuk sebab yang sama. Yang berbeda cuma satu kata di kalimat
+ * penutup pembatalan: trip punya "berangkat", sewa punya "unit diserahkan".
  */
 class AngsuranController extends ApiController
 {
@@ -29,6 +36,28 @@ class AngsuranController extends ApiController
      * orang yang sedang menghitung kemampuannya.
      */
     public function show(PendaftaranOpenTrip $pendaftaran): JsonResponse
+    {
+        return $this->tampilkan($pendaftaran);
+    }
+
+    /**
+     * Pintu yang sama untuk pesanan SEWA.
+     *
+     * Metode terpisah, bukan satu metode bertipe gabungan: pengikatan model
+     * implisit Laravel mencocokkan NAMA parameter rute dengan nama parameter
+     * metode lalu menyelesaikannya dari tipenya — dan tipe gabungan tidak
+     * bisa diselesaikan. Dicoba, dan yang terjadi "Argument #1 must be of
+     * type …, string given" pada setiap pemanggilan.
+     *
+     * Yang dibagi badannya, bukan pintunya. Itu yang penting: aturan dan
+     * kalimat penolakannya tetap satu.
+     */
+    public function showSewa(PenyewaanKendaraan $penyewaan): JsonResponse
+    {
+        return $this->tampilkan($penyewaan);
+    }
+
+    private function tampilkan(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran): JsonResponse
     {
         $maks = RencanaAngsuran::maksTermin($pendaftaran);
 
@@ -96,6 +125,16 @@ class AngsuranController extends ApiController
 
     public function store(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
     {
+        return $this->buat($pendaftaran, $request);
+    }
+
+    public function storeSewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        return $this->buat($penyewaan, $request);
+    }
+
+    private function buat(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran, Request $request): JsonResponse
+    {
         $data = $request->validate([
             'jumlah_termin' => ['required', 'integer', 'min:2'],
             'catatan' => ['nullable', 'string', 'max:500'],
@@ -139,6 +178,16 @@ class AngsuranController extends ApiController
 
     public function destroy(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
     {
+        return $this->batalkan($pendaftaran, $request);
+    }
+
+    public function destroySewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        return $this->batalkan($penyewaan, $request);
+    }
+
+    private function batalkan(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran, Request $request): JsonResponse
+    {
         $rencana = Angsuran::aktifUntuk($pendaftaran->kode);
 
         if (! $rencana) {
@@ -175,9 +224,13 @@ class AngsuranController extends ApiController
          | tetap masuk, sisanya tetap sisa, dan tenggatnya kembali ke H-5
          | seperti pesanan biasa.
          */
+        $patokan = $pendaftaran instanceof PenyewaanKendaraan
+            ? 'sebelum unit diserahkan'
+            : 'sebelum berangkat';
+
         return response()->json([
             'pesan' => 'Rencana angsuran dibatalkan. Sisa tagihan kembali jatuh tempo H-'
-                .config('orcha.pembayaran.pelunasan_hari_sebelum').' sebelum berangkat.',
+                .config('orcha.pembayaran.pelunasan_hari_sebelum').' '.$patokan.'.',
         ]);
     }
 
@@ -205,7 +258,7 @@ class AngsuranController extends ApiController
         ];
     }
 
-    private static function alasanTolak(PendaftaranOpenTrip $pendaftaran): string
+    private static function alasanTolak(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran): string
     {
         $tagihan = TagihanPesanan::untuk($pendaftaran);
 
@@ -223,7 +276,17 @@ class AngsuranController extends ApiController
             return 'Pesanan ini sudah lunas — tidak ada sisa tagihan yang bisa diangsur.';
         }
 
-        $total = $pendaftaran->omzet;
+        /*
+         | Dari TAGIHAN, bukan dari omzet.
+         |
+         | Keduanya sama untuk pendaftaran — TagihanPesanan::total() memang
+         | memulangkan omzet di sana. Untuk SEWA tidak: totalnya termasuk
+         | denda keterlambatan dan kerusakan, dan itulah angka yang dipakai
+         | RencanaAngsuran::maksMenurutHarga() untuk memutuskan boleh atau
+         | tidak. Memakai omzet di sini berarti alasan penolakan menyebut
+         | angka yang bukan angka yang menolaknya.
+         */
+        $total = (int) ($tagihan['total'] ?? 0);
         $ambang = collect(config('orcha.pembayaran.angsuran.tangga', []))->min('min_total') ?? 0;
 
         if ($total < $ambang) {

@@ -382,6 +382,23 @@ Route::prefix('v1')
         // yang belum ada cuma pintunya.
         Route::post('/penyewaan/{penyewaan}/bayar-doku', [PembayaranController::class, 'bayarDokuSewa']);
 
+        /*
+         | Rencana angsuran untuk SEWA — controller yang sama dengan trip.
+         |
+         | RencanaAngsuran sudah menerima PenyewaanKendaraan sejak lama;
+         | sekali lagi yang belum ada cuma pintunya. Controller kedua berarti
+         | dua tempat yang menolak dengan kalimat berbeda untuk sebab yang
+         | sama, dan bedanya tidak akan ketahuan sampai admin membaca keduanya
+         | pada hari yang sama.
+         |
+         | Syaratnya pun sama persis dan datang dari satu tempat
+         | (orcha.pembayaran.angsuran.tangga): minimal sejuta untuk 3 termin,
+         | sepuluh juta untuk 5.
+         */
+        Route::get('/penyewaan/{penyewaan}/angsuran', [AngsuranController::class, 'showSewa']);
+        Route::post('/penyewaan/{penyewaan}/angsuran', [AngsuranController::class, 'storeSewa']);
+        Route::delete('/penyewaan/{penyewaan}/angsuran', [AngsuranController::class, 'destroySewa']);
+
         Route::get('/kendaraan', [KendaraanController::class, 'index']);
         Route::get('/kendaraan/{kendaraan}', [KendaraanController::class, 'show']);
         Route::post('/kendaraan', [KendaraanController::class, 'store']);

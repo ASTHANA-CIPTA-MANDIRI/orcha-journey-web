@@ -57,7 +57,24 @@ class RencanaAngsuran
             return null;
         }
 
-        return DB::transaction(function () use ($pesanan, $jadwal, $dibuatOleh, $catatan) {
+        /*
+         | Totalnya dari TagihanPesanan, bukan dari $pesanan->omzet.
+         |
+         | PenyewaanKendaraan tidak punya atribut omzet sama sekali — ia
+         | memulangkan null, dan kolom tbl_angsuran.total NOT NULL menolaknya
+         | dengan galat basis data, bukan dengan kalimat. Tidak ada yang merah
+         | sebelum ini karena tidak satu pun rencana angsuran sewa pernah
+         | terbit; jalurnya memang belum ada.
+         |
+         | TagihanPesanan::total() sudah tahu bedanya: omzet untuk
+         | pendaftaran, total_tagihan (termasuk denda) untuk sewa. Dan itu
+         | angka yang SAMA dengan yang dipakai maksMenurutHarga() memutuskan
+         | boleh atau tidak — dua angka berbeda di satu rencana adalah
+         | rencana yang tidak bisa dijelaskan kepada siapa pun.
+         */
+        $total = (int) (TagihanPesanan::untuk($pesanan)['total'] ?? 0);
+
+        return DB::transaction(function () use ($pesanan, $jadwal, $dibuatOleh, $catatan, $total) {
             // Satu pesanan hanya boleh punya satu rencana aktif. Yang lama
             // ditandai dibatalkan, TIDAK dihapus: saat ada sengketa, yang perlu
             // dijawab adalah "dulu dijanjikan apa".
@@ -67,7 +84,7 @@ class RencanaAngsuran
             $rencana = Angsuran::create([
                 'kode' => $pesanan->kode,
                 'jumlah_termin' => count($jadwal),
-                'total' => $pesanan->omzet,
+                'total' => $total,
                 'dibuat_oleh' => $dibuatOleh,
                 'catatan' => $catatan,
             ]);
@@ -311,12 +328,28 @@ class RencanaAngsuran
         return null;
     }
 
-    /** Batas akhir pelunasan: H-5 sebelum berangkat, atau mulai sewa. */
+    /**
+     * Batas akhir pelunasan.
+     *
+     * DUA ATURAN, bukan satu, dan bedanya sudah tertulis di config sejak
+     * lama: trip dilunasi H-5 sebelum berangkat
+     * (orcha.pembayaran.pelunasan_hari_sebelum), sewa dilunasi SAAT UNIT
+     * DISERAHKAN (orcha.pembayaran.pelunasan_sewa_kendaraan).
+     *
+     * Sebelum 22 Des 2026 keduanya memakai H-5. Tidak ada yang merah karena
+     * tidak ada satu pun rencana angsuran sewa yang pernah terbit — jalurnya
+     * memang belum ada. Begitu jalurnya dibuka, lima hari itu langsung
+     * berarti: masa sewa paling sering dipesan beberapa minggu di muka, dan
+     * lima hari yang dipotong tanpa dasar adalah lima hari yang menentukan
+     * satu termin muat atau tidak.
+     */
     private static function tenggat(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): ?Carbon
     {
-        $mulai = $pesanan instanceof PenyewaanKendaraan
-            ? $pesanan->tanggal_mulai
-            : $pesanan->tanggal_berangkat;
+        if ($pesanan instanceof PenyewaanKendaraan) {
+            return $pesanan->tanggal_mulai?->copy()->startOfDay();
+        }
+
+        $mulai = $pesanan->tanggal_berangkat;
 
         if (! $mulai) {
             return null;
