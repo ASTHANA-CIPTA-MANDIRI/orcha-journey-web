@@ -544,3 +544,24 @@ test('tangga sewa TERPISAH dari trip, dan jatuh kembali kalau kuncinya kosong', 
     expect(RencanaAngsuran::tangga(new PenyewaanKendaraan))
         ->toBe(config('orcha.pembayaran.angsuran.tangga'));
 });
+
+test('rencana yang sudah berlaku ikut menyebut jumlah CICILANnya', function () {
+    /*
+     | Satu rencana dibacakan ke penyewa lewat telepon ("jadi dicicil 3 kali
+     | ya pak"), dan angka yang dibacakan harus datang dari sini — bukan dari
+     | pengurangan satu yang diulang di tiap layar. Dua layar lemon membaca
+     | rencana yang sama; satu yang lupa mengurangi sudah cukup untuk
+     | menjanjikan satu cicilan lebih banyak daripada yang akan ditagih.
+     */
+    $sewa = sewaAngsuran(5_000_000, 90);
+
+    $this->withHeaders(kepalaAngsuranSewa())
+        ->postJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', ['jumlah_termin' => 4])
+        ->assertStatus(201)
+        ->assertJsonPath('data.jumlah_termin', 4)
+        ->assertJsonPath('data.jumlah_cicilan', 3);
+
+    $this->getJson('/api/v1/penyewaan/'.$sewa->id.'/angsuran', kepalaAngsuranSewa())
+        ->assertOk()
+        ->assertJsonPath('data.rencana.jumlah_cicilan', 3);
+});

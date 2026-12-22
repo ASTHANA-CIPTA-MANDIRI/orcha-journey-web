@@ -269,6 +269,14 @@ class AngsuranController extends ApiController
         return [
             'id' => $rencana->id,
             'jumlah_termin' => $rencana->jumlah_termin,
+
+            /*
+             | Dalam satuan cicilan juga — sama alasannya dengan pilihan di
+             | atas. Rencana yang sudah berlaku DIBACAKAN ke penyewa ("jadi
+             | dicicil 3 kali ya pak"), dan layar yang harus mengurangi satu
+             | sendiri adalah layar yang suatu hari lupa menguranginya.
+             */
+            'jumlah_cicilan' => max(0, $rencana->jumlah_termin - 1),
             'catatan' => $rencana->catatan,
             'dibuat_oleh' => $rencana->dibuat_oleh,
             'dibuat_pada' => $rencana->created_at?->toIso8601String(),
