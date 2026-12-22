@@ -15,6 +15,7 @@ use App\Support\NotaSewa;
 use App\Support\Pemeriksaan;
 use App\Support\SalinanPelanggan;
 use App\Support\SewaKendaraan\KeuntunganSewa;
+use App\Support\TagihanDokuHidup;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -789,6 +790,33 @@ class PenyewaanController extends ApiController
         $data['konfirmasi_pembayaran_tautan'] = route('konfirmasi-pembayaran', [
             'kode' => $penyewaan->kode,
         ]);
+
+        /*
+         | Tagihan DOKU yang MASIH HIDUP, bentuknya sama persis dengan jawaban
+         | POST /penyewaan/{id}/bayar-doku.
+         |
+         | Sampai 22 Des 2026 kunci ini hanya ada di pendaftaran trip, dan
+         | sewa membayarnya mahal: tautan yang sudah jadi TIDAK TERLIHAT di
+         | mana pun sesudah layarnya ditinggalkan. Yang terjadi pada hari itu
+         | terekam di basis data — satu pesanan, dua baris dalam 48 detik,
+         | karena panggilan pertama mati di tengah dan admin menekan lagi
+         | tanpa pernah melihat bahwa yang kedua BERHASIL.
+         |
+         | Pemakaian ulang di MulaiPembayaranDoku memang mencegah dua VA hidup
+         | sekaligus, jadi tidak ada uang yang terancam. Yang hilang
+         | kepercayaannya: admin membaca "gagal" untuk pekerjaan yang sudah
+         | selesai, dan menagih pelanggan lewat tautan yang ia kira belum ada.
+         |
+         | Dikirim di show(), TIDAK di daftar — alasan yang sama dengan
+         | pendaftaran: satu kueri tambahan per baris tidak boleh dibayar
+         | daftar dua puluh baris untuk tautan yang tidak tampil di sana.
+         |
+         | Null berarti tidak ada yang bisa dibayar SEKARANG, bukan berarti
+         | belum pernah ada tagihan. Yang sudah dibayar, dibatalkan, atau mati
+         | jamnya memang tidak boleh disodorkan sebagai tautan siap kirim.
+         */
+        $hidup = TagihanDokuHidup::untuk($penyewaan);
+        $data['tagihan_doku'] = $hidup ? TagihanDokuHidup::ringkas($hidup) : null;
 
         /*
          | Margin rata-rata SELURUH sewa bermodal — dipakai halaman detail

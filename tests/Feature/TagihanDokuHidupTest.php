@@ -2,6 +2,7 @@
 
 use App\Models\OpenTrip\PembayaranDoku;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\TagihanDokuHidup;
 use Illuminate\Support\Facades\Http;
 
@@ -238,4 +239,136 @@ test('ringkas() membaca channel dari BARISNYA, bukan dari permintaan', function 
      | VA BCA. Yang tersimpan di baris itulah yang dilihat pelanggan.
      */
     expect(TagihanDokuHidup::ringkas($bayar)['metode_label'])->toBe('Virtual Account BCA');
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Sewa kendaraan: kunci yang sama, kehilangan yang sama
+ |--------------------------------------------------------------------------
+ |
+ | Sampai 22 Des 2026 tagihan_doku HANYA ada di pendaftaran trip, dan sewa
+ | membayarnya mahal. Terekam di basis data pada hari itu: satu penyewaan,
+ | dua baris PembayaranDoku dalam 48 detik. Yang pertama mati di tengah
+ | panggilan DOKU (url kosong), yang kedua BERHASIL lengkap dengan url — tapi
+ | prosesnya tetap melewati batas waktu, jadi lemon menampilkan "Gagal. Server
+ | Orcha tidak bisa dihubungi. Data belum tersimpan."
+ |
+ | Pesan itu salah dua kali: datanya tersimpan, dan halaman bayarnya hidup.
+ | Admin tidak punya satu pun cara melihatnya, karena layar sewa tidak pernah
+ | menerima kunci ini.
+ */
+
+/** Satu penyewaan, cukup untuk dibuka lewat GET /penyewaan/{id}. */
+function sewaDokuHidup(string $nama = 'Bu Sari'): PenyewaanKendaraan
+{
+    return PenyewaanKendaraan::create([
+        'nama' => $nama,
+        'whatsapp' => '081234567890',
+        'nama_kendaraan' => 'Avanza',
+        'transmisi' => 'Manual',
+        'satuan' => 'hari',
+        'durasi' => 2,
+        'tanggal_mulai' => '2026-06-10',
+        'tanggal_selesai' => '2026-06-12',
+        'jam_mulai' => '08:00',
+        'dengan_sopir' => false,
+        'luar_kota' => false,
+        'estimasi_biaya' => 500_000,
+        'status' => 'baru',
+    ])->fresh();
+}
+
+test('tagihan sewa yang masih hidup ikut terbawa saat penyewaannya dibuka', function () {
+    $sewa = sewaDokuHidup();
+
+    PembayaranDoku::create([
+        'invoice' => PembayaranDoku::nomorInvoice($sewa->kode, 'dp'),
+        'kode' => $sewa->kode,
+        'jenis' => 'dp',
+        'nominal_pokok' => 150_000,
+        'kode_unik' => 417,
+        'nominal' => 150_417,
+        'status' => 'menunggu',
+        'metode' => 'QRIS',
+        'url' => 'https://sandbox.doku.com/checkout/link/sewa-hidup',
+        'kedaluwarsa_pada' => now()->addMinutes(25),
+    ]);
+
+    $jawab = $this->getJson("/api/v1/penyewaan/{$sewa->id}", kepalaDokuHidup())->assertOk();
+
+    // Seluruh angka yang dibacakan admin lewat telepon. Nominal tanpa pokok
+    // dan kode uniknya membuat "kenapa 150.417" tidak bisa dijawab, dan yang
+    // dilakukan orang yang tidak bisa menjawabnya adalah membulatkan.
+    $jawab->assertJsonPath('data.tagihan_doku.url', 'https://sandbox.doku.com/checkout/link/sewa-hidup')
+        ->assertJsonPath('data.tagihan_doku.nominal', 150_417)
+        ->assertJsonPath('data.tagihan_doku.nominal_teks', 'Rp 150.417')
+        ->assertJsonPath('data.tagihan_doku.nominal_pokok', 150_000)
+        ->assertJsonPath('data.tagihan_doku.kode_unik', 417)
+        ->assertJsonPath('data.tagihan_doku.jenis', 'dp')
+        ->assertJsonPath('data.tagihan_doku.metode', 'QRIS');
+
+    expect($jawab->json('data.tagihan_doku.kedaluwarsa_pada'))->not->toBeNull();
+});
+
+test('baris tanpa url TIDAK disodorkan sebagai tautan siap kirim', function () {
+    /*
+     | Persis baris yang tertinggal pada 22 Des 2026 pukul 20:41:22.
+     |
+     | MulaiPembayaranDoku menulis barisnya SEBELUM memanggil DOKU — disengaja,
+     | supaya panggilan yang berhasil tapi tidak sempat tersimpan tidak
+     | menghasilkan halaman bayar hidup tanpa catatan. Sisanya baris "menunggu"
+     | tanpa url: tidak ada uang yang bisa masuk lewatnya, dan tidak ada yang
+     | bisa dikirim darinya. Menampilkannya berarti menyodorkan tombol "Kirim
+     | ke Pelanggan" yang mengirim tautan kosong.
+     */
+    $sewa = sewaDokuHidup();
+
+    PembayaranDoku::create([
+        'invoice' => PembayaranDoku::nomorInvoice($sewa->kode, 'dp'),
+        'kode' => $sewa->kode,
+        'jenis' => 'dp',
+        'nominal_pokok' => 150_000,
+        'kode_unik' => 417,
+        'nominal' => 150_417,
+        'status' => 'menunggu',
+        'metode' => 'QRIS',
+        'url' => null,
+        'kedaluwarsa_pada' => now()->addMinutes(25),
+    ]);
+
+    $this->getJson("/api/v1/penyewaan/{$sewa->id}", kepalaDokuHidup())
+        ->assertOk()
+        ->assertJsonPath('data.tagihan_doku', null);
+});
+
+test('tagihan penyewaan LAIN tidak pernah ikut', function () {
+    /*
+     | Tagihan yang bocor ke pesanan lain pernah benar-benar tampil di layar
+     | pada sisi pendaftaran, dan yang melihatnya menagih orang yang salah
+     | dengan nominal orang lain. Diperiksa DUA arah: yang punya melihat
+     | punyanya, yang bukan punya tidak melihat apa pun.
+     */
+    $punyaSari = sewaDokuHidup('Bu Sari');
+    $punyaBudi = sewaDokuHidup('Pak Budi');
+
+    PembayaranDoku::create([
+        'invoice' => PembayaranDoku::nomorInvoice($punyaSari->kode, 'dp'),
+        'kode' => $punyaSari->kode,
+        'jenis' => 'dp',
+        'nominal_pokok' => 150_000,
+        'kode_unik' => 417,
+        'nominal' => 150_417,
+        'status' => 'menunggu',
+        'metode' => 'QRIS',
+        'url' => 'https://sandbox.doku.com/checkout/link/milik-sari',
+        'kedaluwarsa_pada' => now()->addMinutes(25),
+    ]);
+
+    $this->getJson("/api/v1/penyewaan/{$punyaSari->id}", kepalaDokuHidup())
+        ->assertOk()
+        ->assertJsonPath('data.tagihan_doku.url', 'https://sandbox.doku.com/checkout/link/milik-sari');
+
+    $this->getJson("/api/v1/penyewaan/{$punyaBudi->id}", kepalaDokuHidup())
+        ->assertOk()
+        ->assertJsonPath('data.tagihan_doku', null);
 });
