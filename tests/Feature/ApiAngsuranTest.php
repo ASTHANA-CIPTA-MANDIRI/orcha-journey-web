@@ -47,9 +47,9 @@ test('admin melihat pilihan berikut nominalnya', function () {
         ->json('data');
 
     expect($data['boleh_diangsur'])->toBeTrue()
-        ->and($data['maks_termin'])->toBe(3)
-        // 2x dan 3x, keduanya lengkap dengan jadwalnya.
-        ->and($data['pilihan'])->toHaveCount(2)
+        ->and($data['maks_termin'])->toBe(6)
+        // 2x sampai 6x, semuanya lengkap dengan jadwalnya.
+        ->and($data['pilihan'])->toHaveCount(5)
         ->and($data['pilihan'][1]['jumlah_termin'])->toBe(3)
         ->and($data['pilihan'][1]['termin'][0]['nominal'])->toBe(858_000)
         ->and($data['pilihan'][1]['termin'][0]['nominal_teks'])->toBe('Rp 858.000');
@@ -108,9 +108,9 @@ test('jumlah termin di luar yang diizinkan ditolak endpoint, bukan hanya layar',
     $pendaftaran = pendaftaranAngsuran(1_430_000, 2, 90);
 
     $this->postJson('/api/v1/pendaftaran/'.$pendaftaran->id.'/angsuran',
-        ['jumlah_termin' => 5], kepalaAngsuran())
+        ['jumlah_termin' => 7], kepalaAngsuran())
         ->assertStatus(422)
-        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'maksimal 3 termin'));
+        ->assertJsonPath('pesan', fn ($p) => str_contains($p, 'maksimal 6 termin'));
 
     expect(Angsuran::count())->toBe(0);
 });

@@ -426,8 +426,9 @@ test('trip juga tanpa jarak minimal, tapi kuncinya tetap TERPISAH dari sewa', fu
 
     expect(RencanaAngsuran::jarakHari($trip))->toBe(1)
         ->and(RencanaAngsuran::jarakHari($sewa))->toBe(1)
-        // Yang dulu ditolak karena jaraknya, sekarang dibatasi tangga harga.
-        ->and(RencanaAngsuran::maksTermin($trip))->toBe(3);
+        // Yang dulu ditolak karena jaraknya, sekarang dibatasi tangga harga —
+        // dan tangga trip ikut naik ke enam pada 24 Des 2026.
+        ->and(RencanaAngsuran::maksTermin($trip))->toBe(6);
 
     // Kunci TRIP digeser; sewa membaca kuncinya sendiri dan tidak bergerak.
     config(['orcha.pembayaran.angsuran.jarak_hari' => 9]);
@@ -558,14 +559,27 @@ test('tenggat yang sudah lewat tidak berbunyi "tinggal minus sekian hari"', func
         ->not->toContain('tinggal -');
 });
 
-test('tangga sewa TERPISAH dari trip, dan jatuh kembali kalau kuncinya kosong', function () {
+test('tangga sewa TERPISAH dari trip, walaupun isinya kini sama persis', function () {
     /*
-     | Permintaan pemilik proyek 22 Des 2026: "boleh di cicil nya sampai 5x".
+     | Riwayatnya dua langkah, dan langkah kedualah sebabnya uji ini harus
+     | berubah bentuk:
      |
-     | Dipisah, bukan dinaikkan untuk semuanya. Trip dibayar lewat rombongan
-     | yang satu orang menalangi dulu, dan lima termin di sana berarti lima
-     | kali penagihan ke orang yang sama untuk satu keberangkatan. Sewa tidak
-     | begitu: yang membayar penyewa itu sendiri.
+     | 22 Des 2026, "boleh di cicil nya sampai 5x" — sewa dinaikkan ke enam
+     | termin dan trip SENGAJA ditinggal di tiga, dengan alasan trip dibayar
+     | lewat rombongan yang satu orang menalangi dulu.
+     |
+     | 24 Des 2026, "kenapa cicilan cuma 2x, seharusnya kan maksimal 5x" —
+     | alasan itu dicabut pemilik proyek sendiri, dan trip menyusul ke enam.
+     |
+     | Sejak itu kedua tangga berisi hal yang sama, dan di situlah penjaga
+     | lama berhenti menjaga: ia membandingkan NILAI, dan nilai yang kebetulan
+     | sama tidak bisa membuktikan apa pun tentang kunci mana yang dibaca.
+     | Menggabungkan kedua kunci akan lolos tanpa satu uji merah, dan sejak
+     | itu mengubah salah satunya diam-diam mengubah yang lain — padahal yang
+     | membatasi keduanya dihitung dari tanggal yang berbeda.
+     |
+     | Jadi yang diperiksa sekarang PERILAKUNYA: kunci trip digeser di tempat,
+     | dan sewa harus tidak ikut bergeser.
      |
      | Instance TANPA disimpan sudah cukup — yang ditanyakan tangga() cuma
      | jenis pesanannya, dan uji yang menyentuh basis data untuk pertanyaan
@@ -576,21 +590,32 @@ test('tangga sewa TERPISAH dari trip, dan jatuh kembali kalau kuncinya kosong', 
 
     expect(collect($sewa)->max('maks_termin'))->toBe(6)
         ->and(collect($sewa)->min('min_total'))->toBe(1_000_000)
-        // Trip TIDAK ikut naik — ini sisi yang mudah rusak tanpa terasa.
+        // Trip menyusul ke angka yang sama, 24 Des 2026.
+        ->and(collect($trip)->max('maks_termin'))->toBe(6)
         ->and(collect($trip)->min('min_total'))->toBe(1_000_000);
 
-    // Pada total yang sama persis, keduanya menjawab berbeda: 5 dan 3.
-    expect(RencanaAngsuran::ambangHarga(new PenyewaanKendaraan))->toBe(1_000_000);
+    // Kunci TRIP digeser; sewa membaca kuncinya sendiri dan tidak bergerak.
+    config()->set('orcha.pembayaran.angsuran.tangga', [
+        ['min_total' => 5_000_000, 'maks_termin' => 2],
+    ]);
+
+    expect(collect(RencanaAngsuran::tangga(new PendaftaranOpenTrip))->max('maks_termin'))->toBe(2)
+        ->and(collect(RencanaAngsuran::tangga(new PenyewaanKendaraan))->max('maks_termin'))->toBe(6)
+        ->and(RencanaAngsuran::ambangHarga(new PenyewaanKendaraan))->toBe(1_000_000)
+        ->and(RencanaAngsuran::ambangHarga(new PendaftaranOpenTrip))->toBe(5_000_000);
 
     /*
      | Config yang belum diperbarui di satu lingkungan tidak boleh berarti
      | "tidak ada sewa yang bisa diangsur sama sekali" — itu kemunduran diam
      | yang baru ketahuan dari admin yang menelepon.
+     |
+     | Diperiksa dengan tangga trip yang sudah digeser di atas, jadi
+     | jatuhnya ke sana benar-benar terlihat: kalau ia diam-diam memakai
+     | kuncinya sendiri, jawabannya 6 dan bukan 2.
      */
     config()->set('orcha.pembayaran.angsuran.tangga_sewa', []);
 
-    expect(RencanaAngsuran::tangga(new PenyewaanKendaraan))
-        ->toBe(config('orcha.pembayaran.angsuran.tangga'));
+    expect(collect(RencanaAngsuran::tangga(new PenyewaanKendaraan))->max('maks_termin'))->toBe(2);
 });
 
 test('rencana yang sudah berlaku ikut menyebut jumlah CICILANnya', function () {

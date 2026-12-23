@@ -62,17 +62,28 @@ test('ambang satu juta berlaku tepat di angkanya, bukan di atasnya', function ()
      | Waktunya sengaja dilonggarkan (300 hari) supaya yang diuji betul-betul
      | harganya, bukan kalendernya.
      */
-    expect(RencanaAngsuran::maksTermin(pesananAngsuran(500_000, 2, 300)))->toBe(3)
+    expect(RencanaAngsuran::maksTermin(pesananAngsuran(500_000, 2, 300)))->toBe(6)
         ->and(RencanaAngsuran::maksTermin(pesananAngsuran(499_999, 2, 300)))->toBe(1);
 
     // Dan yang dulu ditolak karena di bawah dua juta kini diterima.
-    expect(RencanaAngsuran::maksTermin(pesananAngsuran(750_000, 2, 300)))->toBe(3);
+    expect(RencanaAngsuran::maksTermin(pesananAngsuran(750_000, 2, 300)))->toBe(6);
 });
 
-test('tangga harga menentukan batas atasnya', function () {
-    // Waktunya sengaja dilonggarkan supaya yang diuji betul-betul harganya.
-    expect(RencanaAngsuran::maksTermin(pesananAngsuran(1_430_000, 2, 300)))->toBe(3)
-        ->and(RencanaAngsuran::maksTermin(pesananAngsuran(3_000_000, 4, 300)))->toBe(5);
+test('di atas ambangnya harganya TIDAK lagi membedakan — enam untuk semua', function () {
+    /*
+     | Tangganya satu jenjang sejak 24 Des 2026 (permintaan pemilik proyek,
+     | "seharusnya kan maksimal 5x" — lima cicilan, enam termin). Jadi yang
+     | dulu dijaga uji ini — jenjang kedua di sepuluh juta — sudah tidak ada.
+     |
+     | Yang dijaga sekarang kebalikannya, dan itu bukan uji kosong: rombongan
+     | 2,8 juta dan rombongan 12 juta harus mendapat angka yang SAMA. Tangga
+     | dua jenjang yang diam-diam kembali akan terlihat persis di sini.
+     |
+     | Waktunya sengaja dilonggarkan (300 hari) supaya yang diuji betul-betul
+     | harganya, bukan kalendernya.
+     */
+    expect(RencanaAngsuran::maksTermin(pesananAngsuran(1_430_000, 2, 300)))->toBe(6)
+        ->and(RencanaAngsuran::maksTermin(pesananAngsuran(3_000_000, 4, 300)))->toBe(6);
 });
 
 test('kalender berhak menolak tangga harga', function () {
@@ -173,8 +184,8 @@ test('termin terakhir mendarat tepat di tenggat pelunasan', function () {
 test('jumlah termin di luar yang diizinkan ditolak', function () {
     $pesanan = pesananAngsuran(1_430_000, 2, 90);
 
-    // Harga membolehkan 3x; 5x tidak boleh diselundupkan lewat pemanggilan.
-    expect(RencanaAngsuran::susun($pesanan, 5))->toBe([])
+    // Harga membolehkan 6x; 7x tidak boleh diselundupkan lewat pemanggilan.
+    expect(RencanaAngsuran::susun($pesanan, 7))->toBe([])
         ->and(RencanaAngsuran::susun($pesanan, 1))->toBe([]);
 });
 

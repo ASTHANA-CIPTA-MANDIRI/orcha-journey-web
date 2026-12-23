@@ -1272,9 +1272,32 @@ return [
              | AngsuranController merakit kalimatnya dari min('min_total'),
              | jadi tidak ada angka kedua yang bisa ketinggalan diubah.
              */
+            /*
+             | SATU jenjang sejak 24 Des 2026, sama persis dengan sewa: lewat
+             | sejuta, boleh sampai LIMA CICILAN — enam termin, karena uang
+             | muka terhitung termin pertama dan BUKAN cicilan.
+             |
+             | Permintaan pemilik proyek, dari layar sungguhan: rombongan
+             | Rp 6.075.000 ditawari "sampai 2×" dan ia bertanya "kenapa
+             | cicilan cuma 2x, seharusnya kan maksimal 5x". Lima itu angka
+             | sewa, dan "aturannya sama seperti cicilan di catat sewa" sudah
+             | disebutkan tiga kali di putaran ini.
+             |
+             | Bentuk lamanya dua jenjang — 5 termin di atas sepuluh juta, 3
+             | termin di atas sejuta — dengan alasan yang dicabut sekarang:
+             | "trip dibayar lewat rombongan yang satu orang menalangi dulu,
+             | dan lima termin berarti lima kali penagihan ke orang yang
+             | sama". Yang tidak diperhitungkan: orang yang menalangi itu
+             | justru yang paling butuh dicicil, dan jenjang sepuluh juta
+             | membuat bantuan itu hanya sampai ke rombongan besar — yang
+             | paling tidak membutuhkannya.
+             |
+             | Yang membatasi sekarang kalendernya, bukan harganya, dan itu
+             | batas yang jujur: enam termin menuntut enam tanggal berbeda
+             | sampai tenggat pelunasan H-5.
+             */
             'tangga' => [
-                ['min_total' => 10_000_000, 'maks_termin' => 5],
-                ['min_total' => 1_000_000, 'maks_termin' => 3],
+                ['min_total' => 1_000_000, 'maks_termin' => 6],
             ],
 
             /*
@@ -1294,10 +1317,11 @@ return [
              | menjanjikan angka yang kalendernya potong lagi semenit
              | kemudian.
              |
-             | Angka trip SENGAJA tidak ikut naik: trip dibayar lewat
-             | rombongan yang satu orang menalangi dulu, dan lima termin di
-             | sana berarti lima kali penagihan ke orang yang sama untuk satu
-             | keberangkatan.
+             | Trip menyusul ke angka yang sama pada 24 Des 2026 — lihat
+             | alasannya di 'tangga' di atas. Kuncinya tetap TERPISAH
+             | walaupun isinya kini sama: yang membatasi keduanya dihitung
+             | dari tanggal yang berbeda, jadi menggabungkannya berarti
+             | mengubah salah satunya kelak diam-diam mengubah yang lain.
              |
              | Dibaca lewat RencanaAngsuran::tangga($pesanan) — satu pintu,
              | dipakai penghitung maks termin SEKALIGUS perakit kalimat
