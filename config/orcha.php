@@ -1327,15 +1327,48 @@ return [
             'min_termin_sewa' => 3,
 
             /*
-             | Jarak minimal antar termin, dalam hari — untuk OPEN TRIP.
+             | SATU sejak 24 Des 2026 — artinya tidak ada jarak minimal untuk
+             | open trip juga. Permintaan pemilik proyek, setelah membaca
+             | penolakan "Waktunya tidak cukup untuk satu cicilan pun" pada
+             | rombongan Rp 1.710.000 yang sebenarnya lolos tangga harganya:
+             | "jangan berikan jarak, aturannya sama seperti cicilan di catat
+             | sewa". Sama persis dengan yang sudah terjadi pada sewa dua hari
+             | sebelumnya, dengan sebab yang sama: aturan yang menolak pesanan
+             | yang layak.
+             |
+             | Alasan lama, saat angkanya empat belas, dan KENAPA ia gugur:
              |
              | Empat belas hari sejalan dengan siklus gajian dua mingguan, dan
-             | inilah yang menentukan berapa termin MUAT sampai tenggat
-             | pelunasan. Jarak yang lebih rapat membuat lebih banyak pesanan
-             | memenuhi syarat tetapi tidak benar-benar meringankan — pelanggan
+             | jarak yang lebih rapat dianggap membuat lebih banyak pesanan
+             | memenuhi syarat tanpa benar-benar meringankan — pelanggan
              | menghadapi tagihan baru tiap minggu.
+             |
+             | Yang tidak diperhitungkan: trip TIDAK selalu dipesan
+             | berbulan-bulan di muka. Rombongan yang berangkat tiga minggu
+             | lagi tenggatnya H-5, jadi ruangnya ±15 hari — tepat satu jarak,
+             | dan satu jarak berarti 2 termin alias 1 cicilan, di bawah
+             | lantainya. Ditolak. Padahal "tagihan baru tiap minggu" untuk
+             | rencana yang habis dalam dua minggu bukan beban yang dihindari
+             | aturan ini; ia cuma bentuk pembayarannya.
+             |
+             | Yang HILANG cuma penghalangnya, bukan jadwalnya. susun() tidak
+             | pernah memakai angka ini untuk menaruh tanggal — ia membagi
+             | rentang antara besok dan tenggat pelunasan rata sebanyak
+             | cicilannya, sehingga yang terakhir mendarat tepat di tenggat.
+             | Angka ini hanya dipakai maksMenurutKalender() untuk memutuskan
+             | berapa yang MUAT, dan satu berarti sebanyak hari yang tersisa.
+             |
+             | Yang tersisa sebagai penolak kalender: trip yang berangkat
+             | dalam enam hari atau kurang — tenggat H-5 tidak menyisakan dua
+             | tanggal berbeda untuk ditempati dua termin. Itu kalender, bukan
+             | aturan.
+             |
+             | Kuncinya TIDAK digabung dengan jarak_hari_sewa walaupun
+             | nilainya kini sama. Menggabungkannya berarti menaikkan salah
+             | satunya kelak diam-diam menaikkan yang lain, dan tenggat kedua
+             | jenis pesanan ini dihitung dari tanggal yang berbeda.
              */
-            'jarak_hari' => 14,
+            'jarak_hari' => 1,
 
             /*
              | Sewa kendaraan: TANPA jarak minimal (nilainya 1).

@@ -395,17 +395,26 @@ test('sewa yang cuma muat SATU cicilan ditolak, dan alasannya menyebut angkanya'
         ->and($data['alasan'])->toContain('paling sedikit 2');
 });
 
-test('jarak trip TIDAK ikut turun: tetap empat belas hari', function () {
+test('trip juga tanpa jarak minimal, tapi kuncinya tetap TERPISAH dari sewa', function () {
     /*
-     | Pembanding, dan wajib ada: jaraknya dipisah di dalam metode yang
-     | dipakai KEDUA jenis pesanan. Cabang yang keliru — atau satu kunci
-     | config yang diubah alih-alih ditambah — menurunkan jarak trip pun
-     | tanpa satu uji merah.
+     | Dua hal dijaga sekaligus, dan yang kedua yang mudah hilang.
      |
-     | Perbatasan trip: berangkat 20 hari lagi, tenggat H-5 = H+15, termin
-     | pertama besok, tersedia 14 hari = tepat satu jarak empat belas → 2
-     | termin. Kalau trip ikut turun ke tujuh, 14 hari jadi dua jarak dan
-     | jawabannya 3.
+     | Pertama: trip ikut dicabut jaraknya (24 Des 2026, permintaan pemilik
+     | proyek "jangan berikan jarak, aturannya sama seperti cicilan di catat
+     | sewa"). Perbatasan yang dipakai di sini persis yang dilaporkan: trip
+     | berangkat 20 hari lagi, tenggat H-5 = H+15, termin pertama besok,
+     | tersedia 14 hari. Dengan jarak empat belas itu TEPAT satu jarak → 2
+     | termin alias 1 cicilan, di bawah lantainya, dan rombongan yang lolos
+     | tangga harganya tetap ditolak. Tanpa jarak, tangga harganya yang
+     | menentukan: 3.
+     |
+     | Kedua — dan inilah sebabnya uji ini tidak dihapus walaupun kedua
+     | nilainya kini sama: jaraknya masih dibaca dari DUA kunci config di
+     | dalam satu metode yang melayani kedua jenis pesanan. Selama nilainya
+     | kebetulan sama, cabang yang keliru tidak terlihat dari nilainya. Jadi
+     | kunci trip digeser di tempat, dan sewa harus TIDAK ikut bergeser.
+     | Tanpa ini, menggabungkan kedua kunci kelak lolos tanpa satu uji merah,
+     | dan menaikkan jarak trip akan diam-diam menaikkan jarak sewa.
      */
     $trip = PendaftaranOpenTrip::create([
         'nama' => 'Rina', 'whatsapp' => '0813', 'jumlah_peserta' => 2,
@@ -413,19 +422,34 @@ test('jarak trip TIDAK ikut turun: tetap empat belas hari', function () {
         'tanggal_berangkat' => now()->addDays(20)->toDateString(),
     ])->fresh();
 
-    expect(RencanaAngsuran::maksTermin($trip))->toBe(2)
-        ->and(RencanaAngsuran::jarakHari($trip))->toBe(14)
-        // Sewa: SATU, artinya tanpa jarak minimal sejak 22 Des 2026.
-        ->and(RencanaAngsuran::jarakHari(sewaAngsuran(5_000_000, 20)))->toBe(1);
+    $sewa = sewaAngsuran(5_000_000, 20);
+
+    expect(RencanaAngsuran::jarakHari($trip))->toBe(1)
+        ->and(RencanaAngsuran::jarakHari($sewa))->toBe(1)
+        // Yang dulu ditolak karena jaraknya, sekarang dibatasi tangga harga.
+        ->and(RencanaAngsuran::maksTermin($trip))->toBe(3);
+
+    // Kunci TRIP digeser; sewa membaca kuncinya sendiri dan tidak bergerak.
+    config(['orcha.pembayaran.angsuran.jarak_hari' => 9]);
+
+    expect(RencanaAngsuran::jarakHari($trip))->toBe(9)
+        ->and(RencanaAngsuran::jarakHari($sewa))->toBe(1)
+        // 14 hari tersedia dibagi jarak 9 = satu jarak → 2 termin.
+        ->and(RencanaAngsuran::maksTermin($trip))->toBe(2);
 });
 
-test('alasan penolakan sewa TIDAK menyebut jarak minimal; trip masih', function () {
+test('alasan penolakan TIDAK menyebut jarak minimal — sewa maupun trip', function () {
     /*
      | Angka yang disebut harus angka yang menolak. Pesannya dulu membaca
      | kunci config trip langsung, jadi sewa yang ditolak karena jaraknya
      | tujuh hari tetap berbunyi "minimal 14 hari" — admin membacanya lalu
      | menunda pesanan seminggu lebih lama daripada perlu, atau menyimpulkan
      | cicilan sewa tidak mungkin sama sekali.
+     |
+     | Sejak 24 Des 2026 trip pun tanpa jarak minimal, jadi kalimat jaraknya
+     | harus hilang di KEDUA jalur. Yang menolak sekarang murni kalendernya,
+     | dan menyebut aturan yang sudah tidak ada membuat admin menggeser
+     | tanggal untuk memenuhi syarat yang tidak pernah diperiksa.
      */
     $mepet = sewaAngsuran(5_000_000, 2);
 
@@ -436,7 +460,7 @@ test('alasan penolakan sewa TIDAK menyebut jarak minimal; trip masih', function 
     expect($alasan)->not->toContain('jarak minimal')
         ->and($alasan)->not->toContain('14 hari');
 
-    // Pembanding: trip yang ditolak karena kalender tetap menyebut 14.
+    // Trip yang berangkat 6 hari lagi: tetap ditolak, tapi oleh KALENDERNYA.
     $tripMepet = PendaftaranOpenTrip::create([
         'nama' => 'Joko', 'whatsapp' => '0814', 'jumlah_peserta' => 2,
         'harga_jual' => 2_500_000, 'nama_paket' => 'Bromo',
@@ -447,7 +471,10 @@ test('alasan penolakan sewa TIDAK menyebut jarak minimal; trip masih', function 
         ->assertOk()
         ->json('data.alasan');
 
-    expect($alasanTrip)->toContain('minimal 14 hari');
+    expect($alasanTrip)->not->toContain('jarak minimal')
+        ->and($alasanTrip)->not->toContain('14 hari')
+        // Tanggalnya tetap disebut — itu yang dicocokkan admin.
+        ->and($alasanTrip)->toContain('Pelunasannya jatuh tempo');
 });
 
 test('jalur angsuran sewa tetap berkunci', function () {
@@ -497,11 +524,15 @@ test('alasan penolakan menyebut TANGGALNYA, bukan cuma aturannya', function () {
      | Trip memakai kata yang BERBEDA, dan itu bukan selera: tenggat trip
      | jatuh beberapa hari SEBELUM berangkat, jadi "tripnya mulai" akan
      | menyebut tanggal yang bukan tanggal yang menolaknya.
+     |
+     | Berangkatnya 6 hari lagi, bukan 10: sejak jarak trip dicabut (24 Des
+     | 2026) sepuluh hari sudah MUAT, dan pesanan yang diterima tidak punya
+     | kalimat penolakan untuk diperiksa kata-katanya.
      */
     $trip = PendaftaranOpenTrip::create([
         'nama' => 'Joko', 'whatsapp' => '0814', 'jumlah_peserta' => 2,
         'harga_jual' => 2_500_000, 'nama_paket' => 'Bromo',
-        'tanggal_berangkat' => now()->addDays(10)->toDateString(),
+        'tanggal_berangkat' => now()->addDays(6)->toDateString(),
     ])->fresh();
 
     expect($this->getJson('/api/v1/pendaftaran/'.$trip->id.'/angsuran', kepalaAngsuranSewa())

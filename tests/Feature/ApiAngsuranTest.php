@@ -67,7 +67,17 @@ test('penolakan menyebutkan alasannya, bukan sekadar tidak boleh', function () {
     expect($data['boleh_diangsur'])->toBeFalse()
         ->and($data['alasan'])->toContain('di bawah ambang angsuran');
 
-    $mepet = pendaftaranAngsuran(3_000_000, 4, 12);
+    /*
+     | Berangkat 6 hari lagi, bukan 12.
+     |
+     | Dulu 12 hari sudah cukup untuk ditolak: tenggat H-5 menyisakan 6 hari,
+     | kurang dari satu jarak empat belas. Sejak jarak trip dicabut (24 Des
+     | 2026) yang menolak tinggal kalendernya sendiri, dan 12 hari sekarang
+     | MUAT. Perbatasannya pindah: 6 hari berarti tenggat jatuh besok, satu
+     | hari yang sama dengan termin pertama — tidak ada tanggal kedua untuk
+     | ditempati cicilan, dan itu kalender, bukan aturan.
+     */
+    $mepet = pendaftaranAngsuran(3_000_000, 4, 6);
 
     expect($this->getJson('/api/v1/pendaftaran/'.$mepet->id.'/angsuran', kepalaAngsuran())
         ->json('data.alasan'))->toContain('tidak cukup');

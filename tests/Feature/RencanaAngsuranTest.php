@@ -81,19 +81,37 @@ test('kalender berhak menolak tangga harga', function () {
      | biaya operasional sudah keluar sebelum berangkat — jadi rencananya harus
      | habis sebelum H-5.
      |
-     | Berangkat 12 hari lagi: tenggatnya 7 hari lagi, termin pertama besok,
-     | tersisa 6 hari. Satu jarak butuh 14 hari, jadi tidak ada angsuran yang
-     | muat betapa pun mahalnya pesanan itu.
+     | Berangkat 6 hari lagi: tenggatnya BESOK, dan termin pertama juga besok.
+     | Tidak ada tanggal kedua untuk ditempati, jadi tidak ada angsuran yang
+     | muat betapa pun mahalnya pesanan itu — omzetnya 12 juta, tangga
+     | harganya membolehkan 5.
+     |
+     | Dulu angkanya 12 hari: tenggat H+7 menyisakan 6 hari, kurang dari satu
+     | jarak empat belas. Sejak jarak trip dicabut (24 Des 2026) yang menolak
+     | tinggal kalendernya sendiri, dan 12 hari sekarang muat 7 termin. Yang
+     | dijaga uji ini tidak berubah — cuma perbatasannya yang pindah.
      */
-    $mahal = pesananAngsuran(3_000_000, 4, 12);
+    $mahal = pesananAngsuran(3_000_000, 4, 6);
 
     expect($mahal->omzet)->toBe(12_000_000)
         ->and(RencanaAngsuran::maksTermin($mahal))->toBe(1);
 });
 
 test('yang berlaku selalu yang lebih kecil antara harga dan kalender', function () {
-    // Harga membolehkan 5x, tetapi waktunya hanya memuat 3x.
-    $pesanan = pesananAngsuran(3_000_000, 4, 40);
+    /*
+     | Harga membolehkan 5x, tetapi waktunya hanya memuat 3x.
+     |
+     | Berangkat 8 hari lagi: tenggat H-5 jatuh 3 hari lagi, termin pertama
+     | besok, jadi tersisa 2 hari sesudahnya — tiga tanggal, tiga termin.
+     | Omzetnya 12 juta, tangga harganya 5. Yang berlaku 3.
+     |
+     | Dulu angkanya 40 hari, dan yang memotongnya jarak empat belas. Jarak
+     | itu dicabut 24 Des 2026, jadi kalender hanya memotong lagi pada
+     | rentang yang benar-benar pendek. Uji ini tetap berguna justru karena
+     | memotongnya kini lebih jarang: yang mudah hilang tanpa disadari bukan
+     | aturan yang sering menyala.
+     */
+    $pesanan = pesananAngsuran(3_000_000, 4, 8);
 
     expect(RencanaAngsuran::maksTermin($pesanan))->toBe(3);
 });
