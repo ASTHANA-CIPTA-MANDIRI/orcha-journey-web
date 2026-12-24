@@ -635,8 +635,13 @@ test('pilihan bertahap hilang setelah ada uang yang masuk', function () {
 
     expect($layar->instance()->pilihanAngsuran())->toBe([]);
 
+    /*
+     | Angkanya 3, bukan 2, sejak lantai termin trip naik ke 3 (24 Des 2026).
+     | Dua akan ditolak OLEH LANTAINYA, dan uji ini lulus tanpa pernah
+     | menyentuh hal yang dijaganya: pesanan yang sudah lunas.
+     */
     // Dan tombolnya pun tidak bisa dipaksa dari luar layar.
-    $layar->call('pilihAngsuran', 2);
+    $layar->call('pilihAngsuran', 3);
 
     expect(Angsuran::aktifUntuk($pesanan->kode))->toBeNull();
 });
@@ -677,7 +682,7 @@ test('pelanggan boleh membatalkan cicilan selama belum ada pembayaran', function
         ->set('kode', $pesanan->kode)
         ->set('empatDigit', '5432');
 
-    $layar->call('pilihAngsuran', 2);
+    $layar->call('pilihAngsuran', 3);
 
     expect(Angsuran::aktifUntuk($pesanan->kode))->not->toBeNull()
         ->and($layar->instance()->bolehBatalkanAngsuran())->toBeTrue();
@@ -695,7 +700,9 @@ test('pelanggan boleh membatalkan cicilan selama belum ada pembayaran', function
 
     expect($bekas)->not->toBeNull()
         ->and($bekas->dibatalkan_pada)->not->toBeNull()
-        ->and($bekas->termin()->count())->toBe(2);
+        // Tiga, mengikuti rencana yang dibuat di atas — lantai termin trip
+        // naik ke 3 pada 24 Des 2026.
+        ->and($bekas->termin()->count())->toBe(3);
 
     /*
      | Dan pilihan uang muka / bayar lunas KEMBALI ditawarkan.
@@ -722,7 +729,7 @@ test('cicilan tidak bisa dibatalkan setelah ada uang yang masuk', function () {
         ->set('kode', $pesanan->kode)
         ->set('empatDigit', '5432');
 
-    $layar->call('pilihAngsuran', 2);
+    $layar->call('pilihAngsuran', 3);
 
     KonfirmasiPembayaran::create([
         'kode' => $pesanan->kode, 'jenis' => 'dp', 'nominal' => 471_000,
@@ -755,7 +762,7 @@ test('membatalkan cicilan bertanya dulu, dan "tidak jadi" membiarkannya utuh', f
         ->set('kode', $pesanan->kode)
         ->set('empatDigit', '5432');
 
-    $layar->call('pilihAngsuran', 2);
+    $layar->call('pilihAngsuran', 3);
 
     // Menekan "Batalkan Cicilan" BELUM mengubah apa pun.
     $layar->call('mintaBatalAngsuran')

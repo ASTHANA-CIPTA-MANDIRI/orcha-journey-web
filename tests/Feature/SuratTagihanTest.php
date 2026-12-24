@@ -208,8 +208,11 @@ test('jatuh temponya mengikuti jenisnya, bukan satu tanggal untuk semua', functi
      */
     $daftar = pendaftaranSuratTagihan();
 
+    // Tiga termin, bukan dua: lantai termin trip naik ke 3 pada 24 Des 2026,
+    // jadi dua ditolak 422 dan suratnya tidak pernah punya rencana untuk
+    // dibaca. Yang diuji di sini TENGGATNYA — jumlah terminnya cuma harus sah.
     $this->postJson("/api/v1/pendaftaran/{$daftar->id}/angsuran",
-        ['jumlah_termin' => 2], kepalaSuratTagihan())->assertCreated();
+        ['jumlah_termin' => 3], kepalaSuratTagihan())->assertCreated();
 
     $rencana = RencanaAngsuran::ringkasUntukPelanggan($daftar->kode);
 

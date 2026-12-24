@@ -48,11 +48,18 @@ test('admin melihat pilihan berikut nominalnya', function () {
 
     expect($data['boleh_diangsur'])->toBeTrue()
         ->and($data['maks_termin'])->toBe(6)
-        // 2x sampai 6x, semuanya lengkap dengan jadwalnya.
-        ->and($data['pilihan'])->toHaveCount(5)
-        ->and($data['pilihan'][1]['jumlah_termin'])->toBe(3)
-        ->and($data['pilihan'][1]['termin'][0]['nominal'])->toBe(858_000)
-        ->and($data['pilihan'][1]['termin'][0]['nominal_teks'])->toBe('Rp 858.000');
+        // 3x sampai 6x, semuanya lengkap dengan jadwalnya. Bukan 2x: lantai
+        // termin trip naik ke 3 pada 24 Des 2026, jadi "cicilan 1x" tidak
+        // lagi ditawarkan — ia sudah punya bentuknya sendiri, DP lalu
+        // Pelunasan.
+        ->and($data['pilihan'])->toHaveCount(4)
+        // Pilihan PERTAMA sekarang 3x, bukan 2x — itu yang membuktikan
+        // lantainya naik, dan indeksnya ikut bergeser karena itu.
+        ->and($data['pilihan'][0]['jumlah_termin'])->toBe(3)
+        ->and($data['pilihan'][0]['termin'][0]['nominal'])->toBe(858_000)
+        ->and($data['pilihan'][0]['termin'][0]['nominal_teks'])->toBe('Rp 858.000')
+        // Dan 2x TIDAK ada di dalamnya sama sekali.
+        ->and(collect($data['pilihan'])->pluck('jumlah_termin')->all())->toBe([3, 4, 5, 6]);
 });
 
 test('penolakan menyebutkan alasannya, bukan sekadar tidak boleh', function () {
@@ -123,7 +130,9 @@ test('rencana baru membatalkan yang lama, tidak menghapusnya', function () {
     $pendaftaran = pendaftaranAngsuran(1_430_000, 2, 90);
     $kepala = kepalaAngsuran();
 
-    $this->postJson('/api/v1/pendaftaran/'.$pendaftaran->id.'/angsuran', ['jumlah_termin' => 2], $kepala);
+    // Empat lalu tiga: dua angka yang sama-sama SAH sejak lantainya 3, jadi
+    // yang diuji benar-benar penggantian rencananya.
+    $this->postJson('/api/v1/pendaftaran/'.$pendaftaran->id.'/angsuran', ['jumlah_termin' => 4], $kepala);
     $this->postJson('/api/v1/pendaftaran/'.$pendaftaran->id.'/angsuran', ['jumlah_termin' => 3], $kepala);
 
     expect(Angsuran::count())->toBe(2)

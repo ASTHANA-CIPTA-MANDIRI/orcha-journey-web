@@ -1351,6 +1351,41 @@ return [
             'min_termin_sewa' => 3,
 
             /*
+             | Paling SEDIKIT berapa termin untuk OPEN TRIP. Tiga = uang muka
+             | + 2 cicilan, sama dengan sewa sejak 24 Des 2026.
+             |
+             | Permintaan pemilik proyek. Ditanyakan tiga kali selama putaran
+             | ini dan dijawab "ya sama kan dengan sewa" — langkah terakhir
+             | yang membuat aturan cicilan trip benar-benar sama bentuknya
+             | dengan Catat Sewa.
+             |
+             | Alasannya sama dengan yang sudah berlaku untuk sewa: satu
+             | cicilan saja (uang muka lalu sisanya sekali lagi) sudah punya
+             | bentuknya sendiri yang lebih sederhana — DP, lalu Pelunasan.
+             | Menawarkannya lagi di bawah nama "cicilan 1×" berarti dua jalan
+             | untuk satu hal, dan yang satu menyeret jadwal plus pengingat
+             | yang harus diurus.
+             |
+             | AKIBATNYA YANG HARUS DITERIMA, bukan diabaikan, dan arahnya
+             | berlawanan dengan dua perubahan sebelumnya hari ini: ini
+             | MENGETATKAN. Trip yang berangkat kurang dari delapan hari lagi
+             | kehilangan cicilan sama sekali — dua cicilan menuntut tiga
+             | tanggal berbeda sampai tenggat H-5, dan di situ tidak ada tiga
+             | tanggal. Sebelum ini ia masih menawarkan satu. Yang menolak
+             | tetap disebutkan dengan angka di
+             | AngsuranController::alasanTolak(), jadi admin membaca "cuma
+             | cukup untuk 1 cicilan, sedangkan paling sedikit 2" — bukan
+             | pilihan yang hilang tanpa sebab.
+             |
+             | Kuncinya TERPISAH dari min_termin_sewa walaupun nilainya sama.
+             | Aturan yang sudah dua kali menggigit hari ini: begitu dua kunci
+             | berisi nilai yang sama, penjaga berbasis NILAI berhenti
+             | menjaga. Penjaganya menggeser kunci trip di tempat lalu
+             | menuntut sewa tidak ikut bergerak.
+             */
+            'min_termin' => 3,
+
+            /*
              | SATU sejak 24 Des 2026 — artinya tidak ada jarak minimal untuk
              | open trip juga. Permintaan pemilik proyek, setelah membaca
              | penolakan "Waktunya tidak cukup untuk satu cicilan pun" pada

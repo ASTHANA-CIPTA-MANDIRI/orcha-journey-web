@@ -323,7 +323,10 @@ test('trip TIDAK ikut berubah: tenggatnya tetap H-5 sebelum berangkat', function
         'tanggal_berangkat' => now()->addDays(60)->toDateString(),
     ])->fresh();
 
-    $jadwal = RencanaAngsuran::susun($trip, 2);
+    // Tiga termin, bukan dua: lantai termin trip naik ke 3 pada 24 Des 2026,
+    // dan susun() memulangkan [] di bawah lantainya. Yang diuji di sini
+    // TENGGATNYA, jadi jumlah terminnya cuma harus sah.
+    $jadwal = RencanaAngsuran::susun($trip, 3);
     $hari = (int) config('orcha.pembayaran.pelunasan_hari_sebelum');
 
     expect(end($jadwal)['jatuh_tempo']->toDateString())
@@ -557,6 +560,45 @@ test('tenggat yang sudah lewat tidak berbunyi "tinggal minus sekian hari"', func
 
     expect($alasan)->toContain('tenggatnya sudah lewat')
         ->not->toContain('tinggal -');
+});
+
+test('lantai termin TERPISAH juga, dan "1x" tidak ditawarkan ke dua-duanya', function () {
+    /*
+     | Langkah terakhir yang menyamakan aturan cicilan trip dengan sewa.
+     | Ditanyakan tiga kali selama putaran 23-24 Des 2026 dan dijawab pemilik
+     | proyek: "ya sama kan dengan sewa".
+     |
+     | Lantainya 3 = uang muka + 2 cicilan. Satu cicilan saja sudah punya
+     | bentuknya sendiri yang lebih sederhana — DP, lalu Pelunasan — dan
+     | menawarkannya lagi di bawah nama "cicilan 1x" berarti dua jalan untuk
+     | satu hal, yang satu menyeret jadwal plus pengingat.
+     |
+     | DUA KUNCI, bukan satu, dan ini ketiga kalinya pola yang sama muncul
+     | hari ini (sesudah jarak_hari dan tangga). Begitu dua kunci berisi nilai
+     | yang sama, penjaga yang membandingkan NILAI berhenti menjaga: cabang
+     | yang keliru tidak terlihat dari nilainya, dan menggabungkan kuncinya
+     | lolos tanpa satu uji merah. Jadi kunci trip digeser DI TEMPAT, lalu
+     | sewa dituntut tidak ikut bergerak.
+     */
+    $trip = new PendaftaranOpenTrip;
+    $sewa = new PenyewaanKendaraan;
+
+    expect(RencanaAngsuran::minTermin($trip))->toBe(3)
+        ->and(RencanaAngsuran::minTermin($sewa))->toBe(3);
+
+    config(['orcha.pembayaran.angsuran.min_termin' => 5]);
+
+    expect(RencanaAngsuran::minTermin($trip))->toBe(5)
+        ->and(RencanaAngsuran::minTermin($sewa))->toBe(3);
+
+    /*
+     | Dan tidak pernah di bawah 2, berapa pun isi confignya. Satu termin
+     | bukan angsuran, itu pembayaran biasa — kalau ia sampai lolos, jadwal
+     | "cicilan" yang terbit cuma berisi uang muka dan tidak ada sisanya.
+     */
+    config(['orcha.pembayaran.angsuran.min_termin' => 0]);
+
+    expect(RencanaAngsuran::minTermin($trip))->toBe(2);
 });
 
 test('tangga sewa TERPISAH dari trip, walaupun isinya kini sama persis', function () {

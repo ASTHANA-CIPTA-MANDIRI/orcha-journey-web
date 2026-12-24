@@ -152,21 +152,31 @@ class RencanaAngsuran
      * Paling SEDIKIT berapa termin yang boleh diterbitkan untuk pesanan ini.
      *
      * Termin menghitung uang muka sebagai yang pertama, jadi angka ini selalu
-     * satu lebih besar daripada jumlah cicilan terkecil. Sewa berhenti di 3
-     * (uang muka + 2 cicilan) sejak 22 Des 2026: satu cicilan saja sudah
-     * punya bentuknya sendiri yang lebih sederhana — DP lalu Pelunasan — dan
-     * bentuk itu tidak menyeret jadwal serta pengingat yang harus diurus.
+     * satu lebih besar daripada jumlah cicilan terkecil. Keduanya berhenti di
+     * 3 (uang muka + 2 cicilan) — sewa sejak 22 Des 2026, trip menyusul 24
+     * Des 2026: satu cicilan saja sudah punya bentuknya sendiri yang lebih
+     * sederhana — DP lalu Pelunasan — dan bentuk itu tidak menyeret jadwal
+     * serta pengingat yang harus diurus.
+     *
+     * DUA KUNCI, bukan satu, walaupun nilainya kini sama. Yang membatasi
+     * kedua jenis pesanan dihitung dari tanggal yang berbeda — trip H-5
+     * sebelum berangkat, sewa hari unit diserahkan — jadi menyatukannya
+     * berarti menaikkan salah satunya kelak diam-diam menaikkan yang lain.
+     * Dan selama nilainya sama, cabang yang keliru TIDAK terlihat dari
+     * nilainya; ujinya menggeser kunci trip di tempat untuk membuktikannya.
      *
      * Tidak pernah di bawah 2: satu termin bukan angsuran, itu pembayaran
-     * biasa.
+     * biasa. Itu juga yang dipakai kalau kuncinya hilang dari config —
+     * kemunduran yang melonggarkan lebih mudah ketahuan daripada yang
+     * mengetatkan, karena yang kedua cuma membuat pilihan tidak muncul.
      */
     public static function minTermin(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
     {
-        $min = $pesanan instanceof PenyewaanKendaraan
-            ? (int) config('orcha.pembayaran.angsuran.min_termin_sewa', 2)
-            : 2;
+        $kunci = $pesanan instanceof PenyewaanKendaraan
+            ? 'orcha.pembayaran.angsuran.min_termin_sewa'
+            : 'orcha.pembayaran.angsuran.min_termin';
 
-        return max(2, $min);
+        return max(2, (int) config($kunci, 2));
     }
 
     /** Ambang terkecil yang membuat pesanan ini boleh diangsur sama sekali. */
