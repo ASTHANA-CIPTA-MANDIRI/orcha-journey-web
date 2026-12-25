@@ -395,6 +395,12 @@ Route::prefix('v1')
 
         Route::patch('/penyewaan/{penyewaan}/serah-terima', [PenyewaanController::class, 'serahTerima']);
         Route::get('/penyewaan/{penyewaan}/kwitansi', [PenyewaanController::class, 'kwitansi']);
+        /*
+         | Surat tagihan sewa: lembar yang dibawa penyewa — atau bendahara
+         | kantornya — untuk mencairkan uang, dan pasangan kwitansi di atas.
+         | ?jenis=dp|pelunasan|angsuran|sebagian (&nominal= untuk 'sebagian').
+         */
+        Route::get('/penyewaan/{penyewaan}/tagihan', [PenyewaanController::class, 'tagihan']);
         Route::post('/penyewaan/{penyewaan}/berkas-jaminan', [PenyewaanController::class, 'berkasJaminan']);
 
         /*

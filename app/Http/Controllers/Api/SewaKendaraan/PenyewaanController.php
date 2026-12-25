@@ -15,6 +15,7 @@ use App\Support\NotaSewa;
 use App\Support\Pemeriksaan;
 use App\Support\SalinanPelanggan;
 use App\Support\SewaKendaraan\KeuntunganSewa;
+use App\Support\SuratTagihan;
 use App\Support\TagihanDokuHidup;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -1451,6 +1452,73 @@ class PenyewaanController extends ApiController
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'
                 .BerkasKwitansi::namaBerkas($sudahKembali ? 'nota-sewa' : 'rincian-sewa', $penyewaan->kode).'"',
+        ]);
+    }
+
+    /**
+     * Surat tagihan sewa — pasangan kwitansi, bukan penggantinya.
+     *
+     * Kwitansi sewa menjawab "berapa biayanya dan berapa yang sudah masuk".
+     * Yang ini menjawab "berapa yang harus saya transfer sekarang", dan
+     * angkanya DIPILIH admin: penyewa yang menelepon menyepakati uang muka
+     * dua juta dulu, bukan "seluruh sisanya".
+     *
+     * Sampai 25 Des 2026 jalur ini tidak ada, jadi admin yang perlu menagih
+     * sewa mengirimkan kwitansinya — berkas yang kepalanya berbunyi
+     * "Estimasi biaya sewa" dan capnya "Belum Dibayar", tetapi judulnya
+     * tetap terbaca sebagai bukti pembayaran oleh yang menerimanya.
+     *
+     * Dirakit kelas yang SAMA dengan surat tagihan pendaftaran. Dua perakit
+     * untuk satu aturan tagihan berarti yang kedua tertinggal setiap kali
+     * aturannya bergeser — dan yang tertinggal di sini adalah angka uang.
+     */
+    public function tagihan(PenyewaanKendaraan $penyewaan, Request $request)
+    {
+        $data = $request->validate([
+            'jenis' => ['nullable', 'string', 'in:dp,pelunasan,angsuran,sebagian'],
+            'nominal' => ['nullable', 'integer', 'min:1000', 'required_if:jenis,sebagian'],
+        ], [], [
+            'jenis' => 'jenis tagihan',
+            'nominal' => 'nominal yang ditagih',
+        ]);
+
+        try {
+            $surat = SuratTagihan::rakit(
+                $penyewaan,
+                $data['jenis'] ?? null,
+                isset($data['nominal']) ? (int) $data['nominal'] : null,
+            );
+        } catch (\RuntimeException $galat) {
+            // 422, bukan 500: semua yang dilempar SuratTagihan adalah keadaan
+            // yang kalimatnya sudah siap dibacakan ke admin — sudah lunas,
+            // dibatalkan, nominalnya melebihi sisa.
+            abort(422, $galat->getMessage());
+        }
+
+        $isi = BerkasKwitansi::buat(
+            'Surat Tagihan Sewa Kendaraan',
+            $penyewaan->kode,
+            $surat['rincian'],
+            $penyewaan->catatan,
+            $surat['nominal_teks'],
+            $surat['jumlah_label'],
+            'Tagihan',
+            keadaan: $surat['keadaan'],
+            caraBayar: true,
+        );
+
+        abort_if($isi === null, 503, 'Surat tagihan gagal dibuat.');
+
+        $this->catat($request, 'unduh surat tagihan sewa', [
+            'kode' => $penyewaan->kode,
+            'jenis' => $surat['jenis'],
+            'nominal' => $surat['nominal'],
+        ]);
+
+        return response($isi, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'
+                .BerkasKwitansi::namaBerkas('surat-tagihan-sewa', $penyewaan->kode).'"',
         ]);
     }
 
