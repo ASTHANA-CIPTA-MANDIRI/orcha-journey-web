@@ -298,3 +298,72 @@ test('suratnya menegaskan dirinya tagihan, BUKAN bukti pembayaran', function () 
         ->and($kalimat)->toContain('untuk sewa')
         ->and($kalimat)->not->toContain('untuk pendaftaran');
 });
+
+// ======================= JUDUL BERKAS KWITANSI =======================
+
+test('kwitansi sewa berjudul "Kwitansi Sewa Kendaraan", bukan "Rincian Pemesanan"', function () {
+    /*
+     | Diminta pemilik proyek 25 Des 2026: "untuk pdf kwitansi nama nya
+     | jangan Rincian Pemesanan Sewa Kendaraan di pdf nya".
+     |
+     | Judul lamanya menjelaskan ISI berkasnya, bukan gunanya, sementara
+     | tombol yang mengunduhnya di lemon sudah berbunyi "Kwitansi" sejak
+     | lama. Dua nama untuk satu berkas membuat admin mengira ada berkas
+     | lain yang belum ia temukan.
+     */
+    $sewa = sewaTagihan();
+
+    $isi = $this->get("/api/v1/penyewaan/{$sewa->id}/kwitansi", kepalaTagihanSewa())
+        ->assertOk()
+        ->getContent();
+
+    // PDF-nya terkompresi, jadi judulnya dibaca dari perakitnya — yang
+    // dicek di sini sumbernya, bukan isi berkas yang tidak bisa dibaca
+    // tanpa pustaka tambahan.
+    expect(substr($isi, 0, 5))->toBe('%PDF-');
+
+    $sumber = file_get_contents(
+        app_path('Http/Controllers/Api/SewaKendaraan/PenyewaanController.php')
+    );
+    $tanpaKomentar = preg_replace('#/\*.*?\*/#s', '', $sumber);
+
+    expect($tanpaKomentar)->toContain("'Kwitansi Sewa Kendaraan'")
+        ->and($tanpaKomentar)->not->toContain('Rincian Pemesanan Sewa Kendaraan');
+});
+
+test('judulnya SAMA di berkas yang dikirim otomatis ke penyewa', function () {
+    /*
+     | Isinya berkas yang sama persis — perakit yang sama, nota yang sama,
+     | cap yang sama. Dua nama untuk satu berkas membuat penyewa yang sudah
+     | menerima "Rincian Pemesanan" lalu dikirimi "Kwitansi" mengira ada dua
+     | tagihan, dan yang ia tanyakan berikutnya mana yang harus dibayar.
+     */
+    $borang = file_get_contents(
+        resource_path('views/livewire/public/sewa-kendaraan/pemesanan.blade.php')
+    );
+
+    expect($borang)->toContain("'Kwitansi Sewa Kendaraan'")
+        ->and($borang)->not->toContain('Rincian Pemesanan Sewa Kendaraan');
+});
+
+test('capnya tetap "Belum Dibayar" — judul kwitansi tidak boleh jadi pengakuan', function () {
+    /*
+     | Inilah yang menahan judul barunya dari berbohong, dan ia harus
+     | DIJAGA: berkas ini terbit juga saat belum ada satu rupiah pun masuk.
+     | Tanpa capnya, "Kwitansi Sewa Kendaraan" di kepala halaman adalah
+     | pengakuan bahwa uangnya sudah diterima — dan yang mengarsipkannya
+     | sebagai bukti setor punya alasan untuk itu.
+     */
+    $sumber = file_get_contents(
+        app_path('Http/Controllers/Api/SewaKendaraan/PenyewaanController.php')
+    );
+
+    // Potong tepat pada badan kwitansi(), bukan seluruh berkas: 'Belum
+    // Dibayar' muncul juga di tempat lain, dan penjaga yang mencocokkan
+    // seluruh berkas lolos hampa.
+    $awal = strpos($sumber, 'public function kwitansi(');
+    $badan = substr($sumber, $awal, strpos($sumber, 'public function tagihan(') - $awal);
+
+    expect($badan)->toContain("'Belum Dibayar'")
+        ->and($badan)->toContain("'Nota Akhir'");
+});

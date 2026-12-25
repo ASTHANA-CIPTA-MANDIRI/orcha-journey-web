@@ -603,7 +603,7 @@ test('berkas yang uangnya masih ditunggu memuat cara membayar', function () {
     $isi = Blade::render(
         file_get_contents(resource_path('views/pdf/kwitansi.blade.php')),
         [
-            'judul' => 'Rincian Pemesanan Sewa Kendaraan', 'kode' => $sewa->kode,
+            'judul' => 'Kwitansi Sewa Kendaraan', 'kode' => $sewa->kode,
             'rincian' => ['Penyewa' => $sewa->nama], 'catatan' => null,
             'jumlah' => 'Rp 700.000', 'jumlahLabel' => 'Estimasi biaya sewa',
             'capStatus' => 'Belum Dibayar', 'biaya' => [], 'tagihan' => [],

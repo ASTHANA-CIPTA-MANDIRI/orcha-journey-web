@@ -545,8 +545,12 @@ new #[Layout('components.layouts.guest')] #[Title('Pemesanan Sewa Kendaraan — 
         // justru mencabut penjelasan yang tadi ada.
         $nota = NotaSewa::untuk($sewa);
 
+        // Judulnya SAMA PERSIS dengan yang diunduh admin dari lemon, dan itu
+        // disengaja: isinya memang berkas yang sama. Dua nama untuk satu
+        // berkas membuat penyewa yang sudah menerima "Rincian Pemesanan" lalu
+        // dikirimi "Kwitansi" mengira ada dua tagihan.
         $berkas = BerkasKwitansi::buat(
-            'Rincian Pemesanan Sewa Kendaraan',
+            'Kwitansi Sewa Kendaraan',
             $sewa->kode,
             $rincian,
             $sewa->catatan,

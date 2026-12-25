@@ -1425,7 +1425,22 @@ class PenyewaanController extends ApiController
         $adaBayar = ! empty($nota['pembayaran']);
 
         $isi = BerkasKwitansi::buat(
-            $sudahKembali ? 'Nota Akhir Sewa Kendaraan' : 'Rincian Pemesanan Sewa Kendaraan',
+            /*
+             | "Kwitansi Sewa Kendaraan", bukan "Rincian Pemesanan Sewa
+             | Kendaraan" — diminta pemilik proyek 25 Des 2026.
+             |
+             | Judul lamanya menjelaskan ISI berkasnya, bukan GUNANYA, dan
+             | penyewa yang menerimanya tidak tahu harus mengarsipkannya di
+             | mana. Tombol yang mengunduhnya di lemon juga sudah berbunyi
+             | "Kwitansi" sejak lama: dua nama untuk satu berkas membuat
+             | admin mengira ada berkas lain yang belum ia temukan.
+             |
+             | Capnya TETAP "Belum Dibayar" selama belum ada uang masuk, dan
+             | itu yang menahan judul ini dari berbohong. Sejak 25 Des 2026
+             | ada Surat Tagihan Sewa tersendiri untuk MENAGIH, jadi berkas
+             | ini tidak lagi dipakai untuk pekerjaan yang bukan miliknya.
+             */
+            $sudahKembali ? 'Nota Akhir Sewa Kendaraan' : 'Kwitansi Sewa Kendaraan',
             $penyewaan->kode,
             $rincian,
             $penyewaan->catatan_denda ?: $penyewaan->catatan,
