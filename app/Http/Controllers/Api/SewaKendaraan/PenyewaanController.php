@@ -7,6 +7,7 @@ use App\Http\Resources\SewaKendaraan\PenyewaanResource;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenawaranSewa;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Support\BarisPembayaran;
 use App\Support\BerkasKwitansi;
 use App\Support\GambarWebp;
 use App\Support\KirimPemberitahuan;
@@ -791,6 +792,36 @@ class PenyewaanController extends ApiController
         $data['konfirmasi_pembayaran_tautan'] = route('konfirmasi-pembayaran', [
             'kode' => $penyewaan->kode,
         ]);
+
+        /*
+         | Tiap bukti pembayaran satu per satu — bukan rekap per jenis.
+         |
+         | Diminta pemilik proyek 26 Des 2026: "saat pembayaran di bantu admin
+         | maka pembayaran transfer maupun doku tetap masuk ke tabs bukti
+         | pembayaran supaya ter rekap semua nya seperti pendaftaran trip".
+         |
+         | Datanya memang SUDAH ada sejak lama: transfer yang dicatat admin
+         | lewat /penyewaan/{id}/pembayaran dan pembayaran DOKU yang masuk
+         | lewat notifikasi sama-sama melahirkan baris KonfirmasiPembayaran,
+         | dan daftar /pembayaran sudah memuat keduanya. Yang tidak ada
+         | jalannya ke LAYAR PESANANNYA: resource penyewaan hanya mengirim
+         | 'pembayaran_diterima', yang menjumlahkan per jenis.
+         |
+         | Bedanya menentukan saat uang dipersoalkan. "DP Rp 150.000" tidak
+         | menjawab transfer yang mana, tanggal berapa, dari bank apa, dan
+         | buktinya mana — dan itu justru pertanyaan yang muncul saat
+         | penyewa bilang sudah membayar dua kali. Jawabannya hanya ada di
+         | halaman /pembayaran, yang harus dicari sendiri dan disaring
+         | sendiri.
+         |
+         | Dirakit BarisPembayaran: bentuknya sama persis dengan pendaftaran,
+         | jadi kartunya di lemon satu partial untuk keduanya.
+         |
+         | Di show(), TIDAK di daftar — alasan yang sama dengan tagihan DOKU
+         | di bawah: satu kueri tambahan per baris adalah dua puluh kueri
+         | untuk keterangan yang tidak tampil di daftar.
+         */
+        $data['pembayaran'] = BarisPembayaran::untuk($penyewaan->kode);
 
         /*
          | Tagihan DOKU yang MASIH HIDUP, bentuknya sama persis dengan jawaban
