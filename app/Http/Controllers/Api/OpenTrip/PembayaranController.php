@@ -6,17 +6,20 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembayaranResource;
 use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
 use App\Support\MulaiPembayaranDoku;
 use App\Support\PakaiSaldo;
+use App\Support\RincianBiaya;
 use App\Support\StatusPendaftaran;
 use App\Support\TagihanDokuHidup;
 use App\Support\TagihanPesanan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PembayaranController extends ApiController
 {
@@ -614,28 +617,144 @@ class PembayaranController extends ApiController
         ]);
     }
 
+    /**
+     * Berapa yang akan LEBIH kalau nominal ini jadi diterima.
+     *
+     * Nol kalau tidak bisa dihitung — pesanan tanpa tagihan yang berdiri
+     * (TagihanPesanan membalas larik kosong) tidak boleh dianggap kelebihan
+     * seluruhnya. Itu bukan kehati-hatian berlebih: pada data lama
+     * `total_tagihan` sebagian masih null, dan membandingkannya apa adanya
+     * melaporkan SETIAP pembayaran sebagai kelebihan penuh. Saya sempat
+     * tertipu oleh angka itu sendiri saat menelusuri cacat ini.
+     */
+    private function kelebihanBila(
+        PendaftaranOpenTrip|PenyewaanKendaraan|null $pesanan,
+        int $nominal,
+    ): int {
+        $posisi = TagihanPesanan::untuk($pesanan, hanyaDiterima: true);
+
+        if ($posisi === []) {
+            return 0;
+        }
+
+        return max(0, ((int) $posisi['sudah'] + $nominal) - (int) $posisi['total']);
+    }
+
+    /**
+     * Menerima atau menolak sebuah bukti pembayaran.
+     *
+     * DI SINILAH kelebihan bayar paling sering lahir, dan sampai 27 Desember
+     * 2026 ia lenyap tanpa jejak. Dibuktikan dengan transaksi yang dibatalkan:
+     * pelanggan transfer Rp 1.000.000 untuk sisa Rp 675.000, admin menekan
+     * "Terima", dan hasilnya sisa dilaporkan Rp 0, pesanan LUNAS, baris
+     * titipan bertambah NOL. Tidak ada satu pun tempat yang mencatat bahwa
+     * kami masih berutang Rp 325.000 kepadanya — yang mengingatnya cuma
+     * pelanggan, dan ia yang menagih.
+     *
+     * Penjaganya meniru perpindahan paket, yang sudah memakai bentuk ini
+     * sejak awal: begitu ada kelebihan, permintaannya DITOLAK dengan angkanya
+     * disebutkan, dan admin memilih nasib uangnya. Bukan karena menolak itu
+     * bagus, melainkan karena pesanan yang sudah berstatus lunas sementara
+     * selisihnya menggantung tanpa keputusan adalah keadaan yang paling mudah
+     * terlupakan: tripnya jalan, dan tidak ada yang kembali memeriksanya.
+     *
+     * Berlaku untuk trip DAN sewa — keduanya dihitung TagihanPesanan yang
+     * sama, dan keduanya punya nomor WhatsApp pemesan.
+     */
     public function ubahStatus(KonfirmasiPembayaran $pembayaran, Request $request): JsonResponse
     {
         $data = $request->validate([
             'status' => 'required|in:'.implode(',', array_keys(config('orcha.status_pembayaran'))),
             'catatan_admin' => 'nullable|string|max:1000',
+            /*
+             | Nasib kelebihannya, kalau ada.
+             |
+             | Kosakatanya SAMA PERSIS dengan pindah-paket ('refund'/'saldo'),
+             | dan itu disengaja walau 'refund' satu-satunya kata Inggris di
+             | sekitarnya. Saya sempat menulis 'kembalikan' di sini karena lebih
+             | sepadan dengan bahasa repo — lalu pintu lamanya akan mengirim
+             | 'refund' dan pintu baru menolaknya. Dua kosakata untuk satu
+             | persoalan lebih mahal daripada satu kata yang kurang seragam.
+             */
+            'kelebihan' => ['nullable', 'in:refund,saldo'],
         ]);
 
         $sebelum = $pembayaran->status;
-        $pembayaran->update($data);
+        $pesanan = $pembayaran->pesanan();
+
+        /*
+         | Dihitung HANYA saat bukti ini baru akan diterima.
+         |
+         | Kalau statusnya sudah 'diterima' sejak tadi, nominalnya sudah ikut
+         | terhitung di TagihanPesanan — menambahkannya lagi akan melaporkan
+         | kelebihan yang tidak ada, dan admin yang menekan "Terima" dua kali
+         | pada baris yang sama akan diminta memutuskan uang khayalan.
+         */
+        $kelebihan = $sebelum !== 'diterima' && $data['status'] === 'diterima'
+            ? $this->kelebihanBila($pesanan, (int) $pembayaran->nominal)
+            : 0;
+
+        if ($kelebihan > 0 && empty($data['kelebihan'])) {
+            return response()->json([
+                'pesan' => 'Transfer ini Rp '.number_format((int) $pembayaran->nominal, 0, ',', '.')
+                    .', sedangkan sisa tagihannya cuma '
+                    .RincianBiaya::rupiah(max(0, (int) $pembayaran->nominal - $kelebihan))
+                    .'. Kelebihan Rp '.number_format($kelebihan, 0, ',', '.')
+                    .' mau dikembalikan atau disimpan sebagai titipan untuk pesanan berikutnya?',
+                'butuh_keputusan_kelebihan' => true,
+                'kelebihan' => $kelebihan,
+            ], 422);
+        }
+
+        $saldo = null;
+
+        /*
+         | Satu transaksi: status dan titipannya berdiri bersama atau tidak
+         | sama sekali. Status yang sudah 'diterima' sementara titipannya
+         | gagal ditulis adalah persis cacat yang sedang ditambal di sini,
+         | cuma dengan jalan yang berbeda.
+         */
+        DB::transaction(function () use ($pembayaran, $data, $pesanan, $kelebihan, $request, &$saldo) {
+            $pembayaran->update([
+                'status' => $data['status'],
+                'catatan_admin' => $data['catatan_admin'] ?? $pembayaran->catatan_admin,
+            ]);
+
+            if ($kelebihan > 0 && ($data['kelebihan'] ?? null) === 'saldo') {
+                $saldo = SaldoPelanggan::create([
+                    'whatsapp' => $pesanan->whatsapp,
+                    'nama' => $pesanan->nama,
+                    'nominal' => $kelebihan,
+                    'asal_kode' => $pesanan->kode,
+                    'alasan' => mb_substr(
+                        'Kelebihan bayar dari transfer '
+                        .RincianBiaya::rupiah((int) $pembayaran->nominal)
+                        .' yang diterima '.now()->translatedFormat('j F Y'),
+                        0,
+                        191,
+                    ),
+                    'dicatat_oleh' => $request->attributes->get('admin_pemanggil'),
+                ]);
+            }
+        });
 
         $this->catat($request, 'ubah status pembayaran', [
             'kode' => $pembayaran->kode,
             'nominal' => $pembayaran->nominal,
             'dari' => $sebelum,
             'ke' => $data['status'],
+            'kelebihan' => $kelebihan ?: null,
+            'perlakuan_kelebihan' => $kelebihan > 0 ? ($data['kelebihan'] ?? null) : null,
+            'titipan_id' => $saldo?->id,
         ]);
 
         // Satu kejadian, satu langkah: menyetujui bukti transfer sekaligus
         // memajukan status pendaftarannya. Dijalankan di sini, bukan di lemon,
         // supaya berlaku dari mana pun statusnya diubah.
         $pesan = 'Status pembayaran diperbarui.';
-        $pesanan = $pembayaran->pesanan();
+        // Sudah diambil di atas untuk penjaga kelebihan bayar; yang perlu di
+        // sini cuma keadaannya yang terbaru, sesudah statusnya berubah.
+        $pesanan?->refresh();
         $statusBaru = StatusPendaftaran::selaraskan($pesanan);
 
         if ($statusBaru) {
