@@ -26,12 +26,19 @@ class SaldoPelanggan extends Model
         'alasan',
         'terpakai_pada',
         'terpakai_kode',
+        'dikembalikan_pada',
+        'dikembalikan_nominal',
+        'dikembalikan_cara',
+        'dikembalikan_ke',
+        'dikembalikan_oleh',
         'dicatat_oleh',
     ];
 
     protected $casts = [
         'nominal' => 'integer',
         'terpakai_pada' => 'datetime',
+        'dikembalikan_nominal' => 'integer',
+        'dikembalikan_pada' => 'datetime',
     ];
 
     /**
@@ -52,14 +59,34 @@ class SaldoPelanggan extends Model
         return $query->where('whatsapp', NomorTelepon::angka((string) $whatsapp));
     }
 
-    /** Yang masih bisa dipakai. */
+    /**
+     * Yang masih bisa dipakai.
+     *
+     * DUA syarat, bukan satu. Titipan yang sudah dikembalikan jadi uang
+     * `terpakai_pada`-nya tetap null — tidak ada pesanan yang memakainya —
+     * jadi scope yang cuma memeriksa itu akan menawarkannya lagi sebagai
+     * uang yang masih kami pegang, padahal uangnya sudah keluar dari
+     * rekening. Satu-satunya yang dirugikan pelanggan berikutnya, yang
+     * tagihannya "dibayar" dengan uang yang tidak ada.
+     */
     public function scopeTersedia($query)
     {
-        return $query->whereNull('terpakai_pada');
+        return $query->whereNull('terpakai_pada')->whereNull('dikembalikan_pada');
     }
 
     public function getTerpakaiAttribute(): bool
     {
         return $this->terpakai_pada !== null;
+    }
+
+    public function getDikembalikanAttribute(): bool
+    {
+        return $this->dikembalikan_pada !== null;
+    }
+
+    /** Sudah berakhir — entah jadi pembayaran, entah jadi uang kembali. */
+    public function getSelesaiAttribute(): bool
+    {
+        return $this->terpakai || $this->dikembalikan;
     }
 }

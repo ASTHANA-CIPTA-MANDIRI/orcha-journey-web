@@ -8,6 +8,7 @@ use App\Support\NomorTelepon;
 use App\Support\RincianBiaya;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Titipan uang pelanggan: daftarnya, dan cara mencatat yang baru.
@@ -54,6 +55,12 @@ class SaldoController extends ApiController
             })
             ->when($keadaan === 'tersedia', fn ($q) => $q->tersedia())
             ->when($keadaan === 'terpakai', fn ($q) => $q->whereNotNull('terpakai_pada'))
+            // Keadaan KETIGA, dan ia tidak bisa diturunkan dari dua yang lain:
+            // titipan yang dikembalikan jadi uang bukan "terpakai" (tidak ada
+            // pesanan yang memakainya) dan bukan "tersedia" (uangnya sudah
+            // keluar). Tanpa saringan ini barisnya tidak bisa ditemukan sama
+            // sekali kecuali dengan mengosongkan saringan.
+            ->when($keadaan === 'dikembalikan', fn ($q) => $q->whereNotNull('dikembalikan_pada'))
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -124,6 +131,155 @@ class SaldoController extends ApiController
     }
 
     /**
+     * Mengembalikan titipan jadi uang.
+     *
+     * Akhir ketiga sebuah titipan, dan satu-satunya yang sampai hari ini
+     * tidak punya jalur: pelanggan yang tidak jadi jalan dan minta uangnya
+     * balik. Yang terjadi tanpa jalur ini adalah admin mentransfernya lalu
+     * MENGHAPUS barisnya supaya tidak terhitung lagi — dan hilanglah
+     * satu-satunya baris yang menjelaskan kenapa ada uang keluar sebesar itu
+     * di mutasi bank.
+     *
+     * Yang dicatat di sini uang yang SUDAH berpindah, bukan perintah untuk
+     * memindahkannya. Orcha tidak mentransfer apa pun; admin yang melakukannya
+     * lewat m-banking, lalu mencatatnya di sini. Karena itu tanggalnya boleh
+     * kemarin, dan tujuannya wajib diisi apa adanya.
+     */
+    public function kembalikan(Request $request, SaldoPelanggan $saldo): JsonResponse
+    {
+        $data = $request->validate([
+            'nominal' => ['nullable', 'integer', 'min:1000'],
+            'cara' => ['required', 'in:transfer,tunai'],
+            // Wajib HANYA untuk transfer. Pengembalian tunai di loket tidak
+            // punya rekening, dan memaksa admin mengarang nomor rekening
+            // untuk uang yang diserahkan langsung membuat kolomnya berhenti
+            // bisa dipercaya pada baris yang benar-benar transfer.
+            'bank' => ['required_if:cara,transfer', 'nullable', 'string', 'max:60'],
+            'nomor_rekening' => ['required_if:cara,transfer', 'nullable', 'string', 'max:40'],
+            'atas_nama' => ['required_if:cara,transfer', 'nullable', 'string', 'max:120'],
+            'catatan' => ['nullable', 'string', 'max:191'],
+        ], [], [
+            'nominal' => 'nominal',
+            'cara' => 'cara pengembalian',
+            'bank' => 'nama bank',
+            'nomor_rekening' => 'nomor rekening',
+            'atas_nama' => 'atas nama',
+        ]);
+
+        if ($saldo->terpakai) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dipakai di '.$saldo->terpakai_kode
+                    .' — uangnya sudah jadi pembayaran, jadi tidak ada yang bisa dikembalikan. '
+                    .'Yang perlu dibatalkan adalah pembayaran di pesanan itu.',
+            ], 422);
+        }
+
+        /*
+         | SEKALI SAJA, dan ini dipagari di server, bukan cuma di layar.
+         |
+         | Dua tab yang sama-sama terbuka, atau satu klik ganda, akan
+         | mengirim permintaan yang sama dua kali — dan tanpa pagar ini yang
+         | kedua akan MENIMPA catatan yang pertama dengan nominal yang sama,
+         | sehingga dua transfer sungguhan terbaca sebagai satu. Yang
+         | menanggungnya penutupan kas bulan itu.
+         */
+        if ($saldo->dikembalikan) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dikembalikan '
+                    .RincianBiaya::rupiah((int) $saldo->dikembalikan_nominal)
+                    .' pada '.$saldo->dikembalikan_pada?->locale('id')->translatedFormat('j F Y')
+                    .' ke '.$saldo->dikembalikan_ke.'.',
+            ], 422);
+        }
+
+        $kembali = (int) ($data['nominal'] ?? $saldo->nominal);
+
+        if ($kembali > (int) $saldo->nominal) {
+            return response()->json([
+                'pesan' => 'Titipan ini cuma '.RincianBiaya::rupiah((int) $saldo->nominal)
+                    .' — yang dikembalikan jangan lebih dari itu.',
+            ], 422);
+        }
+
+        $tujuan = $data['cara'] === 'transfer'
+            ? trim($data['bank'].' '.$data['nomor_rekening'].' a.n. '.$data['atas_nama'])
+            : 'Tunai, diserahkan langsung';
+
+        if (($data['catatan'] ?? '') !== '') {
+            $tujuan .= ' — '.$data['catatan'];
+        }
+
+        $hasil = DB::transaction(function () use ($saldo, $kembali, $data, $tujuan, $request) {
+            /*
+             | Dikunci dan DIBACA ULANG di dalam kunci.
+             |
+             | Pagar di atas membaca keadaan sebelum kunci dipegang. Dua
+             | permintaan yang tiba dalam milidetik yang sama sama-sama lolos
+             | pagar itu, dan tanpa pembacaan ulang di sini keduanya mencatat
+             | pengembalian atas uang yang cuma ada sekali.
+             */
+            $baris = SaldoPelanggan::query()->whereKey($saldo->getKey())->lockForUpdate()->first();
+
+            if ($baris === null || $baris->terpakai_pada !== null || $baris->dikembalikan_pada !== null) {
+                throw new \RuntimeException('Titipan ini baru saja ditutup dari tempat lain. Buka ulang halamannya.');
+            }
+
+            $sisa = (int) $baris->nominal - $kembali;
+
+            $baris->update([
+                'dikembalikan_pada' => now(),
+                'dikembalikan_nominal' => $kembali,
+                'dikembalikan_cara' => $data['cara'],
+                'dikembalikan_ke' => mb_substr($tujuan, 0, 191),
+                'dikembalikan_oleh' => $request->attributes->get('admin_pemanggil'),
+            ]);
+
+            /*
+             | Sisanya berdiri sebagai baris BARU, bukan nominal baris lama
+             | yang dikurangi. Doktrin tabel ini sejak awal: angka yang semula
+             | dititipkan tidak pernah diubah, karena justru angka itu yang
+             | dipersoalkan pelanggan setengah tahun kemudian.
+             */
+            $sisaBaris = null;
+
+            if ($sisa > 0) {
+                $sisaBaris = SaldoPelanggan::create([
+                    'whatsapp' => $baris->whatsapp,
+                    'nama' => $baris->nama,
+                    'nominal' => $sisa,
+                    'asal_kode' => $baris->asal_kode,
+                    'alasan' => mb_substr(
+                        'Sisa titipan setelah '.RincianBiaya::rupiah($kembali).' dikembalikan',
+                        0,
+                        191,
+                    ),
+                    'dicatat_oleh' => $request->attributes->get('admin_pemanggil'),
+                ]);
+            }
+
+            return [$baris->fresh(), $sisaBaris];
+        });
+
+        [$baris, $sisaBaris] = $hasil;
+
+        $this->catat($request, 'kembalikan titipan saldo', [
+            'kode' => $baris->asal_kode,
+            'nominal' => $kembali,
+            'untuk' => $baris->whatsapp,
+            'cara' => $data['cara'],
+        ]);
+
+        return response()->json([
+            'pesan' => 'Pengembalian '.RincianBiaya::rupiah($kembali).' dicatat.'
+                .($sisaBaris !== null
+                    ? ' Sisanya '.RincianBiaya::rupiah((int) $sisaBaris->nominal).' tetap jadi titipan.'
+                    : ''),
+            'data' => $this->baris($baris),
+            'sisa' => $sisaBaris !== null ? $this->baris($sisaBaris) : null,
+        ]);
+    }
+
+    /**
      * Menghapus titipan yang salah catat.
      *
      * HANYA yang belum terpakai. Titipan yang sudah jadi pembayaran punya
@@ -137,6 +293,23 @@ class SaldoController extends ApiController
             return response()->json([
                 'pesan' => 'Titipan ini sudah dipakai di '.$saldo->terpakai_kode
                     .', jadi tidak bisa dihapus. Yang perlu dibetulkan adalah pembayaran di pesanan itu.',
+            ], 422);
+        }
+
+        /*
+         | Yang sudah dikembalikan juga tidak boleh dihapus, dan alasannya
+         | justru kebalikan dari yang di atas: uangnya BENAR-BENAR keluar dari
+         | rekening kantor. Barisnya satu-satunya yang menjelaskan kenapa ada
+         | transfer keluar sebesar itu di mutasi bank. Menghapusnya
+         | meninggalkan pengeluaran tanpa sebab — persis keadaan yang membuat
+         | jalur pengembalian ini dibangun.
+         */
+        if ($saldo->dikembalikan) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dikembalikan '
+                    .RincianBiaya::rupiah((int) $saldo->dikembalikan_nominal)
+                    .' ke '.$saldo->dikembalikan_ke.', jadi tidak bisa dihapus. '
+                    .'Barisnya yang menjelaskan uang keluar itu di mutasi bank.',
             ], 422);
         }
 
@@ -165,6 +338,20 @@ class SaldoController extends ApiController
             'terpakai' => $satu->terpakai,
             'terpakai_kode' => $satu->terpakai_kode,
             'terpakai_pada' => $satu->terpakai_pada?->toIso8601String(),
+            'dikembalikan' => $satu->dikembalikan,
+            'dikembalikan_pada' => $satu->dikembalikan_pada?->toIso8601String(),
+            'dikembalikan_nominal' => $satu->dikembalikan_nominal === null
+                ? null
+                : (int) $satu->dikembalikan_nominal,
+            'dikembalikan_nominal_teks' => $satu->dikembalikan_nominal === null
+                ? null
+                : RincianBiaya::rupiah((int) $satu->dikembalikan_nominal),
+            'dikembalikan_cara' => $satu->dikembalikan_cara,
+            'dikembalikan_ke' => $satu->dikembalikan_ke,
+            'dikembalikan_oleh' => $satu->dikembalikan_oleh,
+            // Satu kata untuk layar, supaya tiap layar tidak menyimpulkan
+            // sendiri dari tiga kolom lalu menyimpulkannya berbeda-beda.
+            'keadaan' => $satu->terpakai ? 'terpakai' : ($satu->dikembalikan ? 'dikembalikan' : 'tersedia'),
             'dicatat_oleh' => $satu->dicatat_oleh,
             'dibuat_pada' => $satu->created_at?->toIso8601String(),
         ];

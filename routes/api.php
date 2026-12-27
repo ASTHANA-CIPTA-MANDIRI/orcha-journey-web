@@ -852,12 +852,25 @@ Route::prefix('v1')
          |
          | Tabelnya berdiri sejak November 2026 dan selama ini HANYA DITULIS
          | (oleh perpindahan paket yang kelebihan bayar), tidak pernah dibaca.
-         | Ketiga rute ini yang membuatnya bisa dilihat, dicatat tangan, dan
-         | dibetulkan — pemakaiannya ada di jalur pembayaran pendaftaran.
+         | Rute-rute ini yang membuatnya bisa dilihat, dicatat tangan, dan
+         | dibetulkan — pemakaiannya ada di jalur pembayaran pendaftaran
+         | dan penyewaan.
          */
         Route::get('/saldo', [SaldoController::class, 'index']);
         Route::post('/saldo', [SaldoController::class, 'store']);
         Route::delete('/saldo/{saldo:id}', [SaldoController::class, 'destroy']);
+
+        /*
+         | Akhir KETIGA sebuah titipan: dikembalikan jadi uang.
+         |
+         | Bukan `destroy` dengan nama lain. Yang dihapus adalah salah catat —
+         | uang yang tidak pernah ada; yang dikembalikan adalah uang yang
+         | BENAR-BENAR keluar dari rekening kantor, dan barisnya satu-satunya
+         | yang menjelaskan transfer keluar itu di mutasi bank. Sebelum rute
+         | ini ada, admin mengerjakannya dengan `destroy` — dan jejaknya
+         | hilang bersama barisnya.
+         */
+        Route::post('/saldo/{saldo:id}/kembalikan', [SaldoController::class, 'kembalikan']);
 
         Route::post('/destinasi', [EtalaseController::class, 'simpanDestinasi']);
         Route::match(['put', 'post'], '/destinasi/{destinasi:id}', [EtalaseController::class, 'perbaruiDestinasi']);
