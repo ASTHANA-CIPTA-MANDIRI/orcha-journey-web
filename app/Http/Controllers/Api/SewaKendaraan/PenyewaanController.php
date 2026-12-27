@@ -13,6 +13,7 @@ use App\Support\GambarWebp;
 use App\Support\KirimPemberitahuan;
 use App\Support\NomorTelepon;
 use App\Support\NotaSewa;
+use App\Support\PakaiSaldo;
 use App\Support\Pemeriksaan;
 use App\Support\SalinanPelanggan;
 use App\Support\SewaKendaraan\KeuntunganSewa;
@@ -792,6 +793,22 @@ class PenyewaanController extends ApiController
         $data['konfirmasi_pembayaran_tautan'] = route('konfirmasi-pembayaran', [
             'kode' => $penyewaan->kode,
         ]);
+
+        /*
+         | Titipan saldo milik penyewa ini — dikirim walau nol.
+         |
+         | Sepadan dengan pendaftaran trip, yang sudah lebih dulu begitu.
+         | Dikirim walau nol karena yang membaca perlu bisa membedakan "tidak
+         | punya titipan" dari "layarnya belum tahu"; null memaksanya menerka,
+         | dan tebakan yang salah di sini berarti uang pelanggan yang ada di
+         | kas kami tidak pernah ditawarkan kepadanya.
+         |
+         | Yang menentukan bukan "ada titipan atau tidak", melainkan BERAPA
+         | YANG BISA DIPAKAI hari ini: titipan Rp 5 juta pada sewa yang
+         | sisanya Rp 800 ribu cuma bisa dipakai Rp 800 ribu, dan tombol yang
+         | menawarkan angka pertama akan ditolak server.
+         */
+        $data['saldo_pemesan'] = PakaiSaldo::ringkas($penyewaan);
 
         /*
          | Tiap bukti pembayaran satu per satu — bukan rekap per jenis.

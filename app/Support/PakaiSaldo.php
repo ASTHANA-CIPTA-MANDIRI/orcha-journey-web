@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\Pelanggan\SaldoPelanggan;
+use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -60,22 +61,22 @@ class PakaiSaldo
      * @throws \RuntimeException untuk keadaan yang bisa dijelaskan ke admin
      */
     public static function untuk(
-        PendaftaranOpenTrip $pendaftaran,
+        PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran,
         ?int $diminta = null,
         ?string $oleh = null,
     ): array {
         $posisi = TagihanPesanan::untuk($pendaftaran, hanyaDiterima: true);
 
         if ($posisi === []) {
-            throw new \RuntimeException('Tagihan pendaftaran ini belum bisa dihitung, jadi titipannya belum bisa dipakai.');
+            throw new \RuntimeException('Tagihan pesanan ini belum bisa dihitung, jadi titipannya belum bisa dipakai.');
         }
 
         if ($pendaftaran->status === 'batal') {
-            throw new \RuntimeException('Pendaftaran ini dibatalkan — titipan tidak dipakai untuk pesanan yang batal.');
+            throw new \RuntimeException('Pesanan ini dibatalkan — titipan tidak dipakai untuk pesanan yang batal.');
         }
 
         if ($posisi['lunas']) {
-            throw new \RuntimeException('Pendaftaran ini sudah lunas — tidak ada yang perlu dibayar dari titipan.');
+            throw new \RuntimeException('Pesanan ini sudah lunas — tidak ada yang perlu dibayar dari titipan.');
         }
 
         $tersedia = (int) SaldoPelanggan::query()
@@ -230,7 +231,7 @@ class PakaiSaldo
      *
      * @return array{nominal: int, nominal_teks: string, jumlah: int, bisa_dipakai: int, bisa_dipakai_teks: string}
      */
-    public static function ringkas(PendaftaranOpenTrip $pendaftaran): array
+    public static function ringkas(PendaftaranOpenTrip|PenyewaanKendaraan $pendaftaran): array
     {
         $baris = SaldoPelanggan::query()
             ->milik($pendaftaran->whatsapp)

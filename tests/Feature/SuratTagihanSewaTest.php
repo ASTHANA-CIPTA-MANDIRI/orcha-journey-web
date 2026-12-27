@@ -219,6 +219,16 @@ test('tenggat uang muka tidak pernah melewati jam unit diambil', function () {
      | Yang menanggungnya petugas di loket, yang harus memilih antara
      | menahan unit atau melepas unit tanpa uang.
      */
+    /*
+     | Jamnya DIPATOK, dan itu bukan kerapian: tanpa patokan ini ujinya merah
+     | setiap kali dijalankan antara tengah malam dan jam 07:00 — pada jam 00:21
+     | batas 24 jam jatuh pukul 00:21 BESOK, yaitu SEBELUM unit diambil jam
+     | 07:00, jadi kodenya benar mencetak tanggal batas dan ujinyalah yang
+     | salah. Uji yang merah menurut jam berapa ia dijalankan mengajari orang
+     | untuk mengabaikan merah.
+     */
+    $this->travelTo(now()->startOfDay()->addHours(10));
+
     $sewa = sewaTagihan([
         'tanggal_mulai' => now()->addDay()->toDateString(),
         'jam_mulai' => '07:00',

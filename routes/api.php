@@ -420,6 +420,18 @@ Route::prefix('v1')
         Route::post('/penyewaan/{penyewaan}/bayar-doku', [PembayaranController::class, 'bayarDokuSewa']);
 
         /*
+         | Membayar sewa dari titipan saldo penyewanya.
+         |
+         | Pasangan dari /pendaftaran/{pendaftaran}/pakai-saldo, yang sudah
+         | ada lebih dulu. Titipan tidak mengenal jenis pesanan — ia uang
+         | pelanggan yang sudah di kas kami, dikenali lewat nomor WhatsApp
+         | saja — tetapi sampai pintu ini ada, ia hanya bisa dipakai untuk
+         | trip. Penyewa yang punya titipan tetap harus membayar penuh
+         | sementara uangnya sendiri menganggur.
+         */
+        Route::post('/penyewaan/{penyewaan}/pakai-saldo', [PembayaranController::class, 'pakaiSaldoSewa']);
+
+        /*
          | Rencana angsuran untuk SEWA — controller yang sama dengan trip.
          |
          | RencanaAngsuran sudah menerima PenyewaanKendaraan sejak lama;

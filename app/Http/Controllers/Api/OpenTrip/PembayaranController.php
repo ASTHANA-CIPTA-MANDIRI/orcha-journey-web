@@ -419,6 +419,65 @@ class PembayaranController extends ApiController
     }
 
     /**
+     * Sama persis, untuk SEWA KENDARAAN.
+     *
+     * Titipan tidak mengenal jenis pesanan — ia uang pelanggan yang sudah ada
+     * di kas kami, dikenali lewat nomor WhatsApp-nya saja. Tetapi sampai 28
+     * Desember 2026 ia hanya bisa dipakai untuk trip: PakaiSaldo::untuk()
+     * cuma menerima PendaftaranOpenTrip, padahal pembayaran sewa sudah punya
+     * jalurnya sendiri (catatManualSewa, bayarDokuSewa).
+     *
+     * Akibatnya pelanggan yang titipannya Rp 2 juta lalu menyewa mobil tetap
+     * harus membayar penuh, sementara uangnya sendiri menganggur di kas kami
+     * — dan satu-satunya jalan keluar yang tersedia bagi admin adalah
+     * mentransfernya balik dulu, lalu menerima transfer yang sama kembali.
+     *
+     * Aturannya TIDAK diduplikat di sini; PakaiSaldo yang memegangnya, dan ia
+     * sekarang melayani kedua jenis pesanan lewat TagihanPesanan yang memang
+     * sudah polimorfik sejak awal.
+     */
+    public function pakaiSaldoSewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nominal' => ['nullable', 'integer', 'min:1000', 'max:10000000000'],
+        ], [], ['nominal' => 'nominal']);
+
+        try {
+            $hasil = PakaiSaldo::untuk(
+                $penyewaan,
+                isset($data['nominal']) ? (int) $data['nominal'] : null,
+                $request->attributes->get('admin_pemanggil'),
+            );
+        } catch (\RuntimeException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        $this->catat($request, 'pakai titipan saldo', [
+            'kode' => $penyewaan->kode,
+            'nominal' => $hasil['terpakai'],
+            'baris_titipan' => collect($hasil['baris'])->pluck('id')->implode(', '),
+        ]);
+
+        $pesan = 'Titipan '.$hasil['terpakai_teks'].' dipakai.';
+        $statusBaru = StatusPendaftaran::selaraskan($penyewaan->fresh());
+
+        if ($statusBaru) {
+            $label = config('orcha.status_penyewaan')[$statusBaru] ?? $statusBaru;
+            $pesan .= " Status pesanan ikut menjadi {$label}.";
+
+            $this->catat($request, 'status pesanan menyesuaikan pembayaran', [
+                'kode' => $penyewaan->kode,
+                'ke' => $statusBaru,
+            ]);
+        }
+
+        return response()->json([
+            'pesan' => $pesan,
+            'data' => $hasil + ['status_penyewaan' => $penyewaan->fresh()->status],
+        ], 201);
+    }
+
+    /**
      * Membuatkan halaman bayar DOKU ATAS NAMA pelanggan, dari sisi admin.
      *
      * Alurnya nyata dan sudah berjalan tanpa alat: pelanggan bertanya lewat
