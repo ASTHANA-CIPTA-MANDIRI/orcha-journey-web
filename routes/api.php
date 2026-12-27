@@ -321,6 +321,8 @@ Route::prefix('v1')
         Route::get('/pembatalan', [PembatalanController::class, 'index']);
         // Sebelum /{pembatalan}: tanpa ini "perhatian" terbaca sebagai nomor.
         Route::get('/pembatalan/perhatian', [PembatalanController::class, 'perhatian']);
+        // Sama alasannya: "ringkasan" bukan nomor.
+        Route::get('/pembatalan/ringkasan', [PembatalanController::class, 'ringkasan']);
         Route::get('/pembatalan/{pembatalan}', [PembatalanController::class, 'show']);
         Route::patch('/pembatalan/{pembatalan}/status', [PembatalanController::class, 'ubahStatus']);
         // POST, bukan PATCH: badannya multipart (bukti transfer ikut).

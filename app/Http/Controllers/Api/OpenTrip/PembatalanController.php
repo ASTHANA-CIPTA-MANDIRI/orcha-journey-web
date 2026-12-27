@@ -28,6 +28,45 @@ class PembatalanController extends ApiController
                     ->orWhere('whatsapp', 'like', "%{$cari}%")
             ))
             ->when($request->string('status')->toString(), fn ($q, $status) => $q->where('status', $status))
+
+            /*
+             | Saringan JENIS.
+             |
+             | Tiap baris sudah membawa jenisnya sejak lama, tetapi tidak ada
+             | cara menyaringnya — padahal keempat jenis itu beda kebijakan
+             | potongannya, dan admin yang mengerjakan pembatalan sewa harus
+             | membaca seluruh daftar untuk menemukannya.
+             |
+             | Jenisnya tidak tersimpan sebagai kolom: ia diturunkan dari kode
+             | ("SK-" berarti sewa) dan dari kategori paketnya. Saringannya
+             | karena itu dua jalur, dan open_trip ikut menampung yang
+             | kategorinya kosong atau tidak dikenal — sama persis dengan
+             | aturan jatuh-bawaan di PembatalanResource. Kalau keduanya
+             | berbeda, ada baris yang tidak pernah muncul di saringan mana pun.
+             */
+            ->when($request->string('jenis')->toString(), function ($q, $jenis) {
+                if ($jenis === 'sewa_kendaraan') {
+                    return $q->where('kode_pendaftaran', 'like', 'SK-%');
+                }
+
+                $dikenal = array_keys(config('orcha.kategori_paket', []));
+
+                return $q->where('kode_pendaftaran', 'not like', 'SK-%')
+                    ->whereHas('pendaftaran', fn ($sub) => $sub->where(
+                        fn ($paket) => $paket
+                            ->whereHas('paket', fn ($k) => $k->where('category', $jenis))
+                            ->when($jenis === 'open_trip', fn ($k) => $k
+                                ->orWhereDoesntHave('paket')
+                                ->orWhereHas('paket', fn ($x) => $x->whereNotIn('category', $dikenal)))
+                    ));
+            })
+
+            // Rentang tanggal PENGAJUANNYA. Pertanyaan yang tidak bisa dijawab
+            // tanpa ini: "berapa pembatalan bulan lalu" — dan itu pertanyaan
+            // yang menentukan apakah kebijakannya perlu diubah.
+            ->when($request->date('dari'), fn ($q, $dari) => $q->whereDate('created_at', '>=', $dari))
+            ->when($request->date('sampai'), fn ($q, $sampai) => $q->whereDate('created_at', '<=', $sampai))
+
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -64,6 +103,63 @@ class PembatalanController extends ApiController
             'diajukan' => (int) $hitung->get('diajukan', 0),
             'diproses' => (int) $hitung->get('diproses', 0),
             'disetujui' => (int) $hitung->get('disetujui', 0),
+        ]]);
+    }
+
+    /**
+     * Angka uang di balik daftar pembatalan.
+     *
+     * Bilah tab sudah menghitung berapa PENGAJUAN yang menunggu, tetapi tidak
+     * ada satu tempat pun yang menjawab "berapa rupiah yang sudah dijanjikan
+     * kembali tetapi belum berangkat". Itu angka yang paling pantas dilihat
+     * tiap pagi: pengajuan yang menumpuk cuma bikin repot, uang yang
+     * menggantung bikin pelanggan menagih.
+     *
+     * Dihitung hanya atas yang berstatus 'disetujui' — yang sudah diputuskan
+     * tetapi dananya belum dikirim. Jumlahnya sedikit menurut sifatnya; kalau
+     * suatu hari tidak lagi sedikit, itu sendiri kabar yang perlu didengar,
+     * jadi jalur ini sengaja tidak memotongnya diam-diam. Batas 200 baris
+     * dipasang supaya halaman admin tidak pernah menggantung karenanya.
+     */
+    public function ringkasan(): JsonResponse
+    {
+        $menungguDiputuskan = Pembatalan::whereIn('status', ['diajukan', 'diproses'])->count();
+
+        $disetujui = Pembatalan::with(['pendaftaran.paket', 'penyewaan'])
+            ->where('status', 'disetujui')
+            ->latest('id')
+            ->limit(200)
+            ->get();
+
+        $menungguDikirim = $disetujui->sum(function (Pembatalan $pembatalan) {
+            $perkiraan = PerkiraanPotongan::untuk(
+                $pembatalan->pesanan(),
+                $pembatalan->potongan_ditetapkan,
+                $pembatalan->jumlah_dibatalkan,
+            );
+
+            // Yang sudah tercatat dikirim tidak dihitung lagi: statusnya
+            // memang belum dinaikkan, tetapi uangnya sudah berangkat.
+            if ($pembatalan->pengembalianTercatat()) {
+                return 0;
+            }
+
+            return (int) ($perkiraan['kembali'] ?? 0);
+        });
+
+        $bulanIni = Pembatalan::whereNotNull('dikembalikan_pada')
+            ->whereBetween('dikembalikan_pada', [
+                now()->startOfMonth()->toDateString(),
+                now()->endOfMonth()->toDateString(),
+            ])
+            ->get(['nominal_dikembalikan']);
+
+        return response()->json(['data' => [
+            'menunggu_diputuskan' => $menungguDiputuskan,
+            'menunggu_dikirim_jumlah' => $disetujui->count(),
+            'menunggu_dikirim_nominal' => (int) $menungguDikirim,
+            'dikirim_bulan_ini_jumlah' => $bulanIni->count(),
+            'dikirim_bulan_ini_nominal' => (int) $bulanIni->sum('nominal_dikembalikan'),
         ]]);
     }
 
