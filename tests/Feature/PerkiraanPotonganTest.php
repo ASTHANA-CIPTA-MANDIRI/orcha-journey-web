@@ -186,3 +186,111 @@ test('tanpa tanggal mulai tidak ada perkiraan yang ditampilkan', function () {
     expect(PerkiraanPotongan::untuk($trip))->toBeNull()
         ->and(PerkiraanPotongan::untuk(null))->toBeNull();
 });
+
+/*
+|--------------------------------------------------------------------------
+| Pembatalan SEBAGIAN
+|--------------------------------------------------------------------------
+|
+| Borang publik sudah lama menanyakan berapa ORANG yang dibatalkan, dan
+| jawabannya tersimpan — tetapi tidak satu pun hitungan memakainya. Terbukti
+| dengan uji yang benar-benar dijalankan: pesanan 5 peserta Rp 5.000.000 yang
+| lunas, dengan 2 orang dibatalkan, mengusulkan kembali Rp 5.000.000 —
+| termasuk bagian tiga orang yang tetap berangkat.
+*/
+
+/** Pesanan ber-$peserta orang, berangkat $hariLagi hari lagi. */
+function tripRombongan(int $hariLagi, int $peserta): PendaftaranOpenTrip
+{
+    $paket = TravelPackage::create([
+        'name' => 'Open Trip Rombongan', 'category' => 'open_trip', 'price' => 1000000,
+        'tanggal_berangkat' => now()->addDays($hariLagi)->toDateString(),
+    ]);
+
+    return PendaftaranOpenTrip::create([
+        'travel_package_id' => $paket->id, 'nama' => 'Budi', 'whatsapp' => '0812',
+        'jumlah_peserta' => $peserta, 'nama_paket' => 'Open Trip Rombongan',
+        'tanggal_berangkat' => now()->addDays($hariLagi)->toDateString(),
+    ]);
+}
+
+test('batal 2 dari 5 orang hanya mengembalikan bagian dua orang itu', function () {
+    $trip = tripRombongan(40, 5);          // 40 hari lagi: potongan 0%
+    bayar($trip->kode, 5000000);           // lunas
+
+    $p = PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 2);
+
+    expect($p['sebagian'])->toBeTrue()
+        ->and($p['peserta'])->toBe(5)
+        ->and($p['dibatalkan'])->toBe(2)
+        ->and($p['bagian'])->toBe(2000000)
+        ->and($p['sisa_tagihan'])->toBe(3000000)
+        // Yang dulu: Rp 5.000.000. Selisih Rp 3.000.000 untuk satu pesanan.
+        ->and($p['kembali'])->toBe(2000000);
+});
+
+test('potongan pada pembatalan sebagian dihitung dari bagiannya, bukan dari seluruh pesanan', function () {
+    $trip = tripRombongan(20, 5);          // 20 hari lagi: potongan 25%
+    bayar($trip->kode, 5000000);
+
+    $p = PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 2);
+
+    expect($p['persen'])->toBe(25)
+        // 25% dari Rp 2.000.000, bukan dari Rp 5.000.000.
+        ->and($p['potongan'])->toBe(500000)
+        ->and($p['kembali'])->toBe(1500000);
+});
+
+test('uang muka yang belum menutup bagian yang tetap berangkat tidak mengembalikan apa pun', function () {
+    /*
+     | Pemesan membayar DP Rp 2.000.000 dari Rp 5.000.000, lalu membatalkan 2
+     | dari 5 orang. Tiga yang tetap berangkat masih berutang Rp 3.000.000 —
+     | jadi tidak ada uang yang boleh berangkat ke mana pun. Tanpa pagar ini
+     | layar akan menawarkan mengembalikan seluruh uang mukanya, dan tiga orang
+     | berangkat tanpa membayar sepeser pun.
+     */
+    $trip = tripRombongan(40, 5);
+    bayar($trip->kode, 2000000);
+
+    $p = PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 2);
+
+    expect($p['dibayar'])->toBe(2000000)
+        ->and($p['dapat_dikembalikan'])->toBe(0)
+        ->and($p['kembali'])->toBe(0);
+});
+
+test('pembatalan penuh menghasilkan angka yang sama persis seperti sebelumnya', function () {
+    // Pagar kemunduran: yang membatalkan seluruh rombongan tidak boleh ikut
+    // terkena pembagian apa pun.
+    $trip = tripRombongan(40, 5);
+    bayar($trip->kode, 5000000);
+
+    $penuh = PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 5);
+    $tanpaAngka = PerkiraanPotongan::untuk($trip->fresh());
+
+    expect($penuh['sebagian'])->toBeFalse()
+        ->and($penuh['sisa_tagihan'])->toBe(0)
+        ->and($penuh['kembali'])->toBe(5000000)
+        ->and($tanpaAngka['kembali'])->toBe(5000000);
+});
+
+test('angka dibatalkan yang mustahil tidak pernah membesarkan pengembalian', function () {
+    $trip = tripRombongan(40, 5);
+    bayar($trip->kode, 5000000);
+
+    // Lebih besar daripada jumlah pesertanya, dan nol: keduanya dibaca sebagai
+    // batas yang masuk akal, bukan sebagai pengali bebas.
+    expect(PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 99)['kembali'])->toBe(5000000)
+        ->and(PerkiraanPotongan::untuk($trip->fresh(), jumlahDibatalkan: 0)['dibatalkan'])->toBe(1);
+});
+
+test('sewa kendaraan tidak punya peserta, jadi tidak pernah sebagian', function () {
+    $sewa = sewaMulai(now()->addDays(10)->setTime(8, 0)->toDateTimeString());
+    bayar($sewa->kode, 1000000);
+
+    $p = PerkiraanPotongan::untuk($sewa->fresh(), jumlahDibatalkan: 3);
+
+    expect($p['sebagian'])->toBeFalse()
+        ->and($p['peserta'])->toBe(1)
+        ->and($p['sisa_tagihan'])->toBe(0);
+});

@@ -31,12 +31,15 @@ class PerkiraanPotongan
      *     jenis: string, batas: string, persen: int, jam_tersisa: int|null,
      *     total: int, dibayar: int, potongan: int, kembali: int,
      *     total_teks: string, dibayar_teks: string, potongan_teks: string,
-     *     kembali_teks: string, lewat: bool
+     *     kembali_teks: string, lewat: bool, peserta: int, dibatalkan: int,
+     *     sebagian: bool, bagian: int, bagian_teks: string,
+     *     sisa_tagihan: int, sisa_tagihan_teks: string, dapat_dikembalikan: int
      * }|null
      */
     public static function untuk(
         PendaftaranOpenTrip|PenyewaanKendaraan|null $pesanan,
         ?int $potonganDitetapkan = null,
+        ?int $jumlahDibatalkan = null,
     ): ?array {
         if (! $pesanan) {
             return null;
@@ -65,14 +68,47 @@ class PerkiraanPotongan
         $baris = self::baris($sewa, $jamTersisa);
 
         $persen = (int) ($baris['persen'] ?? 100);
-        $usulan = min((int) round($total * $persen / 100), $dibayar);
 
-        // Angka admin menang bila ada. Tetap dibatasi jumlah yang sudah
-        // dibayarkan: salah ketik satu nol pada isian tidak boleh berubah
-        // menjadi tagihan kepada orang yang sedang membatalkan.
+        /*
+         | PEMBATALAN SEBAGIAN.
+         |
+         | Borang publik sudah lama menanyakan berapa ORANG yang dibatalkan,
+         | dan jawabannya tersimpan — tetapi tidak satu pun hitungan memakainya.
+         | Akibatnya pembatalan 2 dari 5 peserta diusulkan kembali sebesar
+         | SELURUH uang yang pernah masuk, termasuk bagian tiga orang yang tetap
+         | berangkat. Pada pesanan Rp 5.000.000 itu Rp 3.000.000 terlalu banyak,
+         | sekali klik, dan uangnya tidak kembali dengan sendirinya.
+         |
+         | Yang dipakai: bagian yang dibatalkan (total x dibatalkan/peserta),
+         | dan uang yang masih harus tinggal di kami untuk yang tetap berangkat
+         | (sisa tagihan). Yang boleh kembali paling banyak sebesar selisihnya —
+         | pemesan yang baru membayar uang muka lebih kecil daripada sisa
+         | tagihan tidak menerima apa pun, dan itu benar: uangnya memang masih
+         | kurang untuk yang tetap jalan.
+         |
+         | Pembatalan penuh jatuh ke angka yang sama persis seperti sebelumnya:
+         | sisa tagihannya nol.
+         */
+        $peserta = $sewa ? 1 : max(1, (int) ($pesanan->jumlah_peserta ?? 1));
+        $dibatalkan = $jumlahDibatalkan === null
+            ? $peserta
+            : max(1, min($jumlahDibatalkan, $peserta));
+        $sebagian = $dibatalkan < $peserta;
+
+        $bagian = $sebagian ? (int) round($total * $dibatalkan / $peserta) : $total;
+        $sisaTagihan = max(0, $total - $bagian);
+
+        // Uang yang mungkin kembali, sebelum potongan apa pun.
+        $pool = max(0, $dibayar - $sisaTagihan);
+
+        $usulan = min((int) round($bagian * $persen / 100), $pool);
+
+        // Angka admin menang bila ada. Tetap dibatasi yang mungkin kembali:
+        // salah ketik satu nol pada isian tidak boleh berubah menjadi tagihan
+        // kepada orang yang sedang membatalkan.
         $ditetapkan = $potonganDitetapkan !== null;
-        $potongan = $ditetapkan ? min(max(0, $potonganDitetapkan), $dibayar) : $usulan;
-        $kembali = max(0, $dibayar - $potongan);
+        $potongan = $ditetapkan ? min(max(0, $potonganDitetapkan), $pool) : $usulan;
+        $kembali = max(0, $pool - $potongan);
 
         return [
             // Dua angka disimpan berdampingan supaya layar bisa menunjukkan
@@ -93,6 +129,18 @@ class PerkiraanPotongan
             'potongan_teks' => RincianBiaya::rupiah($potongan),
             'kembali' => $kembali,
             'kembali_teks' => RincianBiaya::rupiah($kembali),
+
+            // Dikirim apa adanya supaya layar bisa MENUNJUKKAN dasarnya, bukan
+            // cuma hasilnya: angka pengembalian yang berbeda dari tebakan admin
+            // tanpa keterangan akan ditimpa tangan, dan pagar ini hilang.
+            'peserta' => $peserta,
+            'dibatalkan' => $dibatalkan,
+            'sebagian' => $sebagian,
+            'bagian' => $bagian,
+            'bagian_teks' => RincianBiaya::rupiah($bagian),
+            'sisa_tagihan' => $sisaTagihan,
+            'sisa_tagihan_teks' => RincianBiaya::rupiah($sisaTagihan),
+            'dapat_dikembalikan' => $pool,
         ];
     }
 

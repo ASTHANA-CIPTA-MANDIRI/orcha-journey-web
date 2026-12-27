@@ -233,3 +233,104 @@ test('detail pembatalan mengirim jejak pengembaliannya, dan buktinya bertanda ta
     // 'pengembalian' ikut daftar putih BerkasRahasia, sama seperti bukti bayar.
     expect($pengembalian['bukti'])->toContain('signature=');
 });
+
+test('jejak ubah status pembatalan BISA ditemukan lewat kode pesanannya', function () {
+    /*
+     | Cacat yang terbukti: catat() dipanggil dengan kunci 'kode_pendaftaran',
+     | padahal yang dibacanya 'kode'. Kolom yang dicari /jejak-audit?kode=...
+     | tertinggal NULL, jadi keputusan pembatalan tidak pernah muncul di
+     | riwayat pesanannya — pertanyaan "siapa yang menyetujui ini, kapan"
+     | tidak bisa dijawab sama sekali.
+     */
+    $pembatalan = pdApiPembatalan();
+    $pembatalan->update(['status' => 'diajukan']);
+
+    $this->withHeaders(pdApiKepala())
+        ->patchJson("/api/v1/pembatalan/{$pembatalan->id}/status", ['status' => 'diproses'])
+        ->assertOk();
+
+    $jejak = JejakAudit::where('aksi', 'ubah status pembatalan')->firstOrFail();
+
+    expect($jejak->kode)->toBe($pembatalan->kode_pendaftaran);
+
+    $ketemu = $this->withHeaders(pdApiKepala())
+        ->getJson('/api/v1/jejak-audit?kode='.$pembatalan->kode_pendaftaran)
+        ->json('data');
+
+    expect(collect($ketemu)->pluck('aksi')->all())->toContain('ubah status pembatalan');
+});
+
+test('status TIDAK boleh mundur dari dana_dikirim selama catatan transfernya masih ada', function () {
+    /*
+     | Terbukti bisa: pembatalan yang dananya sudah dikirim diubah jadi
+     | 'ditolak', dan pesanannya dihidupkan kembali jadi 'baru' — pesanan
+     | aktif yang uangnya sudah berada di rekening pelanggan. Ia berangkat
+     | tanpa membayar, dan catatan transfernya tetap tersimpan sebagai bukti
+     | bahwa kami yang mengirimnya.
+     */
+    $pembatalan = pdApiPembatalan();
+    $pembatalan->update([
+        'nominal_dikembalikan' => 1_500_000,
+        'dikembalikan_pada' => now()->toDateString(),
+        'bukti_transfer' => 'bukti-pengembalian/x.webp',
+        'status' => 'dana_dikirim',
+    ]);
+
+    // Pesanannya sudah batal, sebagaimana sesudah pembatalan disetujui.
+    $pesanan = PendaftaranOpenTrip::where('kode', $pembatalan->kode_pendaftaran)->first();
+    $pesanan->update(['status' => 'batal']);
+
+    $this->withHeaders(pdApiKepala())
+        ->patchJson("/api/v1/pembatalan/{$pembatalan->id}/status", ['status' => 'ditolak'])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.status.0', 'Status tidak bisa mundur dari Dana Dikirim.');
+
+    expect($pembatalan->fresh()->status)->toBe('dana_dikirim');
+
+    // Pesanan yang uangnya sudah dikirim balik tidak boleh hidup lagi.
+    expect($pesanan->fresh()->status)->toBe('batal');
+});
+
+test('dana_dikirim boleh tetap dana_dikirim — menyimpan catatan admin tidak ikut terhalang', function () {
+    // Pagarnya cuma menahan MUNDUR. Membetulkan catatan admin pada pengajuan
+    // yang sudah selesai adalah hal yang wajar dan sering.
+    $pembatalan = pdApiPembatalan();
+    $pembatalan->update([
+        'nominal_dikembalikan' => 1_500_000,
+        'dikembalikan_pada' => now()->toDateString(),
+        'bukti_transfer' => 'bukti-pengembalian/x.webp',
+        'status' => 'dana_dikirim',
+    ]);
+
+    $this->withHeaders(pdApiKepala())
+        ->patchJson("/api/v1/pembatalan/{$pembatalan->id}/status", [
+            'status' => 'dana_dikirim',
+            'catatan_admin' => 'Ditransfer lewat BCA pagi ini.',
+        ])
+        ->assertOk();
+
+    expect($pembatalan->fresh()->catatan_admin)->toBe('Ditransfer lewat BCA pagi ini.');
+});
+
+test('pengembalian pada pembatalan sebagian dibatasi bagiannya, bukan seluruh yang dibayar', function () {
+    /*
+     | Pagar lama berbunyi "tidak boleh melebihi yang pernah dibayar". Pada
+     | pembatalan sebagian itu terlalu longgar: seluruh uang rombongan boleh
+     | dikirim balik hanya karena dua orang batal.
+     */
+    $pembatalan = pdApiPembatalan(dibayar: 5_000_000);
+
+    $pendaftaran = PendaftaranOpenTrip::where('kode', $pembatalan->kode_pendaftaran)->first();
+    $pendaftaran->update(['jumlah_peserta' => 5]);
+    $pembatalan->update(['jumlah_dibatalkan' => 2, 'potongan_ditetapkan' => null]);
+
+    $this->withHeaders(pdApiKepala())
+        ->postJson("/api/v1/pembatalan/{$pembatalan->id}/pengembalian", [
+            'nominal_dikembalikan' => 5_000_000,
+            'dikembalikan_pada' => now()->toDateString(),
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.nominal_dikembalikan.0', 'Melebihi yang boleh dikembalikan.');
+
+    expect($pembatalan->fresh()->nominal_dikembalikan)->toBeNull();
+});

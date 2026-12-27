@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembatalanResource;
 use App\Models\OpenTrip\Pembatalan;
 use App\Support\GambarWebp;
+use App\Support\PerkiraanPotongan;
 use App\Support\SelaraskanPembatalan;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
@@ -105,6 +106,32 @@ class PembatalanController extends ApiController
             ], 422);
         }
 
+        /*
+         | Langkah MUNDUR dari 'dana_dikirim' ditutup.
+         |
+         | Terbukti bisa: pembatalan yang dananya sudah dikirim — lengkap
+         | dengan nominal, tanggal, dan buktinya — diubah jadi 'ditolak',
+         | dan pesanannya dihidupkan kembali jadi 'baru'. Hasilnya pesanan
+         | aktif yang uangnya sudah berada di rekening pelanggan: ia berangkat
+         | tanpa membayar, dan catatan transfernya tetap tersimpan sebagai
+         | bukti bahwa kami yang mengirimnya.
+         |
+         | Yang dilarang cuma mundurnya. Membetulkan catatan transfer yang
+         | salah tetap bisa lewat /pengembalian, dan sesudah nominalnya
+         | dikosongkan statusnya boleh turun lagi.
+         */
+        if ($pembatalan->status === 'dana_dikirim'
+            && ($data['status'] ?? null) !== 'dana_dikirim'
+            && $pembatalan->pengembalianTercatat()) {
+            return response()->json([
+                'pesan' => 'Dananya sudah tercatat dikirim '
+                    .'(Rp '.number_format((int) $pembatalan->nominal_dikembalikan, 0, ',', '.')
+                    .' pada '.$pembatalan->dikembalikan_pada?->format('d/m/Y').'). '
+                    .'Betulkan dulu catatan pengembaliannya sebelum menurunkan statusnya.',
+                'errors' => ['status' => ['Status tidak bisa mundur dari Dana Dikirim.']],
+            ], 422);
+        }
+
         $sebelum = $pembatalan->status;
         $pembatalan->update($data);
 
@@ -113,8 +140,19 @@ class PembatalanController extends ApiController
         // tertinggal adalah status pesanannya.
         SelaraskanPembatalan::jalankan($pembatalan->fresh());
 
+        /*
+         | Kuncinya 'kode', BUKAN 'kode_pendaftaran'.
+         |
+         | catat() membaca 'kode' untuk mengisi kolom yang dicari
+         | /jejak-audit?kode=... Dengan nama yang lain, kodenya cuma ikut
+         | sebagai teks di dalam ringkasan dan kolomnya tertinggal NULL —
+         | terbukti: pencarian jejak lewat kode pesanan memulangkan NOL baris
+         | untuk keputusan pembatalan, dan pertanyaan "siapa yang menyetujui
+         | pembatalan ini, kapan" tidak bisa dijawab sama sekali. Ini satu-
+         | satunya pemanggilan catat() di seluruh Orcha yang salah kunci.
+         */
         $this->catat($request, 'ubah status pembatalan', [
-            'kode_pendaftaran' => $pembatalan->kode_pendaftaran,
+            'kode' => $pembatalan->kode_pendaftaran,
             'dari' => $sebelum,
             'ke' => $data['status'],
         ]);
@@ -153,11 +191,29 @@ class PembatalanController extends ApiController
          */
         $dibayar = (int) (TagihanPesanan::untuk($pembatalan->pesanan(), hanyaDiterima: true)['sudah'] ?? 0);
 
-        if ($data['nominal_dikembalikan'] > $dibayar) {
+        /*
+         | Pada pembatalan SEBAGIAN batasnya bukan seluruh yang pernah dibayar,
+         | melainkan yang tersisa sesudah bagian peserta yang TETAP BERANGKAT
+         | ditinggalkan di kami. Tanpa ini pagarnya mengizinkan seluruh uang
+         | rombongan dikirim balik hanya karena dua orang batal.
+         */
+        $perkiraan = PerkiraanPotongan::untuk(
+            $pembatalan->pesanan(),
+            $pembatalan->potongan_ditetapkan,
+            $pembatalan->jumlah_dibatalkan,
+        );
+
+        $batas = $perkiraan === null ? $dibayar : (int) $perkiraan['dapat_dikembalikan'];
+
+        if ($data['nominal_dikembalikan'] > $batas) {
             return response()->json([
-                'pesan' => 'Nominalnya melebihi yang pernah dibayar pelanggan '
-                    .'(Rp '.number_format($dibayar, 0, ',', '.').'). Periksa lagi angkanya.',
-                'errors' => ['nominal_dikembalikan' => ['Melebihi yang pernah dibayar.']],
+                'pesan' => $batas < $dibayar
+                    ? 'Nominalnya melebihi yang boleh dikembalikan untuk pembatalan sebagian ini '
+                        .'(Rp '.number_format($batas, 0, ',', '.').'). Sisanya bagian peserta '
+                        .'yang tetap berangkat. Periksa lagi angkanya.'
+                    : 'Nominalnya melebihi yang pernah dibayar pelanggan '
+                        .'(Rp '.number_format($batas, 0, ',', '.').'). Periksa lagi angkanya.',
+                'errors' => ['nominal_dikembalikan' => ['Melebihi yang boleh dikembalikan.']],
             ], 422);
         }
 

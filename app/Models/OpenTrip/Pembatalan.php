@@ -59,6 +59,34 @@ class Pembatalan extends Model
         return $this->nominal_dikembalikan === 0 || filled($this->bukti_transfer);
     }
 
+    /**
+     * Apakah yang dibatalkan hanya SEBAGIAN pesertanya?
+     *
+     * Borang publik mengizinkan pemohon membatalkan sebagian rombongannya —
+     * "dua dari lima orang batal, tiga lainnya tetap berangkat". Sebelum ini
+     * jawabannya tersimpan tetapi tidak pernah dibaca, jadi menyetujuinya
+     * membatalkan SELURUH pesanan: tiga orang yang tetap berangkat ikut
+     * terhapus, dan yang menemukan biasanya mereka sendiri, di hari H.
+     *
+     * Sewa kendaraan tidak punya peserta, jadi selalu penuh.
+     */
+    public function sebagian(): bool
+    {
+        $pesanan = $this->pesanan();
+
+        if (! $pesanan instanceof PendaftaranOpenTrip) {
+            return false;
+        }
+
+        $peserta = (int) ($pesanan->jumlah_peserta ?? 0);
+        $dibatalkan = (int) ($this->jumlah_dibatalkan ?? 0);
+
+        // Nol atau lebih besar daripada jumlah pesertanya dibaca sebagai
+        // penuh: angka yang tidak masuk akal tidak boleh diam-diam
+        // menyelamatkan pesanan yang memang harus batal.
+        return $peserta > 1 && $dibatalkan > 0 && $dibatalkan < $peserta;
+    }
+
     public function pendaftaran(): BelongsTo
     {
         return $this->belongsTo(PendaftaranOpenTrip::class, 'kode_pendaftaran', 'kode');

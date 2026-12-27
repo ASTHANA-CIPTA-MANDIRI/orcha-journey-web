@@ -39,6 +39,28 @@ class SelaraskanPembatalan
         }
 
         if (in_array($pembatalan->status, self::DISETUJUI, true)) {
+            /*
+             | Pembatalan SEBAGIAN tidak membatalkan pesanannya.
+             |
+             | Dulu ia membatalkan: "dua dari lima orang batal" disetujui, lalu
+             | seluruh pesanan berstatus batal — tiga orang yang tetap berangkat
+             | ikut terhapus, dan yang menemukannya biasanya mereka sendiri, di
+             | hari keberangkatan.
+             |
+             | Jumlah pesertanya SENGAJA tidak dikecilkan sendiri di sini.
+             | Mengubahnya menyentuh kuota paket, baris peserta, riwayat
+             | kesehatan, dan RAB sekaligus — tujuh hal yang harus dibetulkan
+             | bersama, dan keliru di salah satunya menghapus nama orang. Yang
+             | dikerjakan di sini cuma menahan kerusakan; yang menyesuaikan
+             | jumlah pesertanya tetap admin, di layar pesanan, dan layar
+             | pembatalan menyuruhnya ke sana dengan jelas.
+             */
+            if ($pembatalan->sebagian()) {
+                self::tandaiBuktiMenunggu($pembatalan);
+
+                return;
+            }
+
             self::batalkan($pembatalan, $pesanan);
 
             return;
@@ -60,15 +82,32 @@ class SelaraskanPembatalan
             $pesanan->update(['status' => 'batal']);
         }
 
-        // Bukti yang masih menunggu ditandai, bukan diputuskan. Catatannya
-        // ditambahkan, tidak menimpa — admin mungkin sudah menulis sesuatu di
-        // sana, dan catatan orang tidak boleh hilang karena proses otomatis.
+        self::tandaiBuktiMenunggu($pembatalan);
+    }
+
+    /**
+     * Bukti yang masih menunggu ditandai, bukan diputuskan.
+     *
+     * Catatannya ditambahkan, tidak menimpa — admin mungkin sudah menulis
+     * sesuatu di sana, dan catatan orang tidak boleh hilang karena proses
+     * otomatis. Berlaku juga untuk pembatalan sebagian: jumlah yang
+     * benar-benar masuk tetap menentukan besar pengembaliannya.
+     */
+    private static function tandaiBuktiMenunggu(Pembatalan $pembatalan): void
+    {
         KonfirmasiPembayaran::where('kode', $pembatalan->kode_pendaftaran)
             ->where('status', 'menunggu')
             ->get()
-            ->each(function (KonfirmasiPembayaran $bayar) {
-                $tanda = 'Pesanan ini dibatalkan. Periksa bukti ini lebih dulu — '
-                    .'jumlah yang benar-benar masuk menentukan besar pengembalian.';
+            ->each(function (KonfirmasiPembayaran $bayar) use ($pembatalan) {
+                // Kalimatnya menyebut keadaan yang BENAR. Menandai bukti pada
+                // pembatalan sebagian dengan "pesanan ini dibatalkan" membuat
+                // admin berikutnya menolak bukti milik tiga orang yang tetap
+                // berangkat.
+                $tanda = $pembatalan->sebagian()
+                    ? 'Sebagian peserta pesanan ini dibatalkan. Periksa bukti ini lebih dulu — '
+                        .'jumlah yang benar-benar masuk menentukan besar pengembalian.'
+                    : 'Pesanan ini dibatalkan. Periksa bukti ini lebih dulu — '
+                        .'jumlah yang benar-benar masuk menentukan besar pengembalian.';
 
                 if (str_contains((string) $bayar->catatan_admin, $tanda)) {
                     return;

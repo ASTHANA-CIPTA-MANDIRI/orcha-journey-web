@@ -476,7 +476,11 @@ class PendaftaranController extends ApiController
          | Yang menentukan bukan ada tidaknya rekening, melainkan ANGKANYA.
          */
         $perkiraan = $pembatalan
-            ? PerkiraanPotongan::untuk($pembatalan->pesanan(), $pembatalan->potongan_ditetapkan)
+            ? PerkiraanPotongan::untuk(
+                $pembatalan->pesanan(),
+                $pembatalan->potongan_ditetapkan,
+                $pembatalan->jumlah_dibatalkan,
+            )
             : null;
 
         $data['pembatalan'] = $pembatalan ? [

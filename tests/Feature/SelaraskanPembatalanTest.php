@@ -23,11 +23,20 @@ function kepala(): array
     ];
 }
 
-function ajukanBatal(string $kode): Pembatalan
+/**
+ * Pengajuan pembatalan untuk SELURUH rombongan, kecuali diminta lain.
+ *
+ * Angkanya menentukan, dan dulu tidak: fikstur ini pernah menulis
+ * jumlah_dibatalkan = 1 pada pesanan berisi 2 peserta — pembatalan SEBAGIAN —
+ * sambil menuntut perilaku pembatalan penuh, dan ketiga ujinya hijau. Itu
+ * bentuk kelalaian yang sama dengan cacatnya sendiri: kodenya memang tidak
+ * pernah membaca angka itu.
+ */
+function ajukanBatal(string $kode, int $dibatalkan = 2): Pembatalan
 {
     return Pembatalan::create([
         'kode_pendaftaran' => $kode, 'nama_pemohon' => 'Budi', 'whatsapp' => '0812',
-        'alasan' => 'kondisi_kesehatan', 'jumlah_dibatalkan' => 1, 'bank' => 'BCA',
+        'alasan' => 'kondisi_kesehatan', 'jumlah_dibatalkan' => $dibatalkan, 'bank' => 'BCA',
         'nomor_rekening' => '123456', 'atas_nama_rekening' => 'Budi',
     ]);
 }
@@ -207,4 +216,66 @@ test('kode yang tidak dikenal tidak menggagalkan perubahan status', function () 
         ->assertOk();
 
     expect($batal->fresh()->status)->toBe('disetujui');
+});
+
+test('pembatalan SEBAGIAN tidak membatalkan pesanannya', function () {
+    /*
+     | Cacat yang terbukti: "1 dari 2 orang batal" disetujui, lalu seluruh
+     | pesanan berstatus batal — orang yang tetap berangkat ikut terhapus, dan
+     | yang menemukannya biasanya mereka sendiri di hari keberangkatan.
+     */
+    $trip = tripBaru();                       // 2 peserta
+    $batal = ajukanBatal($trip->kode, 1);     // satu saja yang batal
+
+    $this->patchJson("/api/v1/pembatalan/{$batal->id}/status", ['status' => 'disetujui'], kepala())
+        ->assertOk();
+
+    expect($trip->fresh()->status)->toBe('dp_masuk');
+});
+
+test('pembatalan sebagian tetap menandai bukti bayar yang masih menunggu', function () {
+    // Jumlah yang benar-benar masuk tetap menentukan besar pengembaliannya,
+    // sebagian atau penuh.
+    $trip = tripBaru();
+
+    $bayar = KonfirmasiPembayaran::create([
+        'kode' => $trip->kode, 'jenis' => 'dp', 'nominal' => 500000,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Budi', 'status' => 'menunggu',
+    ]);
+
+    $batal = ajukanBatal($trip->kode, 1);
+
+    $this->patchJson("/api/v1/pembatalan/{$batal->id}/status", ['status' => 'disetujui'], kepala())
+        ->assertOk();
+
+    // Kalimatnya menyebut keadaan yang benar: SEBAGIAN, bukan seluruhnya.
+    expect($bayar->fresh()->catatan_admin)
+        ->toContain('Sebagian peserta pesanan ini dibatalkan');
+});
+
+test('pembatalan seluruh peserta tetap membatalkan pesanannya', function () {
+    // Pagar sebaliknya: angka yang sama besar dengan jumlah pesertanya BUKAN
+    // sebagian, dan tidak boleh ikut terselamatkan.
+    $trip = tripBaru();
+    $batal = ajukanBatal($trip->kode, 2);
+
+    $this->patchJson("/api/v1/pembatalan/{$batal->id}/status", ['status' => 'disetujui'], kepala())
+        ->assertOk();
+
+    expect($trip->fresh()->status)->toBe('batal');
+});
+
+test('jumlah dibatalkan yang mustahil dibaca sebagai pembatalan penuh', function () {
+    // Nol dan angka yang lebih besar daripada jumlah pesertanya tidak boleh
+    // diam-diam menyelamatkan pesanan yang memang harus batal.
+    foreach ([0, 9] as $angka) {
+        $trip = tripBaru();
+        $batal = ajukanBatal($trip->kode, $angka);
+
+        $this->patchJson("/api/v1/pembatalan/{$batal->id}/status", ['status' => 'disetujui'], kepala())
+            ->assertOk();
+
+        expect($trip->fresh()->status)->toBe('batal');
+    }
 });
