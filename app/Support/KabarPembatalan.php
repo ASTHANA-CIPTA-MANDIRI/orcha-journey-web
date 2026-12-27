@@ -124,4 +124,54 @@ class KabarPembatalan
             ),
         );
     }
+
+    /**
+     * Dananya DISIMPAN sebagai titipan, bukan ditransfer balik.
+     *
+     * Surat tersendiri, bukan danaDikirim() dengan kalimat ditukar. Yang
+     * membedakannya bukan gaya bahasa melainkan apa yang harus dilakukan
+     * penerimanya: pada transfer ia menunggu mutasi dan mengadu kalau tidak
+     * masuk; di sini tidak ada mutasi yang akan pernah muncul, dan menunggu
+     * adalah hal yang paling tidak boleh ia lakukan.
+     *
+     * Justru surat inilah yang membuat titipannya ada dalam ingatan DUA
+     * pihak. Selama ini hanya kantor yang tahu — dan kantor lupa.
+     */
+    public static function danaDisimpan(Pembatalan $pembatalan): void
+    {
+        if (blank($pembatalan->email)) {
+            return;
+        }
+
+        // Titipan nol tidak menitipkan apa pun; suratnya cuma membingungkan.
+        if ((int) $pembatalan->nominal_dikembalikan <= 0) {
+            return;
+        }
+
+        $rincian = [
+            'Kode pesanan' => $pembatalan->kode_pendaftaran,
+            'Nominal dititipkan' => 'Rp '.number_format((int) $pembatalan->nominal_dikembalikan, 0, ',', '.'),
+            'Dicatat pada' => $pembatalan->dikembalikan_pada?->translatedFormat('j F Y'),
+            // Nomor WhatsApp-nya DISEBUT, karena itulah kunci titipannya:
+            // yang memakainya nanti harus memesan dengan nomor yang sama.
+            'Atas nomor' => $pembatalan->whatsapp,
+        ];
+
+        KirimPemberitahuan::kirim(
+            'Dana Pembatalan Disimpan Sebagai Titipan',
+            $pembatalan->kode_pendaftaran,
+            $rincian,
+            $pembatalan->catatan_admin,
+            pelanggan: new SalinanPelanggan(
+                email: $pembatalan->email,
+                judul: 'Dana Anda Kami Simpan Sebagai Titipan',
+                langkah: 'Uangnya TIDAK kami transfer balik — atas permintaan Anda, kami simpan '
+                    .'sebagai titipan dan bisa dipakai untuk pemesanan berikutnya. Sebutkan kode '
+                    .'pesanan di atas saat memesan lagi, dan pesan dengan nomor WhatsApp yang sama. '
+                    .'Kalau Anda berubah pikiran dan ingin uangnya dikirim ke rekening, balas '
+                    .'WhatsApp kami kapan saja.',
+                rincian: $rincian,
+            ),
+        );
+    }
 }

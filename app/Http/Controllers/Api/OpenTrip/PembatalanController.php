@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\OpenTrip;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembatalanResource;
 use App\Models\OpenTrip\Pembatalan;
+use App\Models\Pelanggan\SaldoPelanggan;
 use App\Support\GambarWebp;
 use App\Support\KabarPembatalan;
 use App\Support\PerkiraanPotongan;
@@ -13,6 +14,7 @@ use App\Support\TagihanPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 class PembatalanController extends ApiController
 {
@@ -280,7 +282,19 @@ class PembatalanController extends ApiController
             'nominal_dikembalikan' => 'required|integer|min:0',
             'dikembalikan_pada' => 'required|date',
             'bukti' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+            /*
+             | Caranya: ditransfer balik, atau DISIMPAN jadi titipan.
+             |
+             | Bawaannya transfer, supaya pemanggil lama yang tidak mengirim
+             | apa-apa berjalan persis seperti sebelumnya. Jalur kedua ini
+             | sudah disebut-sebut di docblock SaldoController dan PakaiSaldo
+             | jauh sebelum ada — yang kurang selama ini memang jalurnya,
+             | bukan kalimatnya.
+             */
+            'cara' => ['nullable', 'in:transfer,saldo'],
         ]);
+
+        $cara = $data['cara'] ?? 'transfer';
 
         /*
          | Tidak boleh melebihi yang pernah MASUK.
@@ -323,7 +337,17 @@ class PembatalanController extends ApiController
         // punya transfer untuk dibuktikan — lihat Pembatalan::pengembalianTercatat().
         $bukti = $request->file('bukti');
 
-        if ($data['nominal_dikembalikan'] > 0 && ! $bukti && blank($pembatalan->bukti_transfer)) {
+        /*
+         | Bukti wajib HANYA kalau uangnya benar-benar berangkat.
+         |
+         | Dana yang disimpan jadi titipan tidak punya transfer untuk
+         | dibuktikan, dan tidak akan pernah punya. Yang membuktikannya baris
+         | titipan yang lahir di bawah — dan itu dituntut sama kerasnya.
+         */
+        if ($cara === 'transfer'
+            && $data['nominal_dikembalikan'] > 0
+            && ! $bukti
+            && blank($pembatalan->bukti_transfer)) {
             return response()->json([
                 'pesan' => 'Lampirkan bukti transfernya. Pengembalian tanpa bukti '
                     .'tidak bisa dibantahkan saat ditagih kedua kali.',
@@ -331,24 +355,99 @@ class PembatalanController extends ApiController
             ], 422);
         }
 
-        $pembatalan->update([
-            'nominal_dikembalikan' => $data['nominal_dikembalikan'],
-            'dikembalikan_pada' => $data['dikembalikan_pada'],
-            'bukti_transfer' => $bukti ? self::simpanBukti($bukti) : $pembatalan->bukti_transfer,
-            'dicatat_oleh' => $request->attributes->get('admin_pemanggil') ?: 'tidak diketahui',
-        ]);
+        /*
+         | Titipan senilai nol tidak menitipkan apa pun, tetapi tetap muncul di
+         | daftar titipan sebagai janji kepada pelanggan — dan janji itulah
+         | yang dibaca saat ia menagih. Dipagari di sini, bukan di layar:
+         | muatan bisa dikirim tanpa pernah melewati borang mana pun.
+         */
+        if ($cara === 'saldo' && $data['nominal_dikembalikan'] < 1000) {
+            return response()->json([
+                'pesan' => 'Tidak ada yang bisa disimpan sebagai titipan. '
+                    .'Sebutkan nominalnya, minimal Rp 1.000.',
+                'errors' => ['nominal_dikembalikan' => ['Terlalu kecil untuk dititipkan.']],
+            ], 422);
+        }
 
-        KabarPembatalan::danaDikirim($pembatalan->fresh());
+        /*
+         | Sekali saja. Tombolnya ditekan dua kali — karena lambat, karena
+         | ragu, karena dua admin membuka layar yang sama — dan tanpa pagar
+         | ini lahir DUA baris titipan bernilai penuh untuk satu pembatalan.
+         | Uang yang tidak pernah ada, tercatat sebagai janji kepada
+         | pelanggan, dan janji itulah yang dibaca saat ia menagih.
+         |
+         | Ditolak, bukan diam-diam dilewati: admin harus tahu titipannya
+         | memang sudah ada, bukan mengira tekanannya gagal lalu mencari
+         | cara lain.
+         */
+        if ($cara === 'saldo' && $pembatalan->saldo_id !== null) {
+            return response()->json([
+                'pesan' => 'Dana pembatalan ini sudah disimpan sebagai titipan. '
+                    .'Buka layar Titipan Saldo untuk melihatnya.',
+                'errors' => ['cara' => ['Titipannya sudah pernah dibuat.']],
+            ], 422);
+        }
+
+        $oleh = $request->attributes->get('admin_pemanggil') ?: 'tidak diketahui';
+        $saldo = null;
+
+        /*
+         | Satu transaksi. Pembatalan yang sudah bertanda "dikembalikan"
+         | sementara titipannya gagal ditulis adalah uang pelanggan yang
+         | hilang dari dua tempat sekaligus: tidak di rekeningnya, dan tidak
+         | di daftar titipan.
+         */
+        DB::transaction(function () use ($pembatalan, $data, $bukti, $cara, $oleh, &$saldo) {
+            if ($cara === 'saldo') {
+                $pesanan = $pembatalan->pesanan();
+
+                $saldo = SaldoPelanggan::create([
+                    // Nomor pemohon, bukan nomor pesanan: yang akan memakai
+                    // titipannya adalah orang yang mengajukan pembatalan.
+                    'whatsapp' => $pembatalan->whatsapp ?: $pesanan?->whatsapp,
+                    'nama' => $pembatalan->nama_pemohon ?: $pesanan?->nama,
+                    'nominal' => $data['nominal_dikembalikan'],
+                    'asal_kode' => $pembatalan->kode_pendaftaran,
+                    'alasan' => mb_substr(
+                        'Dana pembatalan yang dipilih disimpan, bukan ditransfer balik',
+                        0,
+                        191,
+                    ),
+                    'dicatat_oleh' => $oleh,
+                ]);
+            }
+
+            $pembatalan->update([
+                'nominal_dikembalikan' => $data['nominal_dikembalikan'],
+                'dikembalikan_pada' => $data['dikembalikan_pada'],
+                'bukti_transfer' => $bukti ? self::simpanBukti($bukti) : $pembatalan->bukti_transfer,
+                'cara_pengembalian' => $cara,
+                'saldo_id' => $saldo?->id ?? $pembatalan->saldo_id,
+                'dicatat_oleh' => $oleh,
+            ]);
+        });
+
+        // Kabarnya berbeda: "sudah kami transfer" untuk uang yang berangkat,
+        // "kami simpan sebagai titipan" untuk yang tidak. Mengirim kabar
+        // transfer atas uang yang tidak pernah dikirim membuat pelanggan
+        // menunggu mutasi yang tidak akan pernah muncul.
+        $cara === 'saldo'
+            ? KabarPembatalan::danaDisimpan($pembatalan->fresh())
+            : KabarPembatalan::danaDikirim($pembatalan->fresh());
 
         $this->catat($request, 'catat pengembalian dana pembatalan', [
             'kode' => $pembatalan->kode_pendaftaran,
             'nominal' => $data['nominal_dikembalikan'],
             'tanggal' => $data['dikembalikan_pada'],
+            'cara' => $cara,
+            'titipan_id' => $saldo?->id,
         ]);
 
         return response()->json([
             'data' => (new PembatalanResource($pembatalan->fresh()->load(['pendaftaran.paket', 'penyewaan'])))->resolve(),
-            'pesan' => 'Pengembalian dana tercatat.',
+            'pesan' => $cara === 'saldo'
+                ? 'Dananya disimpan sebagai titipan atas nama pemohon.'
+                : 'Pengembalian dana tercatat.',
         ]);
     }
 

@@ -83,6 +83,18 @@ class PembatalanResource extends JsonResource
                 'bukti' => BerkasRahasia::tautan($this->bukti_transfer),
                 'dicatat_oleh' => $this->dicatat_oleh,
                 'tercatat' => $this->resource->pengembalianTercatat(),
+                /*
+                 | Ditransfer balik, atau disimpan jadi titipan.
+                 |
+                 | Dikirim sebagai NILAI, bukan disimpulkan layar dari ada
+                 | tidaknya bukti transfer. Menyimpulkannya berarti setiap
+                 | pengembalian yang buktinya belum sempat diunggah terbaca
+                 | sebagai titipan — dan layar menampilkan "dana disimpan"
+                 | untuk uang yang sebenarnya sudah berangkat.
+                 */
+                'cara' => $this->cara_pengembalian ?: 'transfer',
+                'disimpan_jadi_titipan' => $this->resource->disimpanJadiTitipan(),
+                'titipan_id' => $this->saldo_id,
             ],
             'pendaftaran' => $this->whenLoaded('pendaftaran', fn () => [
                 'kode' => $this->pendaftaran?->kode,

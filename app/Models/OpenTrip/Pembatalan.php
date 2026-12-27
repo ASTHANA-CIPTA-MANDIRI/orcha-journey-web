@@ -32,6 +32,8 @@ class Pembatalan extends Model
         'nominal_dikembalikan',
         'dikembalikan_pada',
         'bukti_transfer',
+        'cara_pengembalian',
+        'saldo_id',
         'dicatat_oleh',
     ];
 
@@ -40,6 +42,7 @@ class Pembatalan extends Model
         'potongan_ditetapkan' => 'integer',
         'nominal_dikembalikan' => 'integer',
         'dikembalikan_pada' => 'date',
+        'saldo_id' => 'integer',
     ];
 
     /**
@@ -56,7 +59,26 @@ class Pembatalan extends Model
             return false;
         }
 
+        /*
+         | Dana yang DISIMPAN jadi titipan tidak punya bukti transfer, dan
+         | tidak akan pernah punya: tidak ada uang yang berpindah rekening
+         | hari itu. Menuntut buktinya berarti pembatalan yang sudah selesai
+         | terbaca selamanya sebagai "belum dikembalikan" — dan admin mencari
+         | transfer yang memang tidak pernah ada.
+         |
+         | Yang membuktikannya baris titipannya sendiri, yang ditaut saldo_id.
+         */
+        if ($this->disimpanJadiTitipan()) {
+            return $this->saldo_id !== null;
+        }
+
         return $this->nominal_dikembalikan === 0 || filled($this->bukti_transfer);
+    }
+
+    /** Dananya disimpan sebagai titipan, bukan ditransfer balik. */
+    public function disimpanJadiTitipan(): bool
+    {
+        return $this->cara_pengembalian === 'saldo';
     }
 
     /**
