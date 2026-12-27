@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\OpenTrip\PembatalanResource;
 use App\Models\OpenTrip\Pembatalan;
 use App\Support\GambarWebp;
+use App\Support\KabarPembatalan;
 use App\Support\PerkiraanPotongan;
 use App\Support\SelaraskanPembatalan;
 use App\Support\TagihanPesanan;
@@ -236,6 +237,11 @@ class PembatalanController extends ApiController
         // tertinggal adalah status pesanannya.
         SelaraskanPembatalan::jalankan($pembatalan->fresh());
 
+        // Kabar ke pemohon. Tambahan, bukan pengganti WhatsApp — dan
+        // kegagalannya tidak pernah menggagalkan keputusan yang sudah
+        // tersimpan; KirimPemberitahuan mencatatnya di log.
+        KabarPembatalan::keputusan($pembatalan->fresh(), $sebelum);
+
         /*
          | Kuncinya 'kode', BUKAN 'kode_pendaftaran'.
          |
@@ -331,6 +337,8 @@ class PembatalanController extends ApiController
             'bukti_transfer' => $bukti ? self::simpanBukti($bukti) : $pembatalan->bukti_transfer,
             'dicatat_oleh' => $request->attributes->get('admin_pemanggil') ?: 'tidak diketahui',
         ]);
+
+        KabarPembatalan::danaDikirim($pembatalan->fresh());
 
         $this->catat($request, 'catat pengembalian dana pembatalan', [
             'kode' => $pembatalan->kode_pendaftaran,
