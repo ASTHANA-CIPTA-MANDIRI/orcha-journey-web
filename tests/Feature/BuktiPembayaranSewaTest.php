@@ -171,8 +171,8 @@ test('bentuknya SAMA PERSIS dengan daftar pembayaran pendaftaran', function () {
     expect($kunci)->toBe([
         'id', 'jenis', 'jenis_label', 'kanal', 'kanal_label', 'rincian',
         'nominal', 'nominal_formatted', 'tanggal_transfer', 'bank_pengirim',
-        'atas_nama_pengirim', 'bukti', 'catatan', 'status', 'status_label',
-        'catatan_admin', 'dibuat_pada',
+        'atas_nama_pengirim', 'bukti', 'bukti_riwayat', 'catatan', 'status',
+        'status_label', 'catatan_admin', 'dibuat_pada',
     ]);
 
     // Dan kedua endpoint benar-benar memanggil perakit yang sama, bukan
@@ -195,4 +195,135 @@ test('pesanan tanpa pembayaran mengirim larik kosong, bukan kunci yang hilang', 
 
     expect($balasan->json('data'))->toHaveKey('pembayaran')
         ->and($balasan->json('data.pembayaran'))->toBe([]);
+});
+
+test('bukti yang pernah diganti ikut sampai ke layar pesanan', function () {
+    /*
+     | Tertinggal saat BarisPembayaran lahir, dan itu kejadian KETIGA dari
+     | cacat yang sama: dua tempat menyusun daftar pembayaran, lalu berbeda
+     | pada satu kolom — 'kanal', lalu 'bukti', lalu kolom ini.
+     |
+     | Yang hilang bukan hiasan. Catatan uang yang buktinya berganti diam-diam
+     | adalah hal yang paling sulit dijelaskan saat dipersoalkan, dan yang
+     | mempersoalkannya biasanya bukan kita.
+     */
+    $sewa = sewaBukti();
+
+    buktiSewa($sewa, [
+        // Bentuk jalur yang BENAR-BENAR tersimpan — berawalan /storage/.
+        // Tanpa awalan itu BerkasRahasia tidak mengenalinya sebagai berkas
+        // yang dijaga dan mengembalikannya apa adanya, jadi penjaga tanda
+        // tangannya di bawah lolos tanpa menguji apa pun.
+        'bukti' => '/storage/bukti-bayar/baru.webp',
+        'bukti_riwayat' => [
+            ['jalur' => '/storage/bukti-bayar/lama.webp', 'diganti_pada' => '2026-12-20T09:00:00+07:00', 'oleh' => 'Rina'],
+        ],
+    ]);
+
+    $riwayat = BarisPembayaran::untuk($sewa->kode)[0]['bukti_riwayat'];
+
+    expect($riwayat)->toHaveCount(1)
+        ->and($riwayat[0]['oleh'])->toBe('Rina')
+        ->and($riwayat[0]['diganti_pada'])->toBe('2026-12-20T09:00:00+07:00')
+        // Alamat BERTANDA TANGAN, bukan jalur simpanannya: berkasnya di disk
+        // privat, jadi jalur mentah tidak menunjuk apa pun dan yang terlihat
+        // admin cuma ikon gambar rusak tanpa satu pun pesan galat.
+        ->and($riwayat[0]['bukti'])->not->toBe('/storage/bukti-bayar/lama.webp')
+        ->and($riwayat[0]['bukti'])->toContain('signature=');
+});
+
+test('catatan yang belum pernah berganti bukti mengirim larik kosong', function () {
+    // Bukan null: layar yang menerima null harus memeriksa dua hal sebelum
+    // berani menghitungnya, dan yang kedua selalu terlupa.
+    $sewa = sewaBukti();
+    buktiSewa($sewa);
+
+    expect(BarisPembayaran::untuk($sewa->kode)[0]['bukti_riwayat'])->toBe([]);
+});
+
+test('daftar pembayaran dan layar pesanan memakai SATU perakit riwayat bukti', function () {
+    /*
+     | Inti perbaikannya. Dua daftar berhenti berbeda hanya dengan berhenti
+     | disusun dua kali — penjaga yang cuma membandingkan hasilnya akan hijau
+     | lagi begitu salinan kedua lahir dan kebetulan masih sama.
+     */
+    $resource = file_get_contents(app_path('Http/Resources/OpenTrip/PembayaranResource.php'));
+
+    expect($resource)->toContain('BarisPembayaran::riwayatBukti(')
+        // Dan salinan lokalnya benar-benar DICABUT, bukan sekadar tidak dipakai.
+        ->not->toContain('private function riwayatBukti');
+});
+
+test('layar cek punya jalan balik: id dan jenis pesanannya ikut dikirim', function () {
+    /*
+     | Tanpa keduanya lemon tidak bisa membangun tautannya walau mau — nama
+     | dan keterangan tidak menunjuk baris mana pun. Admin yang sedang
+     | mencocokkan uang terjebak satu arah: masuk lewat pesanan, keluar cuma
+     | lewat tombol Back peramban.
+     */
+    $sewa = sewaBukti();
+    buktiSewa($sewa);
+
+    $baris = $this->get('/api/v1/pembayaran?cari='.$sewa->kode, kepalaBuktiSewa())
+        ->assertOk()->json('data.0.pesanan');
+
+    expect($baris['id'])->toBe($sewa->id)
+        ->and($baris['jenis'])->toBe('sewa');
+});
+
+test('daftar pembayaran bisa disaring trip saja atau sewa saja', function () {
+    /*
+     | Bukti sewa dan bukti trip tercampur dalam satu daftar. Saringannya
+     | memakai RELASI, bukan awalan kode: "SK-" memang awalan sewa hari ini,
+     | tetapi kode yang salah ketik pelanggan berawalan apa saja — dan baris
+     | yang tidak menunjuk pesanan mana pun punya tabnya sendiri, tidak boleh
+     | ikut tersapu ke salah satu sisi.
+     */
+    $sewa = sewaBukti();
+    buktiSewa($sewa);
+
+    // Satu bukti yang kodenya tidak menunjuk pesanan mana pun.
+    KonfirmasiPembayaran::create([
+        'kode' => 'OT-SALAH-KETIK', 'jenis' => 'dp', 'nominal' => 100_000,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BNI',
+        'atas_nama_pengirim' => 'Entah Siapa', 'status' => 'menunggu',
+    ]);
+
+    $kode = fn (string $tanya) => collect(
+        $this->get('/api/v1/pembayaran'.$tanya, kepalaBuktiSewa())->assertOk()->json('data')
+    )->pluck('kode')->all();
+
+    expect($kode(''))->toHaveCount(2);
+    expect($kode('?pesanan=sewa'))->toBe([$sewa->kode]);
+    expect($kode('?pesanan=trip'))->toBe([]);
+
+    // Nilai yang tidak dikenal tidak boleh diam-diam mengosongkan daftar:
+    // saringan yang salah ketik lalu terbaca sebagai "tidak ada uang masuk".
+    expect($kode('?pesanan=entah'))->toHaveCount(2);
+});
+
+test('angka tab ikut menyesuaikan saringan trip/sewa', function () {
+    /*
+     | Saringan yang berlaku di daftarnya tetapi tidak di angkanya membuat tab
+     | berjanji "2 menunggu" lalu memperlihatkan satu. Karena itu ia dipasang
+     | di kueri DASAR, yang dipakai barisnya DAN angkanya.
+     */
+    $sewa = sewaBukti();
+    buktiSewa($sewa, ['status' => 'menunggu']);
+
+    KonfirmasiPembayaran::create([
+        'kode' => 'OT-SALAH-KETIK', 'jenis' => 'dp', 'nominal' => 100_000,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BNI',
+        'atas_nama_pengirim' => 'Entah Siapa', 'status' => 'menunggu',
+    ]);
+
+    $semua = $this->get('/api/v1/pembayaran', kepalaBuktiSewa())->assertOk();
+    $hanyaSewa = $this->get('/api/v1/pembayaran?pesanan=sewa', kepalaBuktiSewa())->assertOk();
+
+    expect($semua->json('meta.jumlah_tab.menunggu'))->toBe(2);
+    expect($hanyaSewa->json('meta.jumlah_tab.menunggu'))->toBe(1);
+
+    // Dan "kode tak dikenal" tidak ikut tersapu ke salah satu sisi.
+    expect($hanyaSewa->json('meta.jumlah_tab.tak_dikenal'))->toBe(0);
+    expect($semua->json('meta.jumlah_tab.tak_dikenal'))->toBe(1);
 });

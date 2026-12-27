@@ -65,7 +65,27 @@ class PembayaranController extends ApiController
                 fn ($sub) => $sub->where('kode', 'like', "%{$cari}%")
                     ->orWhere('atas_nama_pengirim', 'like', "%{$cari}%")
                     ->orWhere('bank_pengirim', 'like', "%{$cari}%")
-            ));
+            ))
+
+            /*
+             | Trip saja atau sewa saja.
+             |
+             | Di DASAR, bukan di sebelah saringan status — dan itu yang
+             | membuat angka tabnya ikut menyesuaikan. Saringan yang berlaku
+             | di daftarnya tetapi tidak di angkanya membuat tab berjanji
+             | "12 menunggu" lalu memperlihatkan empat.
+             |
+             | Relasinya yang dipakai, bukan awalan kodenya. "SK-" memang
+             | awalan sewa hari ini, tetapi kode yang salah ketik pelanggan
+             | juga berawalan apa saja — dan baris yang tidak menunjuk
+             | pesanan mana pun punya tabnya sendiri, tidak boleh ikut
+             | tersapu ke salah satu sisi.
+             */
+            ->when($request->string('pesanan')->toString(), fn ($q, $jenis) => match ($jenis) {
+                'sewa' => $q->whereHas('penyewaan'),
+                'trip' => $q->whereHas('pendaftaran'),
+                default => $q,
+            });
     }
 
     /**

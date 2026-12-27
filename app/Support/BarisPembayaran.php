@@ -70,6 +70,26 @@ class BarisPembayaran
                  | tanpa satu pun pesan galat.
                  */
                 'bukti' => BerkasRahasia::tautan($bayar->bukti),
+
+                /*
+                 | Bukti yang PERNAH dipakai catatan ini, terbaru lebih dulu.
+                 |
+                 | Sempat tertinggal saat kelas ini lahir, dan itu persis
+                 | kejadian yang kelas ini dibuat untuk mencegah: kali
+                 | KETIGA daftar pembayaran menyimpang dari PembayaranResource
+                 | pada satu kolom — 'kanal', lalu 'bukti', lalu ini.
+                 |
+                 | Supaya tidak ada kali keempat, perakitnya sekarang DI SINI
+                 | dan PembayaranResource memanggilnya. Satu-satunya cara dua
+                 | daftar berhenti berbeda adalah berhenti menyusunnya dua
+                 | kali.
+                 |
+                 | Yang hilang kalau ia tidak ikut: bukti yang diganti
+                 | diam-diam. Catatan uang yang buktinya berganti tanpa jejak
+                 | adalah hal yang paling sulit dijelaskan saat dipersoalkan,
+                 | dan yang mempersoalkannya biasanya bukan kita.
+                 */
+                'bukti_riwayat' => self::riwayatBukti($bayar),
                 'catatan' => $bayar->catatan,
                 'status' => $bayar->status,
                 'status_label' => $bayar->status_label,
@@ -77,5 +97,29 @@ class BarisPembayaran
                 'dibuat_pada' => $bayar->created_at?->toIso8601String(),
             ])
             ->all();
+    }
+
+    /**
+     * Bukti yang pernah dipakai satu catatan, terbaru lebih dulu.
+     *
+     * Dipakai perakit di atas DAN PembayaranResource. Jalurnya ditandatangani
+     * di sini juga: berkasnya ada di disk privat, jadi jalur mentah yang
+     * dikirim apa adanya tidak menunjuk apa pun.
+     *
+     * @return array<int, array<string, string|null>>
+     */
+    public static function riwayatBukti(KonfirmasiPembayaran $bayar): array
+    {
+        $hasil = [];
+
+        foreach (array_reverse($bayar->bukti_riwayat ?? []) as $satu) {
+            $hasil[] = [
+                'bukti' => BerkasRahasia::tautan($satu['jalur'] ?? null),
+                'diganti_pada' => $satu['diganti_pada'] ?? null,
+                'oleh' => $satu['oleh'] ?? null,
+            ];
+        }
+
+        return $hasil;
     }
 }

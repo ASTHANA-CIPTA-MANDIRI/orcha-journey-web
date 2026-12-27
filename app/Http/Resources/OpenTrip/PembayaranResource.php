@@ -3,6 +3,8 @@
 namespace App\Http\Resources\OpenTrip;
 
 use App\Models\OpenTrip\KonfirmasiPembayaran;
+use App\Models\SewaKendaraan\PenyewaanKendaraan;
+use App\Support\BarisPembayaran;
 use App\Support\BerkasRahasia;
 use App\Support\TagihanPesanan;
 use Illuminate\Http\Request;
@@ -58,7 +60,11 @@ class PembayaranResource extends JsonResource
             'atas_nama_pengirim' => $this->atas_nama_pengirim,
             'bukti' => BerkasRahasia::tautan($this->bukti),
 
-            'bukti_riwayat' => $this->riwayatBukti(),
+            // Perakitnya di App\Support\BarisPembayaran, bersama dengan
+            // daftar bukti di layar pesanan. Dua tempat yang menyusun hal
+            // yang sama sudah tiga kali berbeda di repo ini; yang ketiga
+            // justru kolom ini.
+            'bukti_riwayat' => BarisPembayaran::riwayatBukti($this->resource),
             'catatan' => $this->catatan,
             'status' => $this->status,
             'status_label' => $this->status_label,
@@ -67,6 +73,19 @@ class PembayaranResource extends JsonResource
             // Kode bisa salah ketik; bila tidak ketemu, admin tetap melihat
             // buktinya dan mencocokkan sendiri.
             'pesanan' => $pesanan ? [
+                /*
+                 | Id dan jenisnya ikut, supaya layar cek punya jalan BALIK
+                 | ke pesanannya.
+                 |
+                 | Tanpa keduanya lemon tidak bisa membangun tautannya walau
+                 | mau: nama dan keterangan tidak menunjuk baris mana pun.
+                 | Admin yang sedang mencocokkan uang lalu terjebak satu arah
+                 | — masuk lewat pesanan, keluar cuma lewat tombol Back.
+                 */
+                'id' => $pesanan->id,
+                'jenis' => $pesanan instanceof PenyewaanKendaraan
+                    ? 'sewa'
+                    : 'pendaftaran',
                 'nama' => $pesanan->nama,
                 'whatsapp' => $pesanan->whatsapp,
                 'keterangan' => $pesanan->nama_paket ?? $pesanan->nama_kendaraan ?? null,
@@ -80,32 +99,5 @@ class PembayaranResource extends JsonResource
 
             'dibuat_pada' => $this->created_at?->toIso8601String(),
         ];
-    }
-
-    /**
-     * Bukti yang pernah dipakai catatan ini, terbaru lebih dulu.
-     *
-     * Dikirim supaya layar bisa menyebutkan bahwa buktinya PERNAH diganti.
-     * Catatan uang yang buktinya berganti diam-diam adalah hal yang paling
-     * sulit dijelaskan saat dipersoalkan — dan yang mempersoalkannya biasanya
-     * bukan kita.
-     *
-     * @return array<int, array<string, string|null>>
-     */
-    private function riwayatBukti(): array
-    {
-        $riwayat = $this->bukti_riwayat ?? [];
-
-        $hasil = [];
-
-        foreach (array_reverse($riwayat) as $satu) {
-            $hasil[] = [
-                'bukti' => BerkasRahasia::tautan($satu['jalur'] ?? null),
-                'diganti_pada' => $satu['diganti_pada'] ?? null,
-                'oleh' => $satu['oleh'] ?? null,
-            ];
-        }
-
-        return $hasil;
     }
 }
