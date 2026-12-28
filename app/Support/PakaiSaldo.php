@@ -210,6 +210,20 @@ class PakaiSaldo
                 ->tersedia()
                 ->sum('nominal');
 
+            /*
+             | Pemiliknya DIKABARI, dan kabarnya dikirim DI DALAM transaksi
+             | ini dengan sadar.
+             |
+             | Pertimbangannya: KirimPemberitahuan tidak pernah melempar —
+             | kegagalan surat dicatatnya di log — jadi ia tidak bisa
+             | menggagalkan transaksi yang sudah benar. Yang sebaliknya BISA
+             | terjadi kalau dipindah ke luar: pemanggil yang lupa
+             | memanggilnya, dan pemotongan uang yang tidak pernah terlihat
+             | oleh orang yang uangnya. Satu-satunya hal yang ia lihat lalu
+             | cuma tagihan yang angkanya lebih kecil daripada yang ia ingat.
+             */
+            KabarTitipan::dipakai($pendaftaran, $pakai, $sisaSaldo, $asal);
+
             return [
                 'terpakai' => $pakai,
                 'terpakai_teks' => RincianBiaya::rupiah($pakai),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Pelanggan;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Pelanggan\SaldoPelanggan;
+use App\Support\KabarTitipan;
 use App\Support\NomorTelepon;
 use App\Support\RincianBiaya;
 use Illuminate\Http\JsonResponse;
@@ -123,6 +124,17 @@ class SaldoController extends ApiController
             'nominal' => $saldo->nominal,
             'untuk' => $saldo->whatsapp,
         ]);
+
+        /*
+         | Pemiliknya DIKABARI. Sebelum ini titipan adalah catatan sepihak:
+         | tercatat rapi di tabel, terlihat admin, dan sama sekali tidak ada
+         | dalam ingatan orang yang uangnya — lalu ia menyetor ULANG penuh
+         | untuk perjalanan berikutnya sementara titipannya menggantung.
+         |
+         | Sesudah dicatat, bukan sebelum: surat yang terkirim untuk baris
+         | yang gagal disimpan menjanjikan uang yang tidak ada di mana pun.
+         */
+        KabarTitipan::dicatat($saldo);
 
         return response()->json([
             'pesan' => 'Titipan '.RincianBiaya::rupiah((int) $saldo->nominal).' dicatat.',
@@ -268,6 +280,11 @@ class SaldoController extends ApiController
             'untuk' => $baris->whatsapp,
             'cara' => $data['cara'],
         ]);
+
+        // Surat inilah yang membuat pengembalian bisa DITAGIH kalau tidak
+        // sampai: tanpanya pelanggan tidak tahu kapan, ke rekening mana, dan
+        // berapa — jadi ia tidak punya dasar untuk bilang "belum masuk".
+        KabarTitipan::dikembalikan($baris);
 
         return response()->json([
             'pesan' => 'Pengembalian '.RincianBiaya::rupiah($kembali).' dicatat.'
