@@ -861,6 +861,21 @@ Route::prefix('v1')
         Route::delete('/saldo/{saldo:id}', [SaldoController::class, 'destroy']);
 
         /*
+         | Membetulkan titipan yang salah catat — TANPA nominalnya.
+         |
+         | Yang paling sering salah dan paling mahal nomor WhatsApp-nya: satu
+         | digit meleset berarti titipannya menempel pada orang yang tidak
+         | pernah menitipkan apa-apa, dan pemilik yang benar dianggap tidak
+         | punya titipan SELAMANYA — pencariannya juga lewat nomor, jadi tidak
+         | ada jalur mana pun yang bisa menemukannya kembali.
+         |
+         | Nominalnya sengaja di luar jangkauan rute ini; yang salah ketik
+         | dihapus lalu dicatat ulang, supaya nominal lamanya tercatat di
+         | jejak audit dan tidak bisa menyaru sebagai pengurangan diam-diam.
+         */
+        Route::match(['put', 'patch'], '/saldo/{saldo:id}', [SaldoController::class, 'update']);
+
+        /*
          | Akhir KETIGA sebuah titipan: dikembalikan jadi uang.
          |
          | Bukan `destroy` dengan nama lain. Yang dihapus adalah salah catat —

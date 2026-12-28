@@ -172,6 +172,97 @@ class SaldoController extends ApiController
     }
 
     /**
+     * Membetulkan titipan yang salah catat — TANPA menyentuh nominalnya.
+     *
+     * Yang paling sering salah dan paling mahal: NOMOR WHATSAPP-nya. Nomor
+     * itu kunci pemiliknya; satu digit meleset berarti titipannya menempel
+     * pada orang yang tidak pernah menitipkan apa-apa, dan pemilik yang
+     * benar dianggap tidak punya titipan selamanya. Tidak ada satu pun jalur
+     * yang bisa menemukannya kembali, karena pencariannya juga lewat nomor.
+     *
+     * NOMINALNYA SENGAJA TIDAK BISA DIUBAH, dan itu bukan kelalaian:
+     *
+     *   - Doktrin tabel ini sejak awal adalah angka yang semula dititipkan
+     *     tidak pernah berubah — justru angka itu yang dipersoalkan
+     *     pelanggan setengah tahun kemudian.
+     *   - Nominal yang bisa disunting membuat "Rp 7.500.000 jadi Rp 750.000"
+     *     tidak bisa dibedakan dari pengurangan diam-diam. Yang salah ketik
+     *     DIHAPUS lalu dicatat ulang: penghapusannya tercatat di jejak audit
+     *     berikut nominal lamanya, dan itu yang membuatnya bisa diperiksa.
+     *
+     * Hanya untuk baris yang masih tersedia. Mengubah pemilik titipan yang
+     * sudah dipakai atau sudah dikembalikan berarti menulis ulang riwayat
+     * uang yang sudah berpindah.
+     */
+    public function update(Request $request, SaldoPelanggan $saldo): JsonResponse
+    {
+        $data = $request->validate([
+            'whatsapp' => ['required', 'string', 'max:32'],
+            'nama' => ['nullable', 'string', 'max:120'],
+            'asal_kode' => ['required', 'string', 'max:32'],
+            'alasan' => ['nullable', 'string', 'max:191'],
+        ], [], [
+            'whatsapp' => 'nomor WhatsApp',
+            'asal_kode' => 'kode pesanan asal',
+        ]);
+
+        if ($saldo->terpakai) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dipakai di '.$saldo->terpakai_kode
+                    .', jadi tidak bisa diubah lagi. Yang perlu dibetulkan adalah pembayaran di pesanan itu.',
+            ], 422);
+        }
+
+        if ($saldo->dikembalikan) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dikembalikan, jadi tidak bisa diubah lagi. '
+                    .'Barisnya yang menjelaskan uang keluar itu di mutasi bank.',
+            ], 422);
+        }
+
+        /*
+         | Nilai LAMA dicatat, bukan cuma yang baru.
+         |
+         | "Nomor diubah" tanpa menyebut dari apa tidak menjawab satu pun
+         | pertanyaan yang akan muncul: pelanggan yang titipannya hilang
+         | menanyakan nomor LAMANYA, dan itulah yang harus bisa dicari di
+         | jejak audit.
+         */
+        $sebelum = [
+            'whatsapp' => $saldo->whatsapp,
+            'nama' => $saldo->nama,
+            'asal_kode' => $saldo->asal_kode,
+            'alasan' => $saldo->alasan,
+        ];
+
+        $saldo->update($data);
+        $saldo->refresh();
+
+        $berubah = array_keys(array_filter(
+            $sebelum,
+            fn ($lama, $kolom) => (string) $lama !== (string) $saldo->{$kolom},
+            ARRAY_FILTER_USE_BOTH,
+        ));
+
+        $this->catat($request, 'ubah titipan saldo', [
+            'kode' => $saldo->asal_kode,
+            'nominal' => $saldo->nominal,
+            'untuk' => $saldo->whatsapp,
+            'berubah' => implode(', ', $berubah) ?: '-',
+            'whatsapp_lama' => $sebelum['whatsapp'],
+            'asal_lama' => $sebelum['asal_kode'],
+        ]);
+
+        return response()->json([
+            'pesan' => $berubah === []
+                ? 'Tidak ada yang berubah.'
+                : 'Titipan dibetulkan.',
+            'data' => $this->baris($saldo),
+            'berubah' => $berubah,
+        ]);
+    }
+
+    /**
      * Mengembalikan titipan jadi uang.
      *
      * Akhir ketiga sebuah titipan, dan satu-satunya yang sampai hari ini
