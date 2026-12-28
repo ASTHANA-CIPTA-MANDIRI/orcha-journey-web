@@ -279,6 +279,21 @@ Route::prefix('v1')
         Route::post('/pendaftaran/{pendaftaran}/pakai-saldo', [PembayaranController::class, 'pakaiSaldo']);
 
         /*
+         | Menyimpan KELEBIHAN bayar pesanan ini jadi titipan — satu tekan.
+         |
+         | Pintu ketiga untuk satu persoalan, dan bukan pengulangan: dua yang
+         | sudah ada menumpang pada sebuah keputusan admin (menerima bukti,
+         | menyelesaikan pembatalan), sedangkan kelebihan paling sering lahir
+         | tanpa keputusan apa pun. Transfer yang dicatat admin sendiri lahir
+         | langsung 'diterima' dan tidak pernah lewat penjaga di ubahStatus().
+         |
+         | Nominalnya TIDAK diterima dari badan permintaan — dihitung di
+         | controller. Angka utang yang boleh dikirim pemanggil adalah utang
+         | yang bisa ditulis siapa pun atas nama pelanggan mana pun.
+         */
+        Route::post('/pendaftaran/{pendaftaran}/titipkan-kelebihan', [PembayaranController::class, 'titipkanKelebihan']);
+
+        /*
          | Setoran per PESERTA: siapa di rombongan yang sudah menyetor ke
          | panitianya.
          |
@@ -430,6 +445,11 @@ Route::prefix('v1')
          | sementara uangnya sendiri menganggur.
          */
         Route::post('/penyewaan/{penyewaan}/pakai-saldo', [PembayaranController::class, 'pakaiSaldoSewa']);
+
+        // Pasangan dari /pendaftaran/{pendaftaran}/titipkan-kelebihan.
+        // Sewa dan trip dihitung TagihanPesanan yang sama; yang berbeda cuma
+        // model yang diikat routernya.
+        Route::post('/penyewaan/{penyewaan}/titipkan-kelebihan', [PembayaranController::class, 'titipkanKelebihanSewa']);
 
         /*
          | Rencana angsuran untuk SEWA — controller yang sama dengan trip.

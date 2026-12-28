@@ -11,6 +11,7 @@ use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
 use App\Support\KabarTitipan;
+use App\Support\KelebihanBayar;
 use App\Support\MulaiPembayaranDoku;
 use App\Support\PakaiSaldo;
 use App\Support\RincianBiaya;
@@ -675,6 +676,139 @@ class PembayaranController extends ApiController
                 : 'Bukti transfer diganti. Yang lama tetap tersimpan.',
             'data' => (new PembayaranResource($pembayaran->fresh()))->resolve(),
         ]);
+    }
+
+    /**
+     * Menyimpan kelebihan bayar sebuah pesanan jadi titipan — satu tekan.
+     *
+     * Pintu KETIGA untuk persoalan yang sama, dan ia ada karena dua pintu
+     * sebelumnya punya lubang yang sama bentuknya: keduanya menumpang pada
+     * sebuah KEPUTUSAN admin (menerima bukti, menyelesaikan pembatalan).
+     * Kelebihan yang lahir tanpa keputusan apa pun tidak pernah lewat
+     * keduanya.
+     *
+     * Jalan yang paling sering: admin membuka mutasi rekening dan mencatat
+     * transfernya sendiri lewat catatPembayaranManual(). Baris itu lahir
+     * langsung berstatus 'diterima' — tidak ada tombol "Terima" yang ditekan,
+     * jadi ubahStatus() dan penjaganya tidak pernah dijalankan. Dua transfer
+     * Rp 500.000 untuk tagihan Rp 675.000 berakhir sebagai pesanan LUNAS,
+     * sisa Rp 0, dan Rp 325.000 milik orang lain yang tidak tercatat di mana
+     * pun. Layar detailnya SUDAH memperlihatkan angka itu sejak lama; yang
+     * tidak ada cuma cara mengerjakannya.
+     *
+     * Angkanya dihitung DI SINI, bukan dikirim pemanggil. Nominal titipan
+     * yang datang dari badan permintaan berarti siapa pun yang bisa memanggil
+     * API ini bisa menuliskan utang sebesar apa pun atas nama pelanggan mana
+     * pun — dan angka itu tidak akan pernah berselisih dengan layarnya,
+     * karena layarnya yang mengirimkannya.
+     */
+    public function titipkanKelebihan(PendaftaranOpenTrip $pendaftaran, Request $request): JsonResponse
+    {
+        return $this->simpanKelebihanJadiTitipan($pendaftaran, $request);
+    }
+
+    /**
+     * Pasangannya untuk sewa kendaraan.
+     *
+     * Badannya satu — sewa dan trip dihitung TagihanPesanan yang sama dan
+     * keduanya punya nomor WhatsApp pemesan. Yang berbeda cuma model yang
+     * diikat routernya, dan itu harus berbeda: satu rute yang menerima
+     * "kode" apa adanya akan menerima kode milik pesanan yang tidak ada.
+     */
+    public function titipkanKelebihanSewa(PenyewaanKendaraan $penyewaan, Request $request): JsonResponse
+    {
+        return $this->simpanKelebihanJadiTitipan($penyewaan, $request);
+    }
+
+    private function simpanKelebihanJadiTitipan(
+        PendaftaranOpenTrip|PenyewaanKendaraan $pesanan,
+        Request $request,
+    ): JsonResponse {
+        $data = $request->validate([
+            /*
+             | Janji pengembalian, kalau pelanggan memintanya.
+             |
+             | Kosakatanya SAMA PERSIS dengan ubahStatus dan pindah paket
+             | ('refund'/'saldo'). Tiga pintu untuk satu persoalan yang
+             | memakai tiga kata berbeda adalah tiga tempat yang harus
+             | diingat sekaligus pada hari salah satunya diubah.
+             |
+             | Bawaannya 'saldo': yang diminta layar ini satu tombol, dan
+             | tombol satu-satunya harus mengerjakan hal yang benar untuk
+             | sembilan dari sepuluh kali. Yang kesepuluh diselesaikan lewat
+             | "Kembalikan jadi uang" yang sudah berdiri di layar Titipan
+             | Saldo — uangnya sudah tercatat, dan itu bagian yang tidak
+             | bisa diperbaiki belakangan.
+             */
+            'perlakuan' => ['nullable', 'in:refund,saldo'],
+        ]);
+
+        $posisi = KelebihanBayar::untuk($pesanan);
+
+        /*
+         | Dihitung ULANG di sini, dan penolakannya menyebut sebabnya.
+         |
+         | Layar yang dibuka dua admin menampilkan tombol yang sama; yang
+         | kedua menekannya sesudah yang pertama selesai, dan layarnya belum
+         | tahu. Tanpa pemeriksaan ini lahir baris kedua bernilai penuh.
+         | Pembatalan memakai pagar yang sama lewat kolom saldo_id.
+         */
+        if ($posisi['belum_dicatat'] <= 0) {
+            return response()->json([
+                'pesan' => $posisi['nominal'] > 0
+                    ? 'Kelebihan bayar pesanan ini sudah tercatat sebagai titipan '
+                        .$posisi['sudah_dicatat_teks'].'. Buka layar Titipan Saldo untuk melihatnya.'
+                    : 'Pesanan ini tidak punya kelebihan bayar yang perlu dicatat.',
+                'errors' => ['kelebihan' => ['Tidak ada kelebihan yang belum dicatat.']],
+            ], 422);
+        }
+
+        $mintaKembali = ($data['perlakuan'] ?? 'saldo') === 'refund';
+        $total = (int) (TagihanPesanan::untuk($pesanan, hanyaDiterima: true)['total'] ?? 0);
+
+        $saldo = SaldoPelanggan::create([
+            'whatsapp' => $pesanan->whatsapp,
+            'nama' => $pesanan->nama,
+            'nominal' => $posisi['belum_dicatat'],
+            'asal_kode' => $pesanan->kode,
+            'minta_kembali' => $mintaKembali,
+            'alasan' => mb_substr(
+                ($mintaKembali ? 'Minta dikembalikan — k' : 'K')
+                .'elebihan bayar pesanan '.$pesanan->kode.': '
+                .$posisi['nominal_teks'].' lebih daripada tagihan '
+                .RincianBiaya::rupiah($total)
+                .', dicatat '.now()->translatedFormat('j F Y'),
+                0,
+                191,
+            ),
+            'dicatat_oleh' => $request->attributes->get('admin_pemanggil'),
+        ]);
+
+        $this->catat($request, 'titipkan kelebihan bayar', [
+            'kode' => $pesanan->kode,
+            'nominal' => $saldo->nominal,
+            'untuk' => $saldo->whatsapp,
+            'minta_kembali' => $saldo->minta_kembali ? 'ya' : 'tidak',
+            'titipan_id' => $saldo->id,
+        ]);
+
+        /*
+         | Pemiliknya DIKABARI, dan di sini suratnya paling perlu: ia tidak
+         | pernah meminta titipan. Ia transfer kelebihan, mendapat balasan
+         | "lunas", dan selesai. Tanpa surat ini satu-satunya yang tahu
+         | uangnya masih di kami adalah admin yang menekan tombolnya.
+         */
+        KabarTitipan::dicatat($saldo);
+
+        return response()->json([
+            'pesan' => 'Kelebihan '.RincianBiaya::rupiah((int) $saldo->nominal)
+                .' disimpan sebagai titipan '.($pesanan->nama ?: 'pemesan').'.',
+            'data' => [
+                'titipan_id' => $saldo->id,
+                'nominal' => (int) $saldo->nominal,
+                'kelebihan_bayar' => KelebihanBayar::untuk($pesanan->fresh()),
+            ],
+        ], 201);
     }
 
     /**

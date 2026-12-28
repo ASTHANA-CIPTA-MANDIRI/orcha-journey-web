@@ -17,6 +17,7 @@ use App\Models\Umum\TautanPendek;
 use App\Support\BarisPembayaran;
 use App\Support\BerkasKwitansi;
 use App\Support\KabarTitipan;
+use App\Support\KelebihanBayar;
 use App\Support\NomorTelepon;
 use App\Support\PakaiSaldo;
 use App\Support\PerkiraanPotongan;
@@ -347,6 +348,17 @@ class PendaftaranController extends ApiController
         $data = (new PendaftaranResource($pendaftaran))->resolve();
 
         $data['tagihan'] = TagihanPesanan::untuk($pendaftaran);
+
+        /*
+         | Kelebihan bayar, dikirim walau nol.
+         |
+         | Sampai sekarang lemon menghitungnya sendiri dari tagihan.sudah
+         | dikurangi tagihan.total. Dua rumus untuk satu angka uang pasti
+         | berselisih pada hari salah satunya diubah, dan yang kedua tidak
+         | punya cara tahu berapa yang SUDAH tercatat sebagai titipan —
+         | angka itulah yang menentukan tombolnya boleh muncul atau tidak.
+         */
+        $data['kelebihan_bayar'] = KelebihanBayar::untuk($pendaftaran);
 
         /*
          | Tagihan DOKU yang MASIH bisa dibayar, kalau ada.

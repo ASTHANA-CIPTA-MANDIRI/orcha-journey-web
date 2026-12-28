@@ -10,6 +10,7 @@ use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\BarisPembayaran;
 use App\Support\BerkasKwitansi;
 use App\Support\GambarWebp;
+use App\Support\KelebihanBayar;
 use App\Support\KirimPemberitahuan;
 use App\Support\NomorTelepon;
 use App\Support\NotaSewa;
@@ -813,6 +814,17 @@ class PenyewaanController extends ApiController
          | menawarkan angka pertama akan ditolak server.
          */
         $data['saldo_pemesan'] = PakaiSaldo::ringkas($penyewaan);
+
+        /*
+         | Kelebihan bayar, dikirim walau nol — dan di sewa ini BARU.
+         |
+         | Detail pendaftaran sudah lama memperlihatkan pitanya; detail sewa
+         | tidak pernah. Uang yang masuk lebih banyak daripada tagihan sewa
+         | tidak terlihat di layar mana pun: "Sisa yang harus dibayar" dijepit
+         | di nol, jadi sewa yang kelebihan dua juta terbaca persis sama
+         | dengan yang dibayar pas.
+         */
+        $data['kelebihan_bayar'] = KelebihanBayar::untuk($penyewaan);
 
         /*
          | Tiap bukti pembayaran satu per satu — bukan rekap per jenis.
