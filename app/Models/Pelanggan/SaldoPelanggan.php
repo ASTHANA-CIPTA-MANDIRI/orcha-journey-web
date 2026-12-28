@@ -74,9 +74,38 @@ class SaldoPelanggan extends Model
         return $query->whereNull('terpakai_pada')->whereNull('dikembalikan_pada');
     }
 
+    /**
+     * Titipan yang MENGENDAP: masih bisa dipakai, tapi sudah lama diam.
+     *
+     * Bukan tenggat. Titipan tidak pernah hangus dan tidak boleh pernah
+     * hangus — ini uang orang. Yang ditandai di sini cuma bahwa pemiliknya
+     * sudah LEWAT satu kesempatan memakai uangnya sendiri tanpa memakainya,
+     * dan itu hampir selalu berarti satu hal: ia tidak tahu titipannya ada.
+     *
+     * Dihitung dari `created_at`, bukan dari pemakaian terakhir: setiap
+     * baris titipan berdiri sendiri, dan baris sisa hasil pemecahan memang
+     * lahir pada hari pemecahannya.
+     */
+    public function scopeMengendap($query, ?int $hari = null)
+    {
+        $hari ??= (int) config('orcha.titipan.mengendap_hari', 90);
+
+        return $query->tersedia()->where('created_at', '<=', now()->subDays($hari));
+    }
+
     public function getTerpakaiAttribute(): bool
     {
         return $this->terpakai_pada !== null;
+    }
+
+    /** Sudah berapa hari diam. Null kalau barisnya sudah berakhir. */
+    public function getUmurHariAttribute(): ?int
+    {
+        if ($this->terpakai || $this->dikembalikan || $this->created_at === null) {
+            return null;
+        }
+
+        return (int) $this->created_at->startOfDay()->diffInDays(now()->startOfDay());
     }
 
     public function getDikembalikanAttribute(): bool

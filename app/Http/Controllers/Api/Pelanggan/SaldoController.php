@@ -62,6 +62,13 @@ class SaldoController extends ApiController
             // keluar). Tanpa saringan ini barisnya tidak bisa ditemukan sama
             // sekali kecuali dengan mengosongkan saringan.
             ->when($keadaan === 'dikembalikan', fn ($q) => $q->whereNotNull('dikembalikan_pada'))
+            /*
+             | 'mengendap' adalah IRISAN dari 'tersedia', bukan keadaan
+             | keempat: barisnya tetap bisa dipakai. Yang membedakannya cuma
+             | sudah berapa lama ia diam — dan itu yang membuatnya pantas
+             | ditanyakan ke pemiliknya, bukan dihapus.
+             */
+            ->when($keadaan === 'mengendap', fn ($q) => $q->mengendap())
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -76,6 +83,24 @@ class SaldoController extends ApiController
         $tersedia = SaldoPelanggan::query()->tersedia();
         $nominalTersedia = (int) (clone $tersedia)->sum('nominal');
 
+        /*
+         | Yang MENGENDAP dihitung dan dikirim walau nol.
+         |
+         | Sampai 28 Desember 2026 tidak ada satu pun tempat yang menengok
+         | titipan yang sudah lama diam. Titipan tidak pernah hangus, jadi
+         | ia juga tidak pernah mengganggu siapa pun — ia cuma duduk di
+         | sana, dan satu-satunya yang akhirnya menanyakannya adalah
+         | pelanggan, setengah tahun kemudian, kepada admin yang tidak tahu
+         | apa-apa. Angka ini yang membalik urutannya: KAMI yang menanyakan
+         | lebih dulu.
+         |
+         | Dikirim walau nol supaya layar bisa membedakan "tidak ada yang
+         | mengendap" dari "layarnya belum tahu" — null memaksanya menerka.
+         */
+        $hariMengendap = (int) config('orcha.titipan.mengendap_hari', 90);
+        $mengendap = SaldoPelanggan::query()->mengendap($hariMengendap);
+        $nominalMengendap = (int) (clone $mengendap)->sum('nominal');
+
         return $this->halamanDipeta(
             $daftar,
             fn () => $daftar->getCollection()->map(fn ($satu) => $this->baris($satu))->all(),
@@ -85,6 +110,10 @@ class SaldoController extends ApiController
                     'tersedia_teks' => RincianBiaya::rupiah($nominalTersedia),
                     'tersedia_jumlah' => (int) $tersedia->count(),
                     'orang' => (int) SaldoPelanggan::query()->tersedia()->distinct('whatsapp')->count('whatsapp'),
+                    'mengendap_nominal' => $nominalMengendap,
+                    'mengendap_teks' => RincianBiaya::rupiah($nominalMengendap),
+                    'mengendap_jumlah' => (int) $mengendap->count(),
+                    'mengendap_hari' => $hariMengendap,
                 ],
                 'keadaan' => $keadaan,
             ],
@@ -369,6 +398,9 @@ class SaldoController extends ApiController
             // Satu kata untuk layar, supaya tiap layar tidak menyimpulkan
             // sendiri dari tiga kolom lalu menyimpulkannya berbeda-beda.
             'keadaan' => $satu->terpakai ? 'terpakai' : ($satu->dikembalikan ? 'dikembalikan' : 'tersedia'),
+            'umur_hari' => $satu->umur_hari,
+            'mengendap' => $satu->umur_hari !== null
+                && $satu->umur_hari >= (int) config('orcha.titipan.mengendap_hari', 90),
             'dicatat_oleh' => $satu->dicatat_oleh,
             'dibuat_pada' => $satu->created_at?->toIso8601String(),
         ];

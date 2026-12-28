@@ -1137,6 +1137,27 @@ return [
     | sini, jadi cukup ubah di berkas ini tanpa menyentuh tampilan.
     |
     */
+    /*
+    |---------------------------------------------------------------------
+    | Titipan saldo pelanggan
+    |---------------------------------------------------------------------
+    |
+    | `mengendap_hari`: sesudah berapa hari sebuah titipan yang belum
+    | terpakai pantas DITENGOK. Bukan tenggat — titipan tidak pernah hangus,
+    | dan tidak boleh pernah hangus. Angkanya cuma menentukan kapan ia
+    | muncul sebagai sesuatu yang perlu ditanyakan kepada pemiliknya.
+    |
+    | 90 hari, karena itu kira-kira jarak antara dua musim liburan: titipan
+    | yang melewatinya berarti pemiliknya sudah LEWAT satu kesempatan memakai
+    | uangnya sendiri tanpa memakainya. Yang lebih pendek akan berbunyi untuk
+    | titipan yang memang sedang menunggu trip berikutnya, dan peringatan
+    | yang terlalu sering berbunyi berhenti dibaca.
+    |
+    */
+    'titipan' => [
+        'mengendap_hari' => (int) env('ORCHA_TITIPAN_MENGENDAP_HARI', 90),
+    ],
+
     'pembayaran' => [
         'dp_persen' => 30,
         'dp_persen_study_tour' => 25,
