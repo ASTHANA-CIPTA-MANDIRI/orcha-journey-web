@@ -9,6 +9,7 @@ use App\Support\NomorTelepon;
 use App\Support\RincianBiaya;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,6 +35,12 @@ class SaldoController extends ApiController
     {
         $cari = trim($request->string('cari')->toString());
         $keadaan = $request->string('keadaan')->toString() ?: 'tersedia';
+
+        // Satu baris per ORANG, bukan per titipan. Jalurnya terpisah karena
+        // yang dikembalikan bentuknya memang lain — lihat docblock-nya.
+        if ($request->string('kelompok')->toString() === 'orang') {
+            return $this->perOrang($request, $cari);
+        }
 
         $daftar = SaldoPelanggan::query()
             ->when($cari !== '', function ($q) use ($cari) {
@@ -117,6 +124,97 @@ class SaldoController extends ApiController
                 ],
                 'keadaan' => $keadaan,
             ],
+        );
+    }
+
+    /**
+     * Daftar titipan yang dikelompokkan PER ORANG.
+     *
+     * Daftar per-baris menjawab "titipan mana ini", dan itu pertanyaan yang
+     * muncul saat satu baris sedang dipersoalkan. Tetapi pertanyaan yang
+     * muncul saat layarnya DIBUKA selalu yang lain: "siapa saja yang punya
+     * titipan di kami, dan berapa". Dengan daftar per-baris, satu orang yang
+     * titipannya terpecah empat kali — tiap pemakaian sebagian melahirkan
+     * baris sisa — memakan empat baris dari sepuluh, dan admin yang
+     * menghitung "berapa orang" dari layar itu SELALU salah hitung ke atas.
+     *
+     * Yang dibacakan per orang: total yang masih kami pegang, berapa
+     * barisnya, dan UMUR TITIPAN TERTUANYA. Yang terakhir itu yang menentukan
+     * siapa yang perlu dihubungi lebih dulu — bukan yang nominalnya paling
+     * besar, melainkan yang paling lama menunggu tanpa tahu.
+     *
+     * Hanya yang TERSEDIA. Mengelompokkan yang sudah terpakai dan yang sudah
+     * dikembalikan per orang menghasilkan angka yang terbaca sebagai "uang
+     * yang kami pegang" padahal uangnya sudah tidak ada.
+     */
+    private function perOrang(Request $request, string $cari): JsonResponse
+    {
+        $dasar = SaldoPelanggan::query()
+            ->tersedia()
+            ->when($cari !== '', function ($q) use ($cari) {
+                $angka = NomorTelepon::angka($cari);
+
+                $q->where(fn ($w) => $w
+                    ->where('nama', 'like', '%'.$cari.'%')
+                    ->orWhere('asal_kode', 'like', '%'.$cari.'%')
+                    ->when($angka !== '', fn ($n) => $n->orWhere('whatsapp', 'like', '%'.$angka.'%'))
+                );
+            });
+
+        $halaman = (clone $dasar)
+            ->selectRaw('whatsapp, SUM(nominal) as nominal, COUNT(*) as baris,'
+                .' MIN(created_at) as tertua, MAX(created_at) as terbaru')
+            ->groupBy('whatsapp')
+            // Yang paling banyak lebih dulu. Yang paling LAMA ada di
+            // kolomnya sendiri dan bisa diurutkan mata; yang paling banyak
+            // tidak bisa, karena nominalnya tersebar di beberapa baris.
+            ->orderByDesc('nominal')
+            ->paginate($this->perHalaman($request));
+
+        /*
+         | Namanya diambil dari baris TERBARU tiap orang, lewat satu kueri
+         | tambahan — bukan MAX(nama) di dalam pengelompokan.
+         |
+         | MAX(nama) memilih yang terakhir menurut abjad, yang tidak berarti
+         | apa-apa: orang yang sama ditulis "Eva", "eva", dan "Bu Eva" oleh
+         | tiga admin berbeda, dan yang terpilih jadi "eva" hanya karena
+         | huruf kecil berada di belakang. Yang paling mungkin benar adalah
+         | yang DITULIS TERAKHIR — admin yang mencatat paling baru adalah
+         | yang paling baru bicara dengan orangnya.
+         */
+        $nomor = collect($halaman->items())->pluck('whatsapp')->all();
+
+        $nama = $nomor === [] ? collect() : SaldoPelanggan::query()
+            ->whereIn('whatsapp', $nomor)
+            ->orderBy('id')
+            ->get(['whatsapp', 'nama'])
+            ->filter(fn ($b) => filled($b->nama))
+            ->keyBy('whatsapp')
+            ->map(fn ($b) => $b->nama);
+
+        $hariMengendap = (int) config('orcha.titipan.mengendap_hari', 90);
+
+        return $this->halamanDipeta(
+            $halaman,
+            fn () => collect($halaman->items())->map(function ($baris) use ($nama, $hariMengendap) {
+                $tertua = $baris->tertua ? Carbon::parse($baris->tertua) : null;
+                $umur = $tertua?->startOfDay()->diffInDays(now()->startOfDay());
+
+                return [
+                    'whatsapp' => $baris->whatsapp,
+                    'nama' => $nama[$baris->whatsapp] ?? null,
+                    'nominal' => (int) $baris->nominal,
+                    'nominal_teks' => RincianBiaya::rupiah((int) $baris->nominal),
+                    'baris' => (int) $baris->baris,
+                    'tertua' => $tertua?->toIso8601String(),
+                    'terbaru' => $baris->terbaru
+                        ? Carbon::parse($baris->terbaru)->toIso8601String()
+                        : null,
+                    'umur_hari' => $umur === null ? null : (int) $umur,
+                    'mengendap' => $umur !== null && $umur >= $hariMengendap,
+                ];
+            })->all(),
+            ['kelompok' => 'orang', 'keadaan' => 'tersedia'],
         );
     }
 
