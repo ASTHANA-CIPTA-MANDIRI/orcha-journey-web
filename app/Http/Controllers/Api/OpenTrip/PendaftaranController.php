@@ -195,7 +195,23 @@ class PendaftaranController extends ApiController
 
         return $this->halamanDipeta(
             $daftar,
-            fn () => PendaftaranResource::collection($daftar->getCollection())->resolve(),
+            /*
+             | Titipan pemesan ikut ke DAFTAR, bukan cuma ke halaman detail.
+             |
+             | Tombol "Pakai titipan" sudah berdiri di detail sejak 27
+             | Desember, dan itu menyelesaikan separuh persoalan: ia bekerja
+             | untuk admin yang SUDAH membuka pesanan yang tepat. Yang tidak
+             | diselesaikannya adalah bagaimana admin tahu pesanan mana yang
+             | perlu dibuka. Tanpa penanda di daftar, satu-satunya cara
+             | adalah membuka semuanya satu per satu — yang berarti tidak
+             | ada yang melakukannya, dan pelanggan menyetor ulang penuh
+             | sementara titipannya menggantung.
+             |
+             | Satu kueri untuk seluruh halaman; lihat PakaiSaldo::perNomor().
+             */
+            fn () => PakaiSaldo::tempel(
+                PendaftaranResource::collection($daftar->getCollection())->resolve(),
+            ),
             array_filter([
                 'jumlah_tab' => $this->jumlahTab($request),
                 'rombongan' => $this->ringkasanRombongan($request),

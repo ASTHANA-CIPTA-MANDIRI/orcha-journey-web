@@ -475,7 +475,11 @@ class PenyewaanController extends ApiController
 
         return $this->halamanDipeta(
             $daftar,
-            fn () => PenyewaanResource::collection($daftar->getCollection())->resolve(),
+            // Titipan pemesan ikut ke daftar, sama seperti pendaftaran trip.
+            // Satu kueri untuk seluruh halaman; lihat PakaiSaldo::perNomor().
+            fn () => PakaiSaldo::tempel(
+                PenyewaanResource::collection($daftar->getCollection())->resolve(),
+            ),
             array_filter([
                 'jumlah_tab' => $this->jumlahTab($request),
                 'rentang' => $this->ringkasanRentang($request),

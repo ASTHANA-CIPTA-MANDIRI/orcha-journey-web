@@ -270,4 +270,84 @@ class PakaiSaldo
             'bisa_dipakai_teks' => RincianBiaya::rupiah($bisa),
         ];
     }
+
+    /**
+     * Titipan milik sekumpulan nomor sekaligus — untuk DAFTAR, bukan detail.
+     *
+     * Kenapa bukan ringkas() yang dipanggil per baris: ringkas() menghitung
+     * TagihanPesanan, dan tagihan satu pesanan menyentuh basis data sendiri.
+     * Dua puluh baris berarti dua puluh kali, di layar yang paling sering
+     * dibuka sepanjang hari.
+     *
+     * Dan angka yang dibutuhkan daftar memang BUKAN angka yang sama.
+     * "Bisa dipakai hari ini" cuma ada artinya di satu pesanan tertentu;
+     * yang perlu dilihat dari daftar adalah "orang ini punya titipan" —
+     * pertanyaan yang jawabannya tidak bergantung pada pesanan mana pun.
+     * Tombolnya tetap di halaman detail, dan di situ ringkas() yang dipakai.
+     *
+     * Satu kueri untuk seluruh halaman, dikelompokkan per nomor yang SUDAH
+     * dinormalkan — nomor yang sama bisa ditulis "0812-3456-7890" di satu
+     * pesanan dan "+6281234567890" di pesanan berikutnya.
+     *
+     * @param  iterable<int, string|null>  $nomor
+     * @return array<string, array{nominal: int, nominal_teks: string, jumlah: int, minta_kembali: bool}>
+     */
+    public static function perNomor(iterable $nomor): array
+    {
+        $kunci = collect($nomor)
+            ->map(fn ($satu) => NomorTelepon::angka((string) $satu))
+            ->filter(fn ($satu) => $satu !== '')
+            ->unique()
+            ->values();
+
+        if ($kunci->isEmpty()) {
+            return [];
+        }
+
+        return SaldoPelanggan::query()
+            ->tersedia()
+            ->whereIn('whatsapp', $kunci->all())
+            ->selectRaw('whatsapp, SUM(nominal) as nominal, COUNT(*) as jumlah, MAX(minta_kembali) as minta_kembali')
+            ->groupBy('whatsapp')
+            ->get()
+            ->mapWithKeys(fn ($baris) => [
+                (string) $baris->whatsapp => [
+                    'nominal' => (int) $baris->nominal,
+                    'nominal_teks' => RincianBiaya::rupiah((int) $baris->nominal),
+                    'jumlah' => (int) $baris->jumlah,
+                    // MAX, bukan SUM: satu baris yang dijanjikan kembali sudah
+                    // cukup untuk membuat seluruh titipan orang ini tidak boleh
+                    // ditawarkan sebagai "pakai saja" tanpa bertanya dulu.
+                    'minta_kembali' => (bool) $baris->minta_kembali,
+                ],
+            ])
+            ->all();
+    }
+
+    /**
+     * Menempelkan titipan ke baris-baris daftar yang sudah jadi larik.
+     *
+     * Ditempelkan SELALU, termasuk saat nol. Baris tanpa kunci `titipan`
+     * tidak bisa dibedakan oleh layar dari baris yang belum sempat dihitung,
+     * dan layar yang menerka akan menerka ke arah "tidak ada" — yaitu
+     * jawaban yang persis ingin dihindari seluruh fitur ini.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return array<int, array<string, mixed>>
+     */
+    public static function tempel(array $baris): array
+    {
+        $peta = self::perNomor(array_column($baris, 'whatsapp'));
+
+        return array_map(function (array $satu) use ($peta) {
+            $kunci = NomorTelepon::angka((string) ($satu['whatsapp'] ?? ''));
+
+            $satu['titipan'] = $peta[$kunci] ?? [
+                'nominal' => 0, 'nominal_teks' => RincianBiaya::rupiah(0),
+                'jumlah' => 0, 'minta_kembali' => false,
+            ];
+
+            return $satu;
+        }, $baris);
+    }
 }
