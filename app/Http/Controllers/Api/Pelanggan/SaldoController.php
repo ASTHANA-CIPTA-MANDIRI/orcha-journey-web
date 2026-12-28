@@ -76,6 +76,15 @@ class SaldoController extends ApiController
              | ditanyakan ke pemiliknya, bukan dihapus.
              */
             ->when($keadaan === 'mengendap', fn ($q) => $q->mengendap())
+            /*
+             | 'minta_kembali' juga IRISAN dari 'tersedia', bukan keadaan
+             | tersendiri: uangnya masih di kas kami, dan selama belum
+             | ditransfer ia memang masih bisa dipakai kalau pelanggannya
+             | berubah pikiran. Yang membedakan cuma bahwa ia sudah PUNYA
+             | janji — dan janji yang tidak ada daftarnya adalah janji yang
+             | ditagih pelanggan, bukan ditepati kami.
+             */
+            ->when($keadaan === 'minta_kembali', fn ($q) => $q->mintaKembali())
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -108,6 +117,19 @@ class SaldoController extends ApiController
         $mengendap = SaldoPelanggan::query()->mengendap($hariMengendap);
         $nominalMengendap = (int) (clone $mengendap)->sum('nominal');
 
+        /*
+         | Yang MENUNGGU DIKEMBALIKAN dihitung terpisah, dan alasannya beda
+         | dari yang mengendap.
+         |
+         | Titipan yang mengendap tidak mendesak — tidak ada yang rusak kalau
+         | ia didiamkan seminggu lagi. Yang ini mendesak: pelanggannya sudah
+         | diberi tahu uangnya akan dikembalikan, dan tiap hari yang lewat
+         | adalah hari ia menunggu sesuatu yang sudah dijanjikan. Dua hal
+         | yang berbeda tenggatnya tidak boleh jadi satu angka.
+         */
+        $mintaKembali = SaldoPelanggan::query()->mintaKembali();
+        $nominalMintaKembali = (int) (clone $mintaKembali)->sum('nominal');
+
         return $this->halamanDipeta(
             $daftar,
             fn () => $daftar->getCollection()->map(fn ($satu) => $this->baris($satu))->all(),
@@ -121,6 +143,9 @@ class SaldoController extends ApiController
                     'mengendap_teks' => RincianBiaya::rupiah($nominalMengendap),
                     'mengendap_jumlah' => (int) $mengendap->count(),
                     'mengendap_hari' => $hariMengendap,
+                    'minta_kembali_nominal' => $nominalMintaKembali,
+                    'minta_kembali_teks' => RincianBiaya::rupiah($nominalMintaKembali),
+                    'minta_kembali_jumlah' => (int) $mintaKembali->count(),
                 ],
                 'keadaan' => $keadaan,
             ],
@@ -236,6 +261,15 @@ class SaldoController extends ApiController
             // pelanggan yang menanyakannya.
             'asal_kode' => ['required', 'string', 'max:32'],
             'alasan' => ['nullable', 'string', 'max:191'],
+            /*
+             | Jalur manual pun bisa melahirkan janji pengembalian. Sebagian
+             | kelebihan bayar justru lahir di luar kedua pintu otomatis —
+             | pelanggan yang melebihkan nominal transfernya sendiri, lalu
+             | menelepon minta selisihnya dikirim balik. Tanpa penanda ini,
+             | admin mencatatnya sebagai titipan biasa dan janjinya cuma ada
+             | di ingatannya.
+             */
+            'minta_kembali' => ['sometimes', 'boolean'],
         ], [], [
             'whatsapp' => 'nomor WhatsApp',
             'nominal' => 'nominal',
@@ -250,6 +284,7 @@ class SaldoController extends ApiController
             'kode' => $data['asal_kode'],
             'nominal' => $saldo->nominal,
             'untuk' => $saldo->whatsapp,
+            'minta_kembali' => $saldo->minta_kembali ? 'ya' : 'tidak',
         ]);
 
         /*
@@ -299,6 +334,16 @@ class SaldoController extends ApiController
             'nama' => ['nullable', 'string', 'max:120'],
             'asal_kode' => ['required', 'string', 'max:32'],
             'alasan' => ['nullable', 'string', 'max:191'],
+            /*
+             | Janjinya boleh dicabut dan boleh dibuat belakangan, dan
+             | keduanya terjadi sungguhan: pelanggan yang minta uangnya
+             | kembali lalu berubah pikiran karena mau ikut trip berikutnya,
+             | dan pelanggan yang titipannya dicatat biasa lalu seminggu
+             | kemudian menelepon minta dikembalikan. Tanpa jalur ini
+             | satu-satunya cara adalah menghapus lalu mencatat ulang —
+             | yang membuat titipan berumur enam bulan terbaca sebagai baru.
+             */
+            'minta_kembali' => ['sometimes', 'boolean'],
         ], [], [
             'whatsapp' => 'nomor WhatsApp',
             'asal_kode' => 'kode pesanan asal',
@@ -331,6 +376,9 @@ class SaldoController extends ApiController
             'nama' => $saldo->nama,
             'asal_kode' => $saldo->asal_kode,
             'alasan' => $saldo->alasan,
+            // Dibandingkan sebagai '0'/'1', sama seperti yang lain: nilai
+            // barunya datang sudah dicasting boolean, nilai lamanya juga.
+            'minta_kembali' => $saldo->minta_kembali ? '1' : '0',
         ];
 
         $saldo->update($data);
@@ -338,7 +386,9 @@ class SaldoController extends ApiController
 
         $berubah = array_keys(array_filter(
             $sebelum,
-            fn ($lama, $kolom) => (string) $lama !== (string) $saldo->{$kolom},
+            fn ($lama, $kolom) => (string) $lama !== (string) (
+                $kolom === 'minta_kembali' ? ($saldo->minta_kembali ? '1' : '0') : $saldo->{$kolom}
+            ),
             ARRAY_FILTER_USE_BOTH,
         ));
 
@@ -570,6 +620,7 @@ class SaldoController extends ApiController
             'nominal_teks' => RincianBiaya::rupiah((int) $satu->nominal),
             'asal_kode' => $satu->asal_kode,
             'alasan' => $satu->alasan,
+            'minta_kembali' => (bool) $satu->minta_kembali,
             'terpakai' => $satu->terpakai,
             'terpakai_kode' => $satu->terpakai_kode,
             'terpakai_pada' => $satu->terpakai_pada?->toIso8601String(),

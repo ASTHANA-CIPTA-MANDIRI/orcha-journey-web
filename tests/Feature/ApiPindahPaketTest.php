@@ -207,7 +207,20 @@ test('kelebihan bisa disimpan sebagai saldo untuk trip berikutnya', function () 
         ->and($saldo->whatsapp)->toBe('081234567890');
 });
 
-test('kelebihan bisa dipilih untuk dikembalikan, tanpa membuat saldo', function () {
+test('kelebihan yang dipilih DIKEMBALIKAN tetap melahirkan barisnya', function () {
+    /*
+     | DIBALIK pada 28 Desember 2026. Sebelumnya uji ini bernama "…tanpa
+     | membuat saldo" dan menuntut count() === 0 — hijau, sambil merekam
+     | perilaku yang salah.
+     |
+     | Yang salah: pilihan "dikembalikan" tidak melahirkan satu baris pun.
+     | Kewajibannya cuma ada di jejak audit, dan jejak audit tidak pernah
+     | dibuka sampai ada yang mencarinya. Pintu ini dan pintu verifikasi
+     | bukti sekarang memperlakukan jawabannya sama persis — dua pintu yang
+     | menanyakan pertanyaan yang sama lalu berbeda akibatnya membuat admin
+     | tidak bisa tahu apa akibat pilihannya tanpa mengingat ia sedang di
+     | layar yang mana.
+     */
     $open = paketPindah('Open Trip Mahal', 500000);
     $murah = paketPindah('Private Trip Murah', 100000, 'private_trip');
     $eva = evaPindah($open, berangkatPindah($open, '2026-12-06'), dibayar: 2000000);
@@ -218,9 +231,18 @@ test('kelebihan bisa dipilih untuk dikembalikan, tanpa membuat saldo', function 
         'kelebihan' => 'refund',
     ])->assertOk();
 
-    expect(SaldoPelanggan::count())->toBe(0)
+    $saldo = SaldoPelanggan::sole();
+
+    expect((int) $saldo->nominal)->toBe(1600000)
+        ->and($saldo->minta_kembali)->toBeTrue()
+        // Masih tersedia: uangnya belum berpindah. Yang menandainya selesai
+        // cuma /saldo/{id}/kembalikan, sesudah admin benar-benar transfer.
+        ->and($saldo->dikembalikan_pada)->toBeNull()
         ->and($balasan->json('ringkasan.perlakuan_kelebihan'))->toBe('refund')
-        ->and($balasan->json('ringkasan.kelebihan'))->toBe(1600000);
+        ->and($balasan->json('ringkasan.kelebihan'))->toBe(1600000)
+        // id-nya ikut dipulangkan, sama seperti jalur 'saldo'. Tanpa itu
+        // layar tidak punya cara menautkan ke baris yang baru lahir.
+        ->and($balasan->json('ringkasan.saldo_id'))->toBe($saldo->id);
 });
 
 test('naik harga tidak menanyakan apa pun — itu kasus yang biasa', function () {

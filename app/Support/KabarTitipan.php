@@ -76,6 +76,20 @@ class KabarTitipan
             return;
         }
 
+        /*
+         | Dua baris yang SAMA di tabel, dua surat yang berbeda isinya — dan
+         | perbedaannya bukan gaya bahasa.
+         |
+         | Titipan biasa mengabarkan "uang Anda ada di kami, pakai kapan
+         | saja". Yang minta dikembalikan sudah punya JANJI: pelanggannya
+         | memilih uangnya balik, dan surat yang menyuruhnya "pesan lagi
+         | untuk memakainya" membuat ia mengira permintaannya tidak sampai.
+         | Lalu ia menagih lewat WhatsApp, dan admin yang menerimanya tidak
+         | tahu apa-apa — persis keadaan yang hendak dihindari seluruh
+         | rangkaian surat ini.
+         */
+        $mintaKembali = (bool) $saldo->minta_kembali;
+
         $rincian = [
             'Kode pesanan asal' => (string) $saldo->asal_kode,
             'Nominal titipan' => RincianBiaya::rupiah((int) $saldo->nominal),
@@ -84,18 +98,31 @@ class KabarTitipan
         ];
 
         KirimPemberitahuan::kirim(
-            'Titipan Pelanggan Dicatat',
+            $mintaKembali ? 'Kelebihan Bayar Akan Dikembalikan' : 'Titipan Pelanggan Dicatat',
             (string) $saldo->asal_kode,
             $rincian,
             $saldo->alasan,
             pelanggan: new SalinanPelanggan(
                 email: $email,
-                judul: 'Uang Anda Kami Simpan Sebagai Titipan',
-                langkah: 'Titipan ini tidak hangus dan tidak ada batas waktunya. Untuk '
-                    .'memakainya, pesan dengan nomor WhatsApp yang sama seperti tertulis di '
-                    .'atas lalu sebutkan bahwa Anda punya titipan — kami yang memotongkannya. '
-                    .'Kalau Anda lebih suka uangnya dikirim balik ke rekening, balas WhatsApp '
-                    .'kami kapan saja; tidak ada tenggatnya.',
+                judul: $mintaKembali
+                    ? 'Kelebihan Bayar Anda Akan Kami Kembalikan'
+                    : 'Uang Anda Kami Simpan Sebagai Titipan',
+                langkah: $mintaKembali
+                    // Nomor rekeningnya SENGAJA diminta lewat balasan, tidak
+                    // ditebak dari mana pun. Rekening pengirim transfer sering
+                    // bukan rekening pemesan — dibayarkan kantor, orang tua,
+                    // atau ketua rombongan — dan uang yang dikirim ke rekening
+                    // yang salah adalah kekeliruan yang tidak bisa ditarik.
+                    ? 'Uang ini kami pegang sampai berpindah ke rekening Anda. Mohon balas '
+                        .'WhatsApp kami dengan nama bank, nomor rekening, dan nama pemiliknya '
+                        .'— kami kirim setelah itu. Kalau Anda berubah pikiran dan ingin '
+                        .'memakainya untuk perjalanan berikutnya, beri tahu kami juga; '
+                        .'uangnya tetap utuh dan tidak ada tenggatnya.'
+                    : 'Titipan ini tidak hangus dan tidak ada batas waktunya. Untuk '
+                        .'memakainya, pesan dengan nomor WhatsApp yang sama seperti tertulis di '
+                        .'atas lalu sebutkan bahwa Anda punya titipan — kami yang memotongkannya. '
+                        .'Kalau Anda lebih suka uangnya dikirim balik ke rekening, balas WhatsApp '
+                        .'kami kapan saja; tidak ada tenggatnya.',
                 rincian: $rincian,
             ),
         );

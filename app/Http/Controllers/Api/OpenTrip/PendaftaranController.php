@@ -16,6 +16,7 @@ use App\Models\Rab\Rab;
 use App\Models\Umum\TautanPendek;
 use App\Support\BarisPembayaran;
 use App\Support\BerkasKwitansi;
+use App\Support\KabarTitipan;
 use App\Support\NomorTelepon;
 use App\Support\PakaiSaldo;
 use App\Support\PerkiraanPotongan;
@@ -2288,14 +2289,33 @@ class PendaftaranController extends ApiController
                     throw new KelebihanBelumDiputuskan($kelebihan, $tagihanBaru, $dibayar);
                 }
 
+                /*
+                 | KEDUA pilihan melahirkan baris, bukan cuma 'saldo'. Sama
+                 | persis dengan pintu verifikasi bukti transfer, dan memang
+                 | harus sama: dua pintu yang menanyakan pertanyaan yang sama
+                 | lalu memperlakukan jawabannya berbeda membuat admin tidak
+                 | bisa tahu apa akibat pilihannya tanpa mengingat ia sedang
+                 | di layar yang mana.
+                 |
+                 | Sebelum ini 'refund' melahirkan NOL baris di kedua pintu:
+                 | kewajiban yang hanya tercatat di jejak audit.
+                 */
                 $saldo = null;
-                if ($kelebihan > 0 && ($data['kelebihan'] ?? null) === 'saldo') {
+                if ($kelebihan > 0 && in_array($data['kelebihan'] ?? null, ['saldo', 'refund'], true)) {
+                    $mintaKembali = $data['kelebihan'] === 'refund';
+
                     $saldo = SaldoPelanggan::create([
                         'whatsapp' => $pendaftaran->whatsapp,
                         'nama' => $pendaftaran->nama,
                         'nominal' => $kelebihan,
                         'asal_kode' => $pendaftaran->kode,
-                        'alasan' => 'Kelebihan bayar setelah pindah dari '.$sebelum['paket'].' ke '.$paket->name,
+                        'minta_kembali' => $mintaKembali,
+                        'alasan' => mb_substr(
+                            ($mintaKembali ? 'Minta dikembalikan — k' : 'K')
+                            .'elebihan bayar setelah pindah dari '.$sebelum['paket'].' ke '.$paket->name,
+                            0,
+                            191,
+                        ),
                         'dicatat_oleh' => $request->attributes->get('admin_pemanggil'),
                     ]);
                 }
@@ -2342,6 +2362,20 @@ class PendaftaranController extends ApiController
                 'tagihan_baru' => $e->tagihanBaru,
                 'dibayar' => $e->dibayar,
             ], 422);
+        }
+
+        /*
+         | Pelanggan dikabari titipannya, DI LUAR transaksi dan sesudah
+         | perpindahannya berdiri. Sama alasannya dengan pintu verifikasi
+         | bukti: titipan yang lahir sendiri dari kelebihan bayar adalah yang
+         | paling tidak diketahui pemiliknya — ia tidak memintanya.
+         */
+        if (! empty($hasil['saldo_id'])) {
+            $saldoBaru = SaldoPelanggan::find($hasil['saldo_id']);
+
+            if ($saldoBaru !== null) {
+                KabarTitipan::dicatat($saldoBaru);
+            }
         }
 
         $this->catat($request, 'pindah paket pendaftaran', [

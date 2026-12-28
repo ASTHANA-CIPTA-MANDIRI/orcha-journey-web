@@ -24,6 +24,7 @@ class SaldoPelanggan extends Model
         'nominal',
         'asal_kode',
         'alasan',
+        'minta_kembali',
         'terpakai_pada',
         'terpakai_kode',
         'dikembalikan_pada',
@@ -36,6 +37,7 @@ class SaldoPelanggan extends Model
 
     protected $casts = [
         'nominal' => 'integer',
+        'minta_kembali' => 'boolean',
         'terpakai_pada' => 'datetime',
         'dikembalikan_nominal' => 'integer',
         'dikembalikan_pada' => 'datetime',
@@ -91,6 +93,20 @@ class SaldoPelanggan extends Model
         $hari ??= (int) config('orcha.titipan.mengendap_hari', 90);
 
         return $query->tersedia()->where('created_at', '<=', now()->subDays($hari));
+    }
+
+    /**
+     * Yang PEMILIKNYA minta uangnya kembali, dan belum dikembalikan.
+     *
+     * Bukan keadaan tersendiri, melainkan irisan dari "masih bisa dipakai":
+     * uangnya masih di kas kami, dan selama belum ditransfer ia memang masih
+     * bisa dipakai kalau pelanggannya berubah pikiran. Yang membedakan cuma
+     * bahwa ia sudah PUNYA janji — dan janji yang tidak ada daftarnya adalah
+     * janji yang ditagih pelanggan, bukan ditepati kami.
+     */
+    public function scopeMintaKembali($query)
+    {
+        return $query->tersedia()->where('minta_kembali', true);
     }
 
     public function getTerpakaiAttribute(): bool

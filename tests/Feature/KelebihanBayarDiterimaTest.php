@@ -114,7 +114,21 @@ it('menyimpan kelebihannya jadi titipan saat admin memilih begitu', function () 
     expect($titipan->terpakai_pada)->toBeNull();
 });
 
-it('tidak menyimpan titipan saat admin memilih mengembalikannya (refund)', function () {
+it('mencatat kelebihannya JUGA saat admin memilih mengembalikannya (refund)', function () {
+    /*
+     | Uji ini DIBALIK pada 28 Desember 2026. Sebelumnya ia menuntut
+     | SaldoPelanggan::count() === 0 dan hijau — merekam perilaku yang salah,
+     | persis pola yang dipakai repo ini untuk cacat yang belum dikerjakan.
+     |
+     | Yang salah: 'refund' tidak melahirkan satu baris pun. Kewajibannya cuma
+     | ada di jejak audit, yang tidak pernah dibuka sampai ada yang
+     | mencarinya — jadi akibatnya sama persis dengan cacat yang ditambal
+     | pintu ini sendiri sehari sebelumnya: kami berutang sejumlah uang,
+     | pesanannya lunas, tripnya jalan, dan yang mengingatnya cuma pelanggan.
+     |
+     | Yang membedakan 'refund' dari 'saldo' sekarang cuma penanda
+     | `minta_kembali`, bukan ada-tidaknya catatan.
+     */
     $daftar = pesananLebih(4_500_000);
     $bukti = buktiMenunggu($daftar, 800_000);
 
@@ -125,7 +139,36 @@ it('tidak menyimpan titipan saat admin memilih mengembalikannya (refund)', funct
         ])->assertOk();
 
     expect($bukti->fresh()->status)->toBe('diterima');
-    expect(SaldoPelanggan::count())->toBe(0);
+
+    $titipan = SaldoPelanggan::sole();
+
+    expect((int) $titipan->nominal)->toBe(300_000);
+    expect($titipan->minta_kembali)->toBeTrue();
+    expect($titipan->asal_kode)->toBe($daftar->kode);
+    // Masih TERSEDIA: uangnya belum berpindah ke mana pun. Yang menandainya
+    // selesai cuma /saldo/{id}/kembalikan, yang dipanggil setelah admin
+    // benar-benar mentransfer.
+    expect($titipan->dikembalikan_pada)->toBeNull();
+    expect(SaldoPelanggan::query()->tersedia()->count())->toBe(1);
+});
+
+it('membedakan refund dari saldo lewat penandanya, bukan lewat ada-tidaknya baris', function () {
+    /*
+     | Penjaga yang memastikan keduanya tidak tertukar. Baris yang dicatat
+     | sebagai titipan biasa padahal pelanggannya minta uangnya kembali akan
+     | duduk di daftar sebagai "masih bisa dipakai" — dan tidak ada yang
+     | mengejarnya sampai pelanggannya menagih.
+     */
+    $daftar = pesananLebih(4_500_000);
+
+    $buktiA = buktiMenunggu($daftar, 800_000);
+    $this->withHeaders(kepalaLebih())
+        ->patchJson("/api/v1/pembayaran/{$buktiA->id}/status", [
+            'status' => 'diterima', 'kelebihan' => 'saldo',
+        ])->assertOk();
+
+    expect(SaldoPelanggan::query()->mintaKembali()->count())->toBe(0);
+    expect(SaldoPelanggan::query()->tersedia()->count())->toBe(1);
 });
 
 it('membiarkan pembayaran yang PAS lewat tanpa bertanya apa pun', function () {

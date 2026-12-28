@@ -10,6 +10,7 @@ use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 use App\Support\GambarWebp;
 use App\Support\KabarPembayaran;
+use App\Support\KabarTitipan;
 use App\Support\MulaiPembayaranDoku;
 use App\Support\PakaiSaldo;
 use App\Support\RincianBiaya;
@@ -779,14 +780,34 @@ class PembayaranController extends ApiController
                 'catatan_admin' => $data['catatan_admin'] ?? $pembayaran->catatan_admin,
             ]);
 
-            if ($kelebihan > 0 && ($data['kelebihan'] ?? null) === 'saldo') {
+            /*
+             | KEDUA pilihan melahirkan baris, bukan cuma 'saldo'.
+             |
+             | Sampai 28 Desember 2026, 'refund' melahirkan NOL baris: cuma
+             | satu catatan di jejak audit, yang tidak pernah dibuka sampai
+             | ada yang mencarinya. Akibatnya persis cacat yang ditambal
+             | sehari sebelumnya lewat jalan yang berbeda — kami berutang
+             | sejumlah uang kepada seseorang, pesanannya lunas, tripnya
+             | jalan, dan satu-satunya yang mengingat utang itu pelanggan.
+             |
+             | Yang membedakan keduanya cuma penanda `minta_kembali`: uangnya
+             | sama-sama ada di kas kami, sama-sama bukan pendapatan kami,
+             | dan sama-sama diselesaikan lewat tombol "Kembalikan jadi uang"
+             | yang sudah berdiri. Yang dipilih admin bukan "dicatat atau
+             | tidak", melainkan "diselesaikan bagaimana".
+             */
+            if ($kelebihan > 0 && in_array($data['kelebihan'] ?? null, ['saldo', 'refund'], true)) {
+                $mintaKembali = $data['kelebihan'] === 'refund';
+
                 $saldo = SaldoPelanggan::create([
                     'whatsapp' => $pesanan->whatsapp,
                     'nama' => $pesanan->nama,
                     'nominal' => $kelebihan,
                     'asal_kode' => $pesanan->kode,
+                    'minta_kembali' => $mintaKembali,
                     'alasan' => mb_substr(
-                        'Kelebihan bayar dari transfer '
+                        ($mintaKembali ? 'Minta dikembalikan — k' : 'K')
+                        .'elebihan bayar dari transfer '
                         .RincianBiaya::rupiah((int) $pembayaran->nominal)
                         .' yang diterima '.now()->translatedFormat('j F Y'),
                         0,
@@ -796,6 +817,18 @@ class PembayaranController extends ApiController
                 ]);
             }
         });
+
+        /*
+         | Pelanggan dikabari titipannya, dan dikirim DI LUAR transaksi.
+         |
+         | Titipan yang lahir di sini adalah yang PALING tidak diketahui
+         | pemiliknya: ia tidak memintanya, ia cuma transfer kelebihan dan
+         | mendapat balasan "lunas". Tanpa surat ini satu-satunya yang tahu
+         | uangnya masih di kami adalah admin yang menekan tombolnya.
+         */
+        if ($saldo !== null) {
+            KabarTitipan::dicatat($saldo);
+        }
 
         $this->catat($request, 'ubah status pembayaran', [
             'kode' => $pembayaran->kode,
