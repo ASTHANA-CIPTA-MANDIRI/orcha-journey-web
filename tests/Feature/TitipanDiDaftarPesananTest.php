@@ -224,3 +224,142 @@ test('daftar penyewaan kendaraan mendapat penanda yang sama', function () {
 
     expect(tdpBaris($data, $sewa->kode)['titipan']['nominal'])->toBe(400_000);
 });
+
+test('baris pesanan ikut membawa riwayat titipannya, dan angkanya MENUTUP', function () {
+    /*
+     | Lencana di daftar menyebut satu angka: yang masih bisa dipakai.
+     | Pemilik proyek menghitung tangan baris-baris titipan orang yang sama
+     | dan mendapat angka lain (29 Des 2026) — keduanya benar, tapi layar
+     | tidak punya satu pun tempat untuk menjelaskan bedanya, jadi yang
+     | menghitung tangan menyimpulkan layarnya salah.
+     |
+     | Angkanya ditata persis seperti data yang diperiksa waktu itu: satu
+     | setoran utuh, satu setoran yang terpakai, dan sisa pemecahannya.
+     */
+    $eva = tdpPesanan('081234567890');
+
+    tdpTitipan('081234567890', 3_400_000);
+    tdpTitipan('081234567890', 3_225_000, [
+        'terpakai_pada' => now()->subMonth(), 'terpakai_kode' => 'OT-1911-QQ55TT',
+    ]);
+    tdpTitipan('081234567890', 175_000);
+
+    $baris = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    );
+
+    $titipan = $baris['titipan'];
+
+    expect($titipan['nominal'])->toBe(3_575_000);
+    expect($titipan['terpakai'])->toBe(3_225_000);
+    expect($titipan['dikembalikan'])->toBe(0);
+    expect($titipan['pernah'])->toBe(6_800_000);
+    expect($titipan['pernah_teks'])->toBe('Rp 6.800.000');
+
+    // Inti penjaganya: ketiganya harus menutup, bukan sekadar ada. Angka
+    // yang tidak bisa dijumlahkan sendiri lebih buruk daripada tidak ada
+    // angka sama sekali — admin menghitung ulang, gagal, lalu berhenti
+    // memercayai ketiganya.
+    expect($titipan['pernah'])
+        ->toBe($titipan['nominal'] + $titipan['terpakai'] + $titipan['dikembalikan']);
+});
+
+test('kunci riwayatnya ADA juga pada pemesan yang titipannya nol', function () {
+    /*
+     | Bentuk nol yang kuncinya lebih sedikit memaksa tiap pembacanya
+     | memagari dua kali, dan yang lupa memagari baru ketahuan pada baris
+     | yang kebetulan nol — baris yang paling banyak jumlahnya.
+     */
+    $eva = tdpPesanan('081234567890');
+
+    $titipan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['titipan'];
+
+    expect($titipan)->toHaveKeys([
+        'pernah', 'pernah_teks', 'terpakai', 'terpakai_teks',
+        'dikembalikan', 'dikembalikan_teks',
+    ]);
+    expect($titipan['pernah'])->toBe(0);
+    expect($titipan['terpakai'])->toBe(0);
+});
+
+test('pemesan yang titipannya SUDAH HABIS tetap menyebut berapa yang pernah masuk', function () {
+    /*
+     | Keadaan yang paling mudah salah: tidak ada lagi yang bisa dipakai,
+     | tetapi uangnya pernah ada. Lencana memang tidak terbit (nominal nol),
+     | dan itu benar — tetapi angkanya harus tetap terkirim, supaya layar
+     | yang mau menjelaskan "titipannya sudah habis dipakai" bisa melakukannya
+     | tanpa kueri sendiri.
+     |
+     | Dulu baris seperti ini TIDAK ADA di petanya sama sekali: kuerinya
+     | memakai tersedia(), jadi orang yang titipannya habis tersaring
+     | seluruhnya. Sesudah pagarnya pindah ke dalam CASE WHEN, barisnya ada
+     | dengan sisa nol — dan itu data yang lebih banyak, bukan lebih sedikit.
+     */
+    $eva = tdpPesanan('081234567890');
+
+    tdpTitipan('081234567890', 900_000, [
+        'terpakai_pada' => now()->subWeek(), 'terpakai_kode' => 'OT-2512-AAAAAA',
+    ]);
+
+    $titipan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['titipan'];
+
+    expect($titipan['nominal'])->toBe(0);
+    expect($titipan['jumlah'])->toBe(0);
+    expect($titipan['minta_kembali'])->toBeFalse();
+    expect($titipan['pernah'])->toBe(900_000);
+    expect($titipan['terpakai'])->toBe(900_000);
+});
+
+test('uang yang DIKEMBALIKAN disebut terpisah dari yang dipakai', function () {
+    /*
+     | Dua jalan keluar yang artinya sangat berbeda: dipakai berarti uangnya
+     | jadi pembayaran pesanan lain, dikembalikan berarti uangnya ditransfer
+     | balik. Satu angka gabungan membuat admin tidak bisa menjawab "sudah
+     | kami kirim balik belum?".
+     */
+    $eva = tdpPesanan('081234567890');
+
+    tdpTitipan('081234567890', 200_000);
+    tdpTitipan('081234567890', 800_000, [
+        'dikembalikan_pada' => now()->subDays(3), 'dikembalikan_nominal' => 800_000,
+        'dikembalikan_cara' => 'transfer', 'dikembalikan_ke' => 'BCA 123 a.n. Eva',
+    ]);
+
+    $titipan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['titipan'];
+
+    expect($titipan['nominal'])->toBe(200_000);
+    expect($titipan['dikembalikan'])->toBe(800_000);
+    expect($titipan['terpakai'])->toBe(0);
+    expect($titipan['pernah'])->toBe(1_000_000);
+});
+
+test('riwayat orang lain tidak bocor ke baris yang bukan miliknya', function () {
+    // Satu kueri yang mengelompokkan salah akan menempelkan angka yang sama
+    // ke semua orang — dan angkanya kelihatan masuk akal, cuma terlalu
+    // besar. Tidak ada yang curiga sampai ada yang menghitung tangan.
+    $eva = tdpPesanan('081234567890', 'Bu Eva');
+    $hari = tdpPesanan('082222222222', 'Pak Hari');
+
+    tdpTitipan('081234567890', 100_000);
+    tdpTitipan('081234567890', 400_000, [
+        'terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-AAAAAA',
+    ]);
+    tdpTitipan('082222222222', 9_000_000, [
+        'terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-BBBBBB',
+    ]);
+
+    $data = $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data');
+
+    expect(tdpBaris($data, $eva->kode)['titipan']['pernah'])->toBe(500_000);
+    expect(tdpBaris($data, $hari->kode)['titipan']['pernah'])->toBe(9_000_000);
+});

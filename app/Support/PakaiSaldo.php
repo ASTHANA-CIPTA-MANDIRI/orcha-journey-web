@@ -304,21 +304,59 @@ class PakaiSaldo
             return [];
         }
 
+        /*
+         | SATU kueri, dan di dalamnya DUA pertanyaan sekaligus: berapa yang
+         | masih bisa dipakai, dan berapa yang pernah masuk.
+         |
+         | Jalan yang lebih jelas — satu kueri `tersedia()` untuk sisanya,
+         | satu kueri lagi tanpa pagar itu untuk riwayatnya — bekerja, tapi
+         | menggandakan kueri di layar yang paling sering dibuka sepanjang
+         | hari. `tersedia()` tidak lain dari dua kolom yang null, jadi
+         | pagarnya bisa pindah ke dalam CASE WHEN tanpa kehilangan apa pun.
+         |
+         | CASE WHEN, bukan fungsi kondisional milik salah satu mesin: bentuk
+         | ini dimengerti MySQL (pengembangan) maupun SQLite (uji).
+         |
+         | Alias berawalan `jml_` BUKAN selera penamaan: model punya accessor
+         | `terpakai` dan `dikembalikan` yang mengembalikan BOOLEAN, dan alias
+         | senama akan dibaca lewat accessor itu — `(int) false` adalah 0.
+         */
+        $tersedia = 'terpakai_pada IS NULL AND dikembalikan_pada IS NULL';
+
         return SaldoPelanggan::query()
-            ->tersedia()
             ->whereIn('whatsapp', $kunci->all())
-            ->selectRaw('whatsapp, SUM(nominal) as nominal, COUNT(*) as jumlah, MAX(minta_kembali) as minta_kembali')
+            ->selectRaw('whatsapp,'
+                ." SUM(CASE WHEN $tersedia THEN nominal ELSE 0 END) as jml_sisa,"
+                ." SUM(CASE WHEN $tersedia THEN 1 ELSE 0 END) as jml_baris,"
+                // MAX, bukan SUM: satu baris yang dijanjikan kembali sudah
+                // cukup untuk membuat seluruh titipan orang ini tidak boleh
+                // ditawarkan sebagai "pakai saja" tanpa bertanya dulu.
+                ." MAX(CASE WHEN $tersedia AND minta_kembali = 1 THEN 1 ELSE 0 END) as jml_janji,"
+                .' SUM(nominal) as jml_pernah,'
+                .' SUM(CASE WHEN terpakai_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_terpakai,'
+                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan')
             ->groupBy('whatsapp')
             ->get()
             ->mapWithKeys(fn ($baris) => [
                 (string) $baris->whatsapp => [
-                    'nominal' => (int) $baris->nominal,
-                    'nominal_teks' => RincianBiaya::rupiah((int) $baris->nominal),
-                    'jumlah' => (int) $baris->jumlah,
-                    // MAX, bukan SUM: satu baris yang dijanjikan kembali sudah
-                    // cukup untuk membuat seluruh titipan orang ini tidak boleh
-                    // ditawarkan sebagai "pakai saja" tanpa bertanya dulu.
-                    'minta_kembali' => (bool) $baris->minta_kembali,
+                    'nominal' => (int) $baris->jml_sisa,
+                    'nominal_teks' => RincianBiaya::rupiah((int) $baris->jml_sisa),
+                    'jumlah' => (int) $baris->jml_baris,
+                    'minta_kembali' => (bool) $baris->jml_janji,
+
+                    /*
+                     | Riwayatnya, dikirim SELALU — termasuk saat sama dengan
+                     | sisanya. Layar yang menerima kunci kosong tidak bisa
+                     | membedakan "belum pernah ada yang keluar" dari "belum
+                     | sempat dihitung", dan ia akan menerka ke arah nol:
+                     | tebakan yang persis ingin dihindari.
+                     */
+                    'pernah' => (int) $baris->jml_pernah,
+                    'pernah_teks' => RincianBiaya::rupiah((int) $baris->jml_pernah),
+                    'terpakai' => (int) $baris->jml_terpakai,
+                    'terpakai_teks' => RincianBiaya::rupiah((int) $baris->jml_terpakai),
+                    'dikembalikan' => (int) $baris->jml_dikembalikan,
+                    'dikembalikan_teks' => RincianBiaya::rupiah((int) $baris->jml_dikembalikan),
                 ],
             ])
             ->all();
@@ -345,6 +383,13 @@ class PakaiSaldo
             $satu['titipan'] = $peta[$kunci] ?? [
                 'nominal' => 0, 'nominal_teks' => RincianBiaya::rupiah(0),
                 'jumlah' => 0, 'minta_kembali' => false,
+                // Bentuknya SAMA PERSIS dengan yang berisi, termasuk kunci
+                // riwayatnya. Bentuk nol yang kuncinya lebih sedikit memaksa
+                // tiap pembacanya memagari dua kali, dan yang lupa memagari
+                // baru ketahuan pada baris yang kebetulan nol.
+                'pernah' => 0, 'pernah_teks' => RincianBiaya::rupiah(0),
+                'terpakai' => 0, 'terpakai_teks' => RincianBiaya::rupiah(0),
+                'dikembalikan' => 0, 'dikembalikan_teks' => RincianBiaya::rupiah(0),
             ];
 
             return $satu;
