@@ -51,6 +51,16 @@ class PembatalanResource extends JsonResource
             'status_label' => $this->status_label,
             'catatan_admin' => $this->catatan_admin,
 
+            /*
+             | Alasan kenapa pengembaliannya MELAMPAUI tangga kebijakan.
+             |
+             | Terisi hanya pada yang benar-benar melampaui. Dikirim supaya
+             | layar bisa menampilkannya di tempat angkanya — alasan yang
+             | tersimpan tetapi tidak pernah terbaca sama saja tidak ada, dan
+             | yang membacanya biasanya orang lain, berbulan-bulan kemudian.
+             */
+            'alasan_di_luar_kebijakan' => $this->alasan_di_luar_kebijakan,
+
             // Perkiraan potongan menurut tangga yang berlaku. Dikirim supaya
             // admin tidak menghitungnya ulang satu per satu — pertanyaan
             // pertama pada tiap pengajuan selalu "kembalinya berapa".

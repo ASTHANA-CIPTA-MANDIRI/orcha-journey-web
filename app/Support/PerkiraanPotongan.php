@@ -33,7 +33,8 @@ class PerkiraanPotongan
      *     total_teks: string, dibayar_teks: string, potongan_teks: string,
      *     kembali_teks: string, lewat: bool, peserta: int, dibatalkan: int,
      *     sebagian: bool, bagian: int, bagian_teks: string,
-     *     sisa_tagihan: int, sisa_tagihan_teks: string, dapat_dikembalikan: int
+     *     sisa_tagihan: int, sisa_tagihan_teks: string, dapat_dikembalikan: int,
+     *     kembali_kebijakan: int, kembali_kebijakan_teks: string, di_luar_kebijakan: bool
      * }|null
      */
     public static function untuk(
@@ -110,6 +111,23 @@ class PerkiraanPotongan
         $potongan = $ditetapkan ? min(max(0, $potonganDitetapkan), $pool) : $usulan;
         $kembali = max(0, $pool - $potongan);
 
+        /*
+         | Angka KEBIJAKAN, dihitung tanpa melihat keputusan admin.
+         |
+         | `kembali` di atas sudah memperhitungkan potongan yang ditetapkan
+         | tim, jadi ia tidak bisa dipakai sebagai pagar: menurunkan potongan
+         | jadi nol menaikkan `kembali` sampai seluruh uang, dan pagarnya
+         | ikut naik bersamanya — pagar yang bergeser mengikuti yang dipagari
+         | bukan pagar.
+         |
+         | Angka inilah yang dibandingkan di PembatalanController sebelum uang
+         | benar-benar dikirim. Melampauinya tetap boleh — kebijakannya sendiri
+         | menyebut pengecualian (pembatalan dari pihak kami, unit rusak tanpa
+         | pengganti, kesepakatan menjadwal ulang) — tetapi harus disertai
+         | alasan tertulis yang tersimpan.
+         */
+        $kembaliKebijakan = max(0, $pool - $usulan);
+
         return [
             // Dua angka disimpan berdampingan supaya layar bisa menunjukkan
             // keduanya: yang diusulkan kebijakan, dan yang diputuskan manusia.
@@ -141,6 +159,13 @@ class PerkiraanPotongan
             'sisa_tagihan' => $sisaTagihan,
             'sisa_tagihan_teks' => RincianBiaya::rupiah($sisaTagihan),
             'dapat_dikembalikan' => $pool,
+
+            // Yang boleh kembali menurut KEBIJAKAN, dan apakah keputusan tim
+            // sudah melampauinya. Dikirim supaya layar bisa menyebut dasarnya
+            // sebelum admin mengetik, bukan cuma menolak sesudahnya.
+            'kembali_kebijakan' => $kembaliKebijakan,
+            'kembali_kebijakan_teks' => RincianBiaya::rupiah($kembaliKebijakan),
+            'di_luar_kebijakan' => $kembali > $kembaliKebijakan,
         ];
     }
 

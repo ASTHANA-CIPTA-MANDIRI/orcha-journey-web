@@ -28,6 +28,7 @@ class Pembatalan extends Model
         'atas_nama_rekening',
         'status',
         'catatan_admin',
+        'alasan_di_luar_kebijakan',
         'potongan_ditetapkan',
         'nominal_dikembalikan',
         'dikembalikan_pada',

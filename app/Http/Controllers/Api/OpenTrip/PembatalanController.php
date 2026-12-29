@@ -292,6 +292,14 @@ class PembatalanController extends ApiController
              | bukan kalimatnya.
              */
             'cara' => ['nullable', 'in:transfer,saldo'],
+
+            /*
+             | Alasan bila nominalnya MELAMPAUI tangga di
+             | /kebijakan-pengembalian. Tidak wajib di sini karena sebagian
+             | besar pengembalian memang di dalam kebijakan; yang menuntutnya
+             | pagar di bawah, dan hanya saat benar-benar dilampaui.
+             */
+            'alasan_di_luar_kebijakan' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $cara = $data['cara'] ?? 'transfer';
@@ -330,6 +338,49 @@ class PembatalanController extends ApiController
                     : 'Nominalnya melebihi yang pernah dibayar pelanggan '
                         .'(Rp '.number_format($batas, 0, ',', '.').'). Periksa lagi angkanya.',
                 'errors' => ['nominal_dikembalikan' => ['Melebihi yang boleh dikembalikan.']],
+            ], 422);
+        }
+
+        /*
+         | PAGAR KEBIJAKAN — tangga potongan di /kebijakan-pengembalian.
+         |
+         | Pagar di atas cuma menahan nominal yang melebihi uang yang pernah
+         | masuk. Tangga potongannya sendiri — 25%, 50%, 100% tergantung kapan
+         | pembatalan diajukan — dihitung, dikirim ke layar, dan sesudah itu
+         | tidak mengikat apa pun: pembatalan H-2 yang menurut kebijakan tidak
+         | mendapat pengembalian sama sekali tetap bisa dikembalikan penuh,
+         | sekali klik, tanpa satu baris keterangan.
+         |
+         | Yang dibandingkan `kembali_kebijakan`, BUKAN `kembali`. Yang kedua
+         | sudah memperhitungkan potongan yang ditetapkan tim, jadi menurunkan
+         | potongan jadi nol akan menaikkan pagarnya bersamaan — dan pagar
+         | yang bergeser mengikuti yang dipagari bukan pagar.
+         |
+         | TIDAK ditutup, cuma dituntut keterangannya. Kebijakannya sendiri
+         | menyebut tiga pengecualian: pembatalan yang datang dari pihak kami,
+         | unit rusak tanpa pengganti, dan kesepakatan menjadwal ulang. Yang
+         | dibedakan di sini pengecualian dari kelalaian — enam bulan kemudian
+         | keduanya terlihat sama persis di dalam tabel.
+         |
+         | Dipagari di sini, bukan di lemon: muatan bisa dikirim langsung ke
+         | endpoint ini tanpa pernah melewati borang mana pun.
+         */
+        $alasanLebih = trim((string) ($data['alasan_di_luar_kebijakan'] ?? ''));
+        $batasKebijakan = $perkiraan === null ? null : (int) $perkiraan['kembali_kebijakan'];
+
+        if ($batasKebijakan !== null
+            && $data['nominal_dikembalikan'] > $batasKebijakan
+            && mb_strlen($alasanLebih) < 10) {
+            return response()->json([
+                'pesan' => 'Menurut kebijakan pengembalian ('.$perkiraan['batas'].', potongan '
+                    .$perkiraan['persen'].'% dari total biaya), yang kembali paling banyak '
+                    .'Rp '.number_format($batasKebijakan, 0, ',', '.').'. '
+                    .'Boleh dilebihkan — pembatalan dari pihak kami, unit rusak tanpa pengganti, '
+                    .'atau kesepakatan menjadwal ulang — tetapi tuliskan dulu alasannya '
+                    .'supaya bisa dibaca kembali nanti.',
+                'errors' => ['alasan_di_luar_kebijakan' => [
+                    'Tuliskan alasannya, minimal 10 huruf.',
+                ]],
             ], 422);
         }
 
@@ -397,7 +448,10 @@ class PembatalanController extends ApiController
          | hilang dari dua tempat sekaligus: tidak di rekeningnya, dan tidak
          | di daftar titipan.
          */
-        DB::transaction(function () use ($pembatalan, $data, $bukti, $cara, $oleh, &$saldo) {
+        $lebihDariKebijakan = $batasKebijakan !== null
+            && $data['nominal_dikembalikan'] > $batasKebijakan;
+
+        DB::transaction(function () use ($pembatalan, $data, $bukti, $cara, $oleh, $alasanLebih, $lebihDariKebijakan, &$saldo) {
             if ($cara === 'saldo') {
                 $pesanan = $pembatalan->pesanan();
 
@@ -423,6 +477,17 @@ class PembatalanController extends ApiController
                 'bukti_transfer' => $bukti ? self::simpanBukti($bukti) : $pembatalan->bukti_transfer,
                 'cara_pengembalian' => $cara,
                 'saldo_id' => $saldo?->id ?? $pembatalan->saldo_id,
+
+                /*
+                 | Disimpan HANYA saat kebijakannya benar-benar dilampaui.
+                 |
+                 | Alasan yang tertinggal pada pengembalian yang kemudian
+                 | dibetulkan ke dalam kebijakan akan terbaca sebagai
+                 | pengecualian yang tidak pernah ada — dan yang membacanya
+                 | nanti tidak punya cara mengetahui bahwa angkanya sudah
+                 | berubah.
+                 */
+                'alasan_di_luar_kebijakan' => $lebihDariKebijakan ? $alasanLebih : null,
                 'dicatat_oleh' => $oleh,
             ]);
         });
@@ -441,6 +506,12 @@ class PembatalanController extends ApiController
             'tanggal' => $data['dikembalikan_pada'],
             'cara' => $cara,
             'titipan_id' => $saldo?->id,
+
+            // Dicatat di jejak audit juga, bukan cuma di kolomnya: kolom bisa
+            // ditimpa pembetulan berikutnya, jejak tidak.
+            'di_luar_kebijakan' => $lebihDariKebijakan,
+            'batas_kebijakan' => $batasKebijakan,
+            'alasan_di_luar_kebijakan' => $lebihDariKebijakan ? $alasanLebih : null,
         ]);
 
         return response()->json([
