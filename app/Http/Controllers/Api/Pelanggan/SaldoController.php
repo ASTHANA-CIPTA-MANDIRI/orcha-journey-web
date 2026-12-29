@@ -174,17 +174,30 @@ class SaldoController extends ApiController
      */
     private function perOrang(Request $request, string $cari): JsonResponse
     {
-        $dasar = SaldoPelanggan::query()
-            ->tersedia()
-            ->when($cari !== '', function ($q) use ($cari) {
-                $angka = NomorTelepon::angka($cari);
+        /*
+         | Saringannya dipisah supaya bisa dipakai DUA KALI dengan isi yang
+         | sama persis: sekali untuk yang masih tersedia, sekali untuk
+         | riwayatnya. Kalau keduanya disaring berbeda, "pernah dititipkan"
+         | tidak akan sama dengan sisa + terpakai + dikembalikan — dan angka
+         | yang tidak bisa dijumlahkan sendiri lebih buruk daripada tidak ada
+         | angka sama sekali: admin menghitung ulang, gagal, lalu berhenti
+         | memercayai ketiganya.
+         */
+        $saring = function ($q) use ($cari) {
+            if ($cari === '') {
+                return;
+            }
 
-                $q->where(fn ($w) => $w
-                    ->where('nama', 'like', '%'.$cari.'%')
-                    ->orWhere('asal_kode', 'like', '%'.$cari.'%')
-                    ->when($angka !== '', fn ($n) => $n->orWhere('whatsapp', 'like', '%'.$angka.'%'))
-                );
-            });
+            $angka = NomorTelepon::angka($cari);
+
+            $q->where(fn ($w) => $w
+                ->where('nama', 'like', '%'.$cari.'%')
+                ->orWhere('asal_kode', 'like', '%'.$cari.'%')
+                ->when($angka !== '', fn ($n) => $n->orWhere('whatsapp', 'like', '%'.$angka.'%'))
+            );
+        };
+
+        $dasar = SaldoPelanggan::query()->tersedia()->tap($saring);
 
         $halaman = (clone $dasar)
             ->selectRaw('whatsapp, SUM(nominal) as nominal, COUNT(*) as baris,'
@@ -217,11 +230,52 @@ class SaldoController extends ApiController
             ->keyBy('whatsapp')
             ->map(fn ($b) => $b->nama);
 
+        /*
+         | Riwayat uangnya — PERNAH dititipkan, sudah terpakai, sudah
+         | dikembalikan. Satu kueri untuk seluruh halaman.
+         |
+         | Diminta pemilik proyek 29 Des 2026, dan sebabnya nyata: angka di
+         | layar ini hanya menyebut yang MASIH ADA, dan hitungan tangan di
+         | atas tabel titipan tidak pernah ketemu dengannya. Pada satu nomor
+         | yang benar-benar diperiksa: tiga baris berjumlah Rp 6.800.000,
+         | sementara layarnya menyebut Rp 3.575.000. Selisihnya Rp 3.225.000
+         | yang sudah dipakai membayar pesanan lain sebulan sebelumnya — dan
+         | tidak ada satu pun tempat di layar ini yang menyebutkannya.
+         |
+         | TANPA tersedia(): justru yang sudah TIDAK tersedia yang dicari di
+         | sini. Saringan pencariannya tetap yang sama, supaya ketiganya
+         | menjumlah persis.
+         */
+        $riwayat = $nomor === [] ? collect() : SaldoPelanggan::query()
+            ->tap($saring)
+            ->whereIn('whatsapp', $nomor)
+            /*
+             | CASE WHEN, bukan fungsi kondisional milik salah satu mesin.
+             | Bentuk ini dimengerti MySQL (pengembangan) maupun SQLite
+             | (uji); yang lain akan membuat layar ini merah di tempat yang
+             | satunya, dan baru ketahuan jauh belakangan.
+             */
+            /*
+             | Alias berawalan `jml_`, dan itu BUKAN selera penamaan: model
+             | punya accessor `getTerpakaiAttribute()` dan
+             | `getDikembalikanAttribute()` yang mengembalikan BOOLEAN. Alias
+             | bernama `terpakai` akan dibaca lewat accessor itu, bukan dari
+             | hasil kueri — dan `(int) false` adalah 0. Gejalanya persis
+             | seperti kueri yang benar tapi datanya kosong; sudah menggigit
+             | sekali di putaran ini.
+             */
+            ->selectRaw('whatsapp, SUM(nominal) as jml_pernah,'
+                .' SUM(CASE WHEN terpakai_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_terpakai,'
+                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan')
+            ->groupBy('whatsapp')
+            ->get()
+            ->keyBy('whatsapp');
+
         $hariMengendap = (int) config('orcha.titipan.mengendap_hari', 90);
 
         return $this->halamanDipeta(
             $halaman,
-            fn () => collect($halaman->items())->map(function ($baris) use ($nama, $hariMengendap) {
+            fn () => collect($halaman->items())->map(function ($baris) use ($nama, $hariMengendap, $riwayat) {
                 $tertua = $baris->tertua ? Carbon::parse($baris->tertua) : null;
                 $umur = $tertua?->startOfDay()->diffInDays(now()->startOfDay());
 
@@ -237,6 +291,29 @@ class SaldoController extends ApiController
                         : null,
                     'umur_hari' => $umur === null ? null : (int) $umur,
                     'mengendap' => $umur !== null && $umur >= $hariMengendap,
+
+                    /*
+                     | Riwayatnya. Dikirim SELALU, termasuk saat terpakai dan
+                     | dikembalikan nol: layar yang menerima kunci kosong
+                     | tidak bisa membedakan "belum pernah terpakai" dari
+                     | "angkanya belum sempat dihitung", dan ia akan menerka
+                     | ke arah nol — tebakan yang persis ingin dihindari.
+                     |
+                     | Yang boleh disembunyikan layar cuma BARISNYA saat nol.
+                     | Itu keputusan tampilan, bukan keputusan data.
+                     */
+                    'pernah' => (int) ($riwayat[$baris->whatsapp]->jml_pernah ?? $baris->nominal),
+                    'pernah_teks' => RincianBiaya::rupiah(
+                        (int) ($riwayat[$baris->whatsapp]->jml_pernah ?? $baris->nominal)
+                    ),
+                    'terpakai' => (int) ($riwayat[$baris->whatsapp]->jml_terpakai ?? 0),
+                    'terpakai_teks' => RincianBiaya::rupiah(
+                        (int) ($riwayat[$baris->whatsapp]->jml_terpakai ?? 0)
+                    ),
+                    'dikembalikan' => (int) ($riwayat[$baris->whatsapp]->jml_dikembalikan ?? 0),
+                    'dikembalikan_teks' => RincianBiaya::rupiah(
+                        (int) ($riwayat[$baris->whatsapp]->jml_dikembalikan ?? 0)
+                    ),
                 ];
             })->all(),
             ['kelompok' => 'orang', 'keadaan' => 'tersedia'],

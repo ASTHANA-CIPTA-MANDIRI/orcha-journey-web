@@ -191,3 +191,131 @@ test('berhalaman seperti daftar lain, dan totalnya jumlah ORANG bukan jumlah bar
 
     expect($kedua->json('data'))->toHaveCount(2);
 });
+
+test('ketiga angkanya MENJUMLAH sendiri: pernah = sisa + terpakai + dikembalikan', function () {
+    /*
+     | Lahir dari selisih yang benar-benar dipersoalkan pemilik proyek
+     | 29 Des 2026: layar menyebut "punya titipan Rp 3.575.000", sementara
+     | menjumlah tangan baris-baris titipan orang yang sama memberi
+     | Rp 6.800.000. Keduanya benar — yang satu uang yang MASIH dipegang,
+     | yang satu seluruh yang pernah masuk — tetapi layar hanya menyebut
+     | satu, jadi yang menghitung tangan menyimpulkan layarnya salah.
+     |
+     | Angkanya ditata persis seperti data yang diperiksa waktu itu: satu
+     | setoran utuh, lalu satu setoran yang terpecah karena sebagian dipakai.
+     */
+    tpoTitipan('081234567890', 3_400_000, 57);
+
+    $dipakai = tpoTitipan('081234567890', 3_225_000, 41);
+    $dipakai->update(['terpakai_pada' => now()->subDays(41), 'terpakai_kode' => 'OT-1911-QQ55TT']);
+
+    tpoTitipan('081234567890', 175_000, 41);
+
+    $balas = $this->getJson('/api/v1/saldo?kelompok=orang', tpoKepala())->assertOk();
+    $orang = $balas->json('data.0');
+
+    expect($orang['nominal'])->toBe(3_575_000);
+    expect($orang['terpakai'])->toBe(3_225_000);
+    expect($orang['dikembalikan'])->toBe(0);
+    expect($orang['pernah'])->toBe(6_800_000);
+
+    // Inti penjaganya: ketiganya harus menutup, bukan sekadar ada.
+    expect($orang['pernah'])
+        ->toBe($orang['nominal'] + $orang['terpakai'] + $orang['dikembalikan']);
+
+    // Dan teksnya ikut, supaya layar tidak perlu memformat ulang sendiri.
+    expect($orang['pernah_teks'])->toBe('Rp 6.800.000');
+    expect($orang['terpakai_teks'])->toBe('Rp 3.225.000');
+});
+
+test('uang yang DIKEMBALIKAN ikut terhitung di pernah, terpisah dari terpakai', function () {
+    /*
+     | Dua jalan keluar yang sangat berbeda artinya: terpakai berarti uangnya
+     | jadi pembayaran pesanan lain, dikembalikan berarti uangnya ditransfer
+     | balik. Menggabungkan keduanya jadi satu angka "sudah tidak ada"
+     | membuat admin tidak bisa menjawab "sudah kami kirim balik belum?" —
+     | pertanyaan yang justru paling sering ditanyakan pelanggan.
+     */
+    tpoTitipan('081234567890', 200_000, 20);
+
+    $kembali = tpoTitipan('081234567890', 800_000, 30);
+    $kembali->update([
+        'dikembalikan_pada' => now()->subDays(25), 'dikembalikan_nominal' => 800_000,
+        'dikembalikan_cara' => 'transfer', 'dikembalikan_ke' => 'BCA 123 a.n. Eva',
+    ]);
+
+    $orang = $this->getJson('/api/v1/saldo?kelompok=orang', tpoKepala())
+        ->assertOk()->json('data.0');
+
+    expect($orang['nominal'])->toBe(200_000);
+    expect($orang['dikembalikan'])->toBe(800_000);
+    expect($orang['terpakai'])->toBe(0);
+    expect($orang['pernah'])->toBe(1_000_000);
+});
+
+test('riwayatnya milik ORANG yang sedang dilihat, bukan milik semua orang', function () {
+    /*
+     | Kueri riwayat berdiri sendiri — tanpa tersedia(), dan tanpa
+     | groupBy/whereIn yang benar ia akan menjumlah SELURUH tabel lalu
+     | menempelkan angka yang sama ke tiap baris. Gejalanya paling jahat:
+     | angkanya kelihatan masuk akal, cuma terlalu besar, dan tidak ada yang
+     | curiga sampai ada yang menghitung tangan.
+     */
+    tpoTitipan('081234567890', 100_000, 10, 'Bu Eva');
+    $pakaiEva = tpoTitipan('081234567890', 400_000, 12, 'Bu Eva');
+    $pakaiEva->update(['terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-AAAAAA']);
+
+    tpoTitipan('082222222222', 70_000, 8, 'Pak Hari');
+    $pakaiHari = tpoTitipan('082222222222', 9_000_000, 9, 'Pak Hari');
+    $pakaiHari->update(['terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-BBBBBB']);
+
+    $data = collect($this->getJson('/api/v1/saldo?kelompok=orang', tpoKepala())->assertOk()->json('data'))
+        ->keyBy('whatsapp');
+
+    expect($data['081234567890']['pernah'])->toBe(500_000);
+    expect($data['081234567890']['terpakai'])->toBe(400_000);
+    expect($data['082222222222']['pernah'])->toBe(9_070_000);
+    expect($data['082222222222']['terpakai'])->toBe(9_000_000);
+});
+
+test('saat dicari lewat ASAL PESANAN, riwayatnya tetap menutup', function () {
+    /*
+     | Saringan pencarian dipakai dua kali — sekali untuk sisa, sekali untuk
+     | riwayat. Yang membuktikan pemakaian kedua itu perlu BUKAN pencarian
+     | lewat nama atau nomor: keduanya sudah dibatasi `whereIn` nomor, jadi
+     | mencabut saringannya tidak mengubah apa pun (dicoba, mutannya hijau).
+     |
+     | Yang menentukan adalah pencarian lewat ASAL PESANAN, karena satu orang
+     | bisa punya titipan dari DUA pesanan. Tanpa saringan yang sama di kueri
+     | riwayat, layar akan menampilkan sisa dari satu pesanan bersama riwayat
+     | dari seluruh pesanan orang itu — dan jumlahnya berhenti menutup tepat
+     | saat admin sedang menelusuri satu pesanan, satu-satunya saat angka ini
+     | dibaca sungguh-sungguh.
+     */
+    $pesananIni = 'OT-2412-ABCDEF';
+    $pesananLain = 'OT-9999-ZZZZZZ';
+
+    tpoTitipan('081234567890', 100_000, 10, 'Bu Eva');
+
+    $dipakai = tpoTitipan('081234567890', 400_000, 12, 'Bu Eva');
+    $dipakai->update(['terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-AAAAAA']);
+
+    // Pesanan LAIN milik orang yang sama. Nominalnya sengaja besar supaya
+    // kebocoran berapa pun langsung kelihatan di angkanya.
+    tpoTitipan('081234567890', 500_000, 8, 'Bu Eva')->update(['asal_kode' => $pesananLain]);
+
+    $lainDipakai = tpoTitipan('081234567890', 2_000_000, 9, 'Bu Eva');
+    $lainDipakai->update([
+        'asal_kode' => $pesananLain,
+        'terpakai_pada' => now(), 'terpakai_kode' => 'OT-2512-BBBBBB',
+    ]);
+
+    $orang = $this->getJson('/api/v1/saldo?kelompok=orang&cari='.$pesananIni, tpoKepala())
+        ->assertOk()->json('data.0');
+
+    expect($orang['nominal'])->toBe(100_000);
+    expect($orang['terpakai'])->toBe(400_000);
+    expect($orang['pernah'])->toBe(500_000);
+    expect($orang['pernah'])
+        ->toBe($orang['nominal'] + $orang['terpakai'] + $orang['dikembalikan']);
+});
