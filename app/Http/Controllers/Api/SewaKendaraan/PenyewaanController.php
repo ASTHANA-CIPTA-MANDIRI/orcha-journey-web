@@ -478,8 +478,13 @@ class PenyewaanController extends ApiController
             $daftar,
             // Titipan pemesan ikut ke daftar, sama seperti pendaftaran trip.
             // Satu kueri untuk seluruh halaman; lihat PakaiSaldo::perNomor().
-            fn () => PakaiSaldo::tempel(
-                PenyewaanResource::collection($daftar->getCollection())->resolve(),
+            // Kelebihan bayar yang belum tercatat ikut juga, sama seperti
+            // pendaftaran trip: dua daftar, satu perlakuan.
+            fn () => KelebihanBayar::tempel(
+                PakaiSaldo::tempel(
+                    PenyewaanResource::collection($daftar->getCollection())->resolve(),
+                ),
+                $daftar->getCollection(),
             ),
             array_filter([
                 'jumlah_tab' => $this->jumlahTab($request),

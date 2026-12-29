@@ -210,8 +210,25 @@ class PendaftaranController extends ApiController
              |
              | Satu kueri untuk seluruh halaman; lihat PakaiSaldo::perNomor().
              */
-            fn () => PakaiSaldo::tempel(
-                PendaftaranResource::collection($daftar->getCollection())->resolve(),
+            /*
+             | Kelebihan bayar yang BELUM tercatat ikut juga, 29 Des 2026.
+             |
+             | Tombol "Simpan jadi titipan" sudah berdiri di halaman detail,
+             | tapi di daftar tidak ada tanda apa pun — jadi tidak ada yang
+             | tahu pesanan mana yang perlu dibuka, dan persoalannya persis
+             | sama dengan yang dulu melahirkan lencana titipan. Ditemukan
+             | pemilik proyek dari layarnya sendiri: satu pesanan berstatus
+             | LUNAS dengan kelebihan Rp 325.000 yang tidak tercatat di mana
+             | pun.
+             |
+             | Dua kueri untuk seluruh halaman, bukan dua per baris; lihat
+             | KelebihanBayar::perPesanan().
+             */
+            fn () => KelebihanBayar::tempel(
+                PakaiSaldo::tempel(
+                    PendaftaranResource::collection($daftar->getCollection())->resolve(),
+                ),
+                $daftar->getCollection(),
             ),
             array_filter([
                 'jumlah_tab' => $this->jumlahTab($request),

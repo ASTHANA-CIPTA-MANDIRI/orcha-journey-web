@@ -339,6 +339,20 @@ class PakaiSaldo
             ->get()
             ->mapWithKeys(fn ($baris) => [
                 (string) $baris->whatsapp => [
+                    /*
+                     | Nomor dalam bentuk yang SUDAH dinormalkan, dikirim apa
+                     | adanya ke layar.
+                     |
+                     | Pesanan menyimpan nomor seperti yang diketik orangnya —
+                     | `0812-3456-789` benar-benar ada di basis data —
+                     | sedangkan titipan menormalkannya. Selama ini bedanya
+                     | tidak kelihatan karena pencocokannya terjadi di sini.
+                     | Begitu LAYAR ikut mengelompokkan pesanan per pemesan
+                     | (lencana "satu titipan untuk N pesanannya"), ia butuh
+                     | kunci yang sama — dan menormalkan ulang di layar berarti
+                     | dua tempat yang mengeja satu aturan dan bisa menyimpang.
+                     */
+                    'kunci' => (string) $baris->whatsapp,
                     'nominal' => (int) $baris->jml_sisa,
                     'nominal_teks' => RincianBiaya::rupiah((int) $baris->jml_sisa),
                     'jumlah' => (int) $baris->jml_baris,
@@ -381,6 +395,7 @@ class PakaiSaldo
             $kunci = NomorTelepon::angka((string) ($satu['whatsapp'] ?? ''));
 
             $satu['titipan'] = $peta[$kunci] ?? [
+                'kunci' => $kunci,
                 'nominal' => 0, 'nominal_teks' => RincianBiaya::rupiah(0),
                 'jumlah' => 0, 'minta_kembali' => false,
                 // Bentuknya SAMA PERSIS dengan yang berisi, termasuk kunci

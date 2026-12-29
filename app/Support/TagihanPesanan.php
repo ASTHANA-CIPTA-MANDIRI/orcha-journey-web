@@ -167,7 +167,15 @@ class TagihanPesanan
         };
     }
 
-    private static function total(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
+    /**
+     * Total tagihan SATU pesanan, tanpa menyentuh basis data.
+     *
+     * Dibuat publik 29 Des 2026 untuk KelebihanBayar::perPesanan(), yang
+     * menghitung kelebihan bayar seluruh halaman daftar. Memanggil untuk()
+     * per baris akan melahirkan satu kueri per baris — persis yang dilarang
+     * penjaga "satu kueri untuk seluruh halaman" di daftar pesanan.
+     */
+    public static function total(PendaftaranOpenTrip|PenyewaanKendaraan $pesanan): int
     {
         if ($pesanan instanceof PenyewaanKendaraan) {
             /*

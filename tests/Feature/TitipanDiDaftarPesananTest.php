@@ -19,6 +19,7 @@
 | dan daftar dua puluh baris tidak berarti dua puluh kueri.
 */
 
+use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\SewaKendaraan\Car;
@@ -48,6 +49,23 @@ function tdpTitipan(string $whatsapp, int $nominal, array $ubah = []): SaldoPela
         'whatsapp' => $whatsapp, 'nama' => 'Bu Eva', 'nominal' => $nominal,
         'asal_kode' => 'OT-2412-ABCDEF', 'dicatat_oleh' => 'admin uji',
     ], $ubah));
+}
+
+/**
+ * Satu pembayaran yang dicatat admin dari mutasi rekening.
+ *
+ * Status 'diterima' langsung, dan itu bukan jalan pintas uji: jalur
+ * catatPembayaranManual() memang membuat barisnya begitu — admin yang
+ * mencocokkan mutasi tidak pernah menekan "Terima". Jalur itulah yang
+ * melahirkan kelebihan bayar tanpa ada yang bertanya.
+ */
+function tdpBayar(string $kode, int $nominal, string $status = 'diterima'): KonfirmasiPembayaran
+{
+    return KonfirmasiPembayaran::create([
+        'kode' => $kode, 'jenis' => 'pelunasan', 'nominal' => $nominal,
+        'tanggal_transfer' => now()->toDateString(), 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Pak Joko', 'status' => $status,
+    ]);
 }
 
 /** Satu baris daftar, dicari lewat kodenya. */
@@ -156,41 +174,59 @@ test('titipan orang lain tidak bocor ke baris yang bukan miliknya', function () 
     expect(tdpBaris($data, $hari->kode)['titipan']['nominal'])->toBe(0);
 });
 
-test('daftar dua belas baris tidak berarti dua belas kueri titipan', function () {
+test('jumlah kueri titipan TIDAK tumbuh mengikuti jumlah baris', function () {
     /*
      | Yang dijaga BUKAN kerapian, melainkan apakah fitur ini boleh ada.
      |
-     | Jalan yang paling jelas — memanggil PakaiSaldo::ringkas() per baris —
-     | menghitung TagihanPesanan untuk tiap pesanan, dan tagihan satu pesanan
-     | menyentuh basis data sendiri. Di layar yang paling sering dibuka
-     | sepanjang hari, itu berarti penanda ini dicabut orang dalam sebulan.
+     | Jalan yang paling jelas — memanggil PakaiSaldo::ringkas() atau
+     | KelebihanBayar::untuk() per baris — menyentuh basis data untuk setiap
+     | pesanan. Di layar yang paling sering dibuka sepanjang hari, itu berarti
+     | penanda ini dicabut orang dalam sebulan.
+     |
+     | Diukur sebagai PERTUMBUHAN, bukan sebagai angka tetap, dan itu diubah
+     | 29 Des 2026 dengan sebab: penjaganya dulu menuntut tepat satu kueri,
+     | lalu merah begitu kelebihan bayar ikut masuk ke daftar — padahal yang
+     | ditambahkan memang satu kueri lagi untuk SELURUH halaman, bukan satu
+     | per baris. Penjaga yang merah atas perubahan yang benar akan dilonggarkan
+     | orang berikutnya tanpa membaca, dan saat itu teethnya hilang seluruhnya.
      |
      | Dihitung dengan MENGHITUNG kueri sungguhan, bukan dengan membaca
-     | kodenya: kode yang terlihat berkelompok tetap bisa melahirkan kueri
-     | per baris lewat relasi yang belum dimuat.
+     | kodenya: kode yang terlihat berkelompok tetap bisa melahirkan kueri per
+     | baris lewat relasi yang belum dimuat.
      */
-    for ($i = 0; $i < 12; $i++) {
-        $nomor = '08120000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT);
-        tdpPesanan($nomor, 'Pemesan '.$i);
-        tdpTitipan($nomor, 100_000 * ($i + 1));
-    }
+    $hitung = function (int $baris) {
+        PendaftaranOpenTrip::query()->forceDelete();
+        SaldoPelanggan::query()->forceDelete();
 
-    $kepala = tdpKepala();
+        for ($i = 0; $i < $baris; $i++) {
+            $nomor = '08120000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT);
+            tdpPesanan($nomor, 'Pemesan '.$i);
+            tdpTitipan($nomor, 100_000 * ($i + 1));
+        }
 
-    DB::enableQueryLog();
-    DB::flushQueryLog();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
 
-    $this->getJson('/api/v1/pendaftaran?per_halaman=12', $kepala)->assertOk();
+        $this->getJson('/api/v1/pendaftaran?per_halaman='.$baris, tdpKepala())->assertOk();
 
-    $kueriTitipan = collect(DB::getQueryLog())
-        ->filter(fn ($q) => str_contains($q['query'], 'tbl_saldo_pelanggan'))
-        ->count();
+        $jumlah = collect(DB::getQueryLog())
+            ->filter(fn ($q) => str_contains($q['query'], 'tbl_saldo_pelanggan')
+                || str_contains($q['query'], 'konfirmasi_pembayaran'))
+            ->count();
 
-    DB::disableQueryLog();
+        DB::disableQueryLog();
 
-    // SATU, bukan dua belas. Angkanya ditulis apa adanya supaya pelanggaran
-    // berikutnya kelihatan sebagai angka, bukan sebagai "agak lambat".
-    expect($kueriTitipan)->toBe(1);
+        return $jumlah;
+    };
+
+    $enam = $hitung(6);
+    $duaBelas = $hitung(12);
+
+    // Angkanya ditulis apa adanya supaya pelanggaran berikutnya kelihatan
+    // sebagai angka, bukan sebagai "agak lambat" — tetapi yang MENGGIGIT
+    // adalah bahwa keduanya sama.
+    expect($enam)->toBe($duaBelas);
+    expect($duaBelas)->toBeLessThanOrEqual(4);
 });
 
 test('daftar penyewaan kendaraan mendapat penanda yang sama', function () {
@@ -362,4 +398,210 @@ test('riwayat orang lain tidak bocor ke baris yang bukan miliknya', function () 
 
     expect(tdpBaris($data, $eva->kode)['titipan']['pernah'])->toBe(500_000);
     expect(tdpBaris($data, $hari->kode)['titipan']['pernah'])->toBe(9_000_000);
+});
+
+test('baris membawa KUNCI nomor yang sudah dinormalkan, bukan ejaan yang diketik', function () {
+    /*
+     | Pesanan menyimpan nomor seperti yang diketik orangnya — `0812-3456-789`
+     | benar-benar ada di basis data produksi — sedangkan titipan
+     | menormalkannya. Selama pencocokannya hanya terjadi di server, bedanya
+     | tidak pernah kelihatan.
+     |
+     | Begitu LAYAR ikut mengelompokkan pesanan per pemesan (lencana "satu
+     | titipan untuk N pesanannya"), ia butuh kunci yang sama. Tanpa kunci ini
+     | layar mengelompokkan dari ejaan mentah, dan dua pesanan orang yang sama
+     | yang diketik beda ejaan akan dihitung sebagai dua orang — padahal
+     | titipannya satu.
+     */
+    $a = tdpPesanan('0812-3456-789', 'Joko');
+    $b = tdpPesanan('+62 812 3456 789', 'Joko');
+
+    // Ejaan KETIGA untuk orang yang sama, dan nomornya benar-benar sama
+    // panjangnya. Versi pertama penjaga ini memakai '081234567890' — dua
+    // belas digit, sementara nomor pesanannya sebelas — jadi titipannya tidak
+    // pernah cocok dan yang teruji justru bentuk NOL-nya. Ketahuan dari
+    // mutasi: mencabut kuncinya dari payload tetap hijau.
+    tdpTitipan('62-812-3456-789', 500_000);
+
+    $data = $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data');
+
+    // Ejaan di barisnya tetap apa adanya — itu yang dibaca manusia.
+    expect(tdpBaris($data, $a->kode)['whatsapp'])->toBe('0812-3456-789');
+    expect(tdpBaris($data, $b->kode)['whatsapp'])->toBe('+62 812 3456 789');
+
+    // Titipannya benar-benar KETEMU lewat ketiga ejaan itu — tanpa ini,
+    // penjaganya cuma memeriksa bentuk nol.
+    expect(tdpBaris($data, $a->kode)['titipan']['nominal'])->toBe(500_000);
+    expect(tdpBaris($data, $b->kode)['titipan']['nominal'])->toBe(500_000);
+
+    // Kuncinya sama untuk keduanya, dan itu yang dipakai mengelompokkan.
+    expect(tdpBaris($data, $a->kode)['titipan']['kunci'])->toBe('08123456789');
+    expect(tdpBaris($data, $b->kode)['titipan']['kunci'])
+        ->toBe(tdpBaris($data, $a->kode)['titipan']['kunci']);
+});
+
+test('kunci tetap ada pada baris yang pemesannya tidak punya titipan', function () {
+    // Bentuk nol yang kuncinya lebih sedikit memaksa tiap pembacanya memagari
+    // dua kali, dan yang lupa memagari baru ketahuan pada baris yang kebetulan
+    // nol — baris yang paling banyak jumlahnya.
+    $eva = tdpPesanan('0812-3456-789');
+
+    $titipan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['titipan'];
+
+    expect($titipan['nominal'])->toBe(0);
+    expect($titipan['kunci'])->toBe('08123456789');
+});
+
+test('baris menyebut kelebihan bayar yang BELUM tercatat jadi titipan', function () {
+    /*
+     | Ditemukan pemilik proyek 29 Des 2026 dari layarnya sendiri: satu
+     | pesanan berstatus LUNAS, tagihan Rp 675.000, uang masuk Rp 1.000.000 —
+     | dan Rp 325.000 yang masih kami pegang tidak tercatat sebagai kewajiban
+     | kepada siapa pun.
+     |
+     | Tombol "Simpan jadi titipan" sudah berdiri di halaman detail sejak 28
+     | Des, tetapi di DAFTAR tidak ada tanda apa pun. Persoalannya persis sama
+     | dengan yang dulu melahirkan lencana titipan: tanpa penanda, satu-satunya
+     | cara menemukannya adalah membuka semua pesanan satu per satu.
+     */
+    $eva = tdpPesanan('081234567890');
+    $eva->update(['harga_jual' => 675_000, 'total_harga' => 675_000, 'jumlah_peserta' => 1]);
+    tdpBayar($eva->kode, 1_000_000);
+
+    $baris = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    );
+
+    expect($baris['kelebihan']['nominal'])->toBe(325_000);
+    expect($baris['kelebihan']['belum_dicatat'])->toBe(325_000);
+    expect($baris['kelebihan']['belum_dicatat_teks'])->toBe('Rp 325.000');
+    expect($baris['kelebihan']['lunas'])->toBeTrue();
+    expect($baris['kelebihan']['sisa_tagihan'])->toBe(0);
+});
+
+test('kelebihan yang SUDAH dicatat tidak ditawarkan lagi', function () {
+    /*
+     | Pagar sekali-pakai. Tanpa ini daftar terus menyuruh admin mencatat
+     | kelebihan yang titipannya sudah ada, dan yang menurutinya melahirkan
+     | kewajiban kedua atas uang yang sama.
+     */
+    $eva = tdpPesanan('081234567890');
+    $eva->update(['harga_jual' => 675_000, 'total_harga' => 675_000, 'jumlah_peserta' => 1]);
+    tdpBayar($eva->kode, 1_000_000);
+    tdpTitipan('081234567890', 325_000, ['asal_kode' => $eva->kode]);
+
+    $kelebihan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['kelebihan'];
+
+    // Selisihnya TIDAK hilang — uangnya memang lebih, dan layar yang berhenti
+    // menyebutnya membuat admin mengira angka sebelumnya salah baca.
+    expect($kelebihan['nominal'])->toBe(325_000);
+    expect($kelebihan['sudah_dicatat'])->toBe(325_000);
+    expect($kelebihan['belum_dicatat'])->toBe(0);
+});
+
+test('bukti yang masih MENUNGGU DICEK belum dihitung sebagai kelebihan', function () {
+    /*
+     | Bukti yang belum dibuka siapa pun belum uang. Menghitungnya di sini
+     | berarti menawarkan "simpan jadi titipan" atas gambar yang mungkin
+     | ditolak satu jam kemudian — dan titipan yang lahir dari situ adalah
+     | janji kepada pelanggan atas uang yang tidak pernah masuk.
+     */
+    $eva = tdpPesanan('081234567890');
+    $eva->update(['harga_jual' => 675_000, 'total_harga' => 675_000, 'jumlah_peserta' => 1]);
+    tdpBayar($eva->kode, 675_000);
+    tdpBayar($eva->kode, 400_000, 'menunggu');
+
+    $kelebihan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['kelebihan'];
+
+    expect($kelebihan['nominal'])->toBe(0);
+    expect($kelebihan['belum_dicatat'])->toBe(0);
+    expect($kelebihan['lunas'])->toBeTrue();
+});
+
+test('sisa tagihan ikut dikirim, supaya lencana titipan tahu kapan tidak berguna', function () {
+    /*
+     | Lencana titipan di daftar menawarkan "uangnya bisa dipakai untuk pesanan
+     | ini". Pada pesanan yang sudah LUNAS tawaran itu tidak ada artinya, dan
+     | di situlah pemilik proyek bertanya kenapa lencananya tetap muncul.
+     |
+     | Dikirim sebagai ANGKA, bukan disimpulkan layar dari status: status bisa
+     | saja "lunas" karena ditandai tangan, sementara uangnya belum masuk.
+     */
+    $belum = tdpPesanan('081234567890');
+    $belum->update(['harga_jual' => 1_710_000, 'total_harga' => 1_710_000, 'jumlah_peserta' => 1]);
+
+    $data = $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data');
+    $kelebihan = tdpBaris($data, $belum->kode)['kelebihan'];
+
+    expect($kelebihan['sisa_tagihan'])->toBe(1_710_000);
+    expect($kelebihan['lunas'])->toBeFalse();
+    expect($kelebihan['nominal'])->toBe(0);
+});
+
+test('daftar sewa membawa kelebihan bayar yang sama bentuknya', function () {
+    // Dua daftar, satu perlakuan. Penanda yang cuma ada di salah satunya
+    // mengajari admin bahwa "tidak ada penanda" berarti "tidak ada kelebihan".
+    $mobil = Car::create([
+        'name' => 'Avanza Kelebihan', 'brand' => 'Toyota', 'type' => 'mobil',
+        'price_per_day' => 500_000, 'harga_sopir' => 150_000,
+        'transmission' => 'Manual', 'transmisi_tersedia' => ['Manual'],
+        'capacity' => 7, 'is_available' => true,
+    ]);
+
+    $sewa = PenyewaanKendaraan::create([
+        'car_id' => $mobil->id, 'nama_kendaraan' => $mobil->name,
+        'nama' => 'Bu Eva', 'whatsapp' => '081234567890',
+        'transmisi' => 'Manual', 'satuan' => 'hari', 'durasi' => 3,
+        'tanggal_mulai' => '2027-01-10', 'jam_mulai' => '08:00',
+        'tanggal_selesai' => '2027-01-13', 'jam_selesai' => '08:00',
+        'dengan_sopir' => false, 'luar_kota' => false,
+        'lokasi_antar' => 'Bandara YIA', 'lokasi_kembali' => 'Bandara YIA',
+        'estimasi_biaya' => 1_500_000, 'total_tagihan' => 1_500_000,
+    ]);
+
+    tdpBayar($sewa->kode, 1_800_000);
+
+    $baris = tdpBaris(
+        $this->getJson('/api/v1/penyewaan', tdpKepala())->assertOk()->json('data'),
+        $sewa->kode
+    );
+
+    expect($baris['kelebihan']['nominal'])->toBe(300_000);
+    expect($baris['kelebihan']['belum_dicatat'])->toBe(300_000);
+});
+
+test('pesanan yang harganya belum ada tetap membawa bentuk kelebihan yang utuh', function () {
+    /*
+     | Pesanan tanpa harga tidak punya tagihan, jadi tidak ada di peta
+     | kelebihan — dan di situlah bentuk nol dipakai. Bentuk nol yang
+     | kuncinya lebih sedikit memaksa tiap pembacanya memagari dua kali,
+     | dan yang lupa memagari baru ketahuan pada baris yang kebetulan nol.
+     |
+     | Ketahuan dari mutasi: mengganti bentuk nol dengan larik kosong tetap
+     | hijau sampai penjaga ini ada.
+     */
+    $eva = tdpPesanan('081234567890');
+    $eva->update(['harga_jual' => 0, 'total_harga' => 0]);
+
+    $kelebihan = tdpBaris(
+        $this->getJson('/api/v1/pendaftaran', tdpKepala())->assertOk()->json('data'),
+        $eva->kode
+    )['kelebihan'];
+
+    expect($kelebihan)->toHaveKeys([
+        'nominal', 'nominal_teks', 'sudah_dicatat', 'sudah_dicatat_teks',
+        'belum_dicatat', 'belum_dicatat_teks', 'sisa_tagihan', 'lunas',
+    ]);
+    expect($kelebihan['nominal'])->toBe(0);
+    expect($kelebihan['lunas'])->toBeFalse();
 });

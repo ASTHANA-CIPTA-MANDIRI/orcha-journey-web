@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\OpenTrip\KonfirmasiPembayaran;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
 use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
@@ -92,5 +93,130 @@ class KelebihanBayar
             'belum_dicatat' => max(0, $lebih - $dicatat),
             'belum_dicatat_teks' => RincianBiaya::rupiah(max(0, $lebih - $dicatat)),
         ];
+    }
+
+    /**
+     * Kelebihan bayar SELURUH HALAMAN daftar, dalam dua kueri.
+     *
+     * untuk() menjawab satu pesanan dan menyentuh basis data dua kali. Di
+     * daftar yang paling sering dibuka sepanjang hari, memanggilnya per baris
+     * berarti lima puluh kueri untuk dua puluh lima baris — dan penanda
+     * seperti itu dicabut orang dalam sebulan. Penjaga "satu kueri untuk
+     * seluruh halaman" di titipan lahir dari alasan yang sama.
+     *
+     * Totalnya dihitung di PHP lewat TagihanPesanan::total(), yang tidak
+     * menyentuh basis data: harga pendaftaran dibekukan di barisnya sendiri,
+     * dan total sewa adalah accessor atas dua kolom.
+     *
+     * @param  iterable<int, PendaftaranOpenTrip|PenyewaanKendaraan>  $pesanan
+     * @return array<string, array<string, mixed>> dikunci KODE pesanan
+     */
+    public static function perPesanan(iterable $pesanan): array
+    {
+        $total = [];
+
+        foreach ($pesanan as $satu) {
+            $kode = (string) ($satu->kode ?? '');
+            $nilai = $kode === '' ? 0 : TagihanPesanan::total($satu);
+
+            /*
+             | Pesanan tanpa harga DILEWATI, sama seperti TagihanPesanan::untuk()
+             | yang memulangkan larik kosong untuk total nol. Tidak ada tagihan
+             | berarti tidak ada "lebih" maupun "kurang" yang bisa dihitung, dan
+             | menyebut pesanan seperti itu LUNAS adalah pernyataan yang salah —
+             | ia belum berharga, bukan sudah dibayar.
+             |
+             | Barisnya tetap mendapat bentuk nol di tempel(), jadi layar tidak
+             | pernah menemui kunci yang hilang.
+             */
+            if ($nilai > 0) {
+                $total[$kode] = $nilai;
+            }
+        }
+
+        if ($total === []) {
+            return [];
+        }
+
+        $kode = array_keys($total);
+
+        // Hanya yang DITERIMA. Bukti yang masih menunggu dicek belum uang,
+        // dan menghitungnya di sini akan menawarkan "simpan jadi titipan"
+        // atas gambar yang belum dibuka siapa pun.
+        $masuk = KonfirmasiPembayaran::query()
+            ->whereIn('kode', $kode)
+            ->where('status', 'diterima')
+            ->groupBy('kode')
+            ->selectRaw('kode, SUM(nominal) as jml_masuk')
+            ->pluck('jml_masuk', 'kode');
+
+        // Titipan yang asalnya pesanan ini — pagar sekali-pakainya. SEMUA
+        // baris berkode itu, bukan hanya yang lahir dari kelebihan bayar;
+        // alasannya ada di docblock kelas.
+        $dicatat = SaldoPelanggan::query()
+            ->whereIn('asal_kode', $kode)
+            ->groupBy('asal_kode')
+            ->selectRaw('asal_kode, SUM(nominal) as jml_dicatat')
+            ->pluck('jml_dicatat', 'asal_kode');
+
+        $peta = [];
+
+        foreach ($total as $satu => $nilai) {
+            $sudah = (int) ($masuk[$satu] ?? 0);
+            $lebih = max(0, $sudah - (int) $nilai);
+            $tercatat = $lebih > 0 ? (int) ($dicatat[$satu] ?? 0) : 0;
+            $belum = max(0, $lebih - $tercatat);
+
+            $peta[$satu] = [
+                'nominal' => $lebih,
+                'nominal_teks' => RincianBiaya::rupiah($lebih),
+                'sudah_dicatat' => $tercatat,
+                'sudah_dicatat_teks' => RincianBiaya::rupiah($tercatat),
+                'belum_dicatat' => $belum,
+                'belum_dicatat_teks' => RincianBiaya::rupiah($belum),
+
+                /*
+                 | Sisa tagihan ikut, dan bukan sebagai bonus: lencana titipan
+                 | di daftar menawarkan "uangnya bisa dipakai untuk pesanan
+                 | ini", dan pada pesanan yang sudah LUNAS tawaran itu tidak
+                 | ada artinya — tidak ada yang bisa dibayar. Tanpa angka ini
+                 | layar harus menerka, dan ia akan menerka dari status, yang
+                 | bisa saja "lunas" karena ditandai tangan.
+                 */
+                'sisa_tagihan' => max(0, (int) $nilai - $sudah),
+                'lunas' => $sudah >= (int) $nilai,
+            ];
+        }
+
+        return $peta;
+    }
+
+    /**
+     * Menempelkan kelebihan bayar ke baris-baris daftar yang sudah jadi larik.
+     *
+     * Ditempelkan SELALU, termasuk saat nol — sama alasannya dengan titipan
+     * di PakaiSaldo::tempel(): baris tanpa kunci tidak bisa dibedakan layar
+     * dari baris yang belum sempat dihitung, dan layar yang menerka akan
+     * menerka ke arah "tidak ada".
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @param  iterable<int, PendaftaranOpenTrip|PenyewaanKendaraan>  $pesanan
+     * @return array<int, array<string, mixed>>
+     */
+    public static function tempel(array $baris, iterable $pesanan): array
+    {
+        $peta = self::perPesanan($pesanan);
+
+        $nol = [
+            'nominal' => 0, 'nominal_teks' => RincianBiaya::rupiah(0),
+            'sudah_dicatat' => 0, 'sudah_dicatat_teks' => RincianBiaya::rupiah(0),
+            'belum_dicatat' => 0, 'belum_dicatat_teks' => RincianBiaya::rupiah(0),
+            'sisa_tagihan' => 0, 'lunas' => false,
+        ];
+
+        return array_map(
+            fn (array $satu) => $satu + ['kelebihan' => $peta[(string) ($satu['kode'] ?? '')] ?? $nol],
+            $baris,
+        );
     }
 }
