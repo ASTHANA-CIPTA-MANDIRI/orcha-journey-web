@@ -690,3 +690,140 @@ test('open trip tetap boleh memakai paket open trip', function () {
     expect(TravelPackage::count())->toBe($sebelum)
         ->and($eva->fresh()->travel_package_id)->toBe($open->id);
 });
+
+/* ----------------------------- Rombongan privat yang ditinggalkan kosong */
+
+test('rombongan privat yang ditinggalkan kosong ditutup sendiri', function () {
+    /*
+     | Dipersoalkan pemilik proyek 29 Des 2026 sewaktu menanyakan kodenya:
+     | perpindahan ke private trip membuat paket DAN tanggalnya sendiri, dan
+     | kalau rombongan itu dipindah keluar lagi, tanggalnya tetap berdiri
+     | tanpa seorang pun di dalamnya.
+     |
+     | Yang rugi bukan ruang penyimpanan. Tanggal kosong itu tetap muncul di
+     | pemilih tanggal saat admin memindahkan orang berikutnya, dan yang
+     | memilihnya tidak sedang keliru — tanggalnya memang ada — tetapi ia
+     | menaruh orang asing ke rombongan yang dibuat untuk satu keluarga,
+     | dengan kuota yang dipatok untuk jumlah orang yang lain pula.
+     */
+    $open = paketPindah('Open Trip Dieng', 350000);
+    $private = paketPindah('Private Trip Keluarga Eva', 500000, 'private_trip');
+    $rombonganPrivat = berangkatPindah($private, '2026-12-05', 4);
+
+    $eva = evaPindah($open, berangkatPindah($open, '2026-12-06'), 0);
+
+    pindahkan($eva, [
+        'travel_package_id' => $private->id,
+        'keberangkatan_id' => $rombonganPrivat->id,
+    ])->assertOk();
+
+    expect($rombonganPrivat->fresh()->aktif)->toBeTrue();
+
+    // … lalu keluarganya berubah pikiran dan ikut open trip biasa.
+    $balasan = pindahkan($eva->fresh(), [
+        'travel_package_id' => $open->id,
+        'keberangkatan_id' => berangkatPindah($open, '2026-12-20')->id,
+    ])->assertOk();
+
+    $rombonganPrivat->refresh();
+
+    expect($rombonganPrivat->aktif)->toBeFalse()
+        ->and($rombonganPrivat->catatan)->toContain($eva->kode)
+        ->and($balasan->json('ringkasan.rombongan_asal_ditutup'))->toBeTrue();
+
+    // Dinonaktifkan, BUKAN dihapus: angkanya masih dipakai laporan, dan
+    // admin bisa menyalakannya lagi kalau keluarganya berubah pikiran lagi.
+    expect(Keberangkatan::find($rombonganPrivat->id))->not->toBeNull();
+});
+
+test('rombongan privat yang masih ada pendaftarnya TIDAK ikut ditutup', function () {
+    /*
+     | Penjaga yang menahan perapian di atas dari terlalu jauh. Private trip
+     | satu keluarga bisa berisi dua pendaftaran — rombongan ayah dan
+     | rombongan anaknya yang membayar sendiri — dan menutup tanggalnya saat
+     | salah satu pindah berarti yang tersisa duduk di rombongan yang tidak
+     | bisa ditemukan lagi oleh pendaftaran berikutnya.
+     */
+    $open = paketPindah('Open Trip Dieng', 350000);
+    $private = paketPindah('Private Trip Keluarga Eva', 500000, 'private_trip');
+    $rombonganPrivat = berangkatPindah($private, '2026-12-05', 8);
+
+    $eva = evaPindah($open, berangkatPindah($open, '2026-12-06'), 0);
+    pindahkan($eva, [
+        'travel_package_id' => $private->id,
+        'keberangkatan_id' => $rombonganPrivat->id,
+    ])->assertOk();
+
+    // Saudaranya ikut rombongan privat yang sama.
+    PendaftaranOpenTrip::create([
+        'nama' => 'Adik Eva', 'whatsapp' => '0812-0000-0001', 'jumlah_peserta' => 2,
+        'travel_package_id' => $private->id, 'nama_paket' => $private->name,
+        'keberangkatan_id' => $rombonganPrivat->id,
+        'tanggal_berangkat' => $rombonganPrivat->tanggal_berangkat,
+        'status' => 'baru',
+    ]);
+
+    $balasan = pindahkan($eva->fresh(), [
+        'travel_package_id' => $open->id,
+        'keberangkatan_id' => berangkatPindah($open, '2026-12-20')->id,
+    ])->assertOk();
+
+    expect($rombonganPrivat->fresh()->aktif)->toBeTrue()
+        ->and($balasan->json('ringkasan.rombongan_asal_ditutup'))->toBeFalse();
+});
+
+test('rombongan OPEN TRIP yang ditinggalkan kosong tidak ditutup', function () {
+    /*
+     | Bedanya menentukan: tanggal open trip yang sedang kosong adalah
+     | tanggal yang MENUNGGU pendaftar, bukan sisa. Menutupnya karena
+     | pendaftar pertamanya pindah berarti mencabut tanggal yang sedang
+     | dijual dari katalog — tanpa ada yang memutuskannya.
+     */
+    $open = paketPindah('Open Trip Dieng', 350000);
+    $asal = berangkatPindah($open, '2026-12-06');
+    $eva = evaPindah($open, $asal, 0);
+
+    pindahkan($eva, [
+        'travel_package_id' => $open->id,
+        'keberangkatan_id' => berangkatPindah($open, '2026-12-20')->id,
+    ])->assertOk();
+
+    expect($asal->fresh()->aktif)->toBeTrue();
+});
+
+test('perpindahan yang DIBATALKAN tidak ikut menutup rombongan asalnya', function () {
+    /*
+     | Kelebihan bayar yang belum diputuskan membatalkan seluruh transaksi.
+     | Kalau penutupan rombongan dikerjakan di luar transaksi, yang tersisa
+     | adalah pendaftaran yang TETAP di rombongan privatnya sementara
+     | rombongan itu sudah ditutup — tidak ada galat, dan rombongannya hilang
+     | dari pemilih tanggal untuk orang yang masih di dalamnya.
+     */
+    $open = paketPindah('Open Trip Dieng', 350000);
+    $private = paketPindah('Private Trip Keluarga Eva', 500000, 'private_trip');
+    $rombonganPrivat = berangkatPindah($private, '2026-12-05', 4);
+
+    // Bayar penuh di paket privat (4 x 500.000), lalu coba pindah ke paket
+    // yang jauh lebih murah — kelebihannya belum diputuskan.
+    $eva = evaPindah($open, berangkatPindah($open, '2026-12-06'), 0);
+    pindahkan($eva, [
+        'travel_package_id' => $private->id,
+        'keberangkatan_id' => $rombonganPrivat->id,
+    ])->assertOk();
+
+    KonfirmasiPembayaran::create([
+        'kode' => $eva->kode, 'jenis' => 'pelunasan', 'nominal' => 2000000,
+        'tanggal_transfer' => '2026-11-23', 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Eva', 'status' => 'diterima',
+    ]);
+
+    $murah = paketPindah('Open Trip Murah', 100000);
+
+    pindahkan($eva->fresh(), [
+        'travel_package_id' => $murah->id,
+        'keberangkatan_id' => berangkatPindah($murah, '2026-12-20')->id,
+    ])->assertStatus(422)->assertJsonPath('butuh_keputusan_kelebihan', true);
+
+    expect($rombonganPrivat->fresh()->aktif)->toBeTrue()
+        ->and($eva->fresh()->keberangkatan_id)->toBe($rombonganPrivat->id);
+});

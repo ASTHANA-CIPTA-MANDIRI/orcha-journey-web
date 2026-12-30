@@ -2,6 +2,7 @@
 
 namespace App\Models\OpenTrip;
 
+use App\Exceptions\KodePesananTidakBolehBerubah;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
 use App\Support\KodePesanan;
@@ -116,6 +117,52 @@ class PendaftaranOpenTrip extends Model
 
             $pendaftaran->total_tagihan = $segar;
             $pendaftaran->saveQuietly();
+        });
+
+        /*
+         | KODE YANG SUDAH TERBIT TIDAK BOLEH BERGANTI.
+         |
+         | Hari ini tidak ada satu pun jalur yang mengubahnya: update()
+         | memvalidasi daftar medan tertentu dan `kode` tidak ada di dalamnya,
+         | dan tidak ada `update($request->all())` di repo ini. Tapi "aman
+         | karena tidak ada yang memanggilnya" berbeda dari "tidak bisa" —
+         | `kode` tetap fillable, jadi satu baris ceroboh di masa depan sudah
+         | cukup.
+         |
+         | Yang membuat ini bukan kehati-hatian berlebihan: pindahPaket()
+         | memindahkan pendaftaran antar paket, termasuk dari open trip ke
+         | private trip dan sebaliknya, dan godaan "kodenya ikut diganti
+         | supaya cocok jenisnya" ada di situ. Kodenya memang tidak menyebut
+         | jenis apa pun — OT- berarti "pendaftaran trip", bukan "open trip" —
+         | dan menggantinya akan memutus KonfirmasiPembayaran, Angsuran,
+         | RiwayatKesehatan, TautanPendek, SaldoPelanggan.asal_kode, dan
+         | JejakAudit.kode sekaligus, karena semuanya menaut lewat KODE.
+         |
+         | `kode` sengaja DIBIARKAN fillable: hampir dua ratus pemanggil
+         | create() di uji dan seeder menetapkan kodenya sendiri, dan yang
+         | berbahaya bukan menetapkan kode saat barisnya lahir — melainkan
+         | menggantinya sesudah kode itu beredar.
+         |
+         | Melempar, bukan memulihkan diam-diam: perubahan yang ditolak tanpa
+         | suara membuat pemanggilnya mengira berhasil, dan yang mengetahuinya
+         | belakangan pelanggan yang kodenya dicari.
+         */
+        static::updating(function (self $pendaftaran) {
+            if (! $pendaftaran->isDirty('kode')) {
+                return;
+            }
+
+            $lama = (string) $pendaftaran->getOriginal('kode');
+
+            // Baris lama yang kodenya memang belum pernah terisi boleh
+            // dilengkapi; yang dijaga penggantian kode yang SUDAH terbit.
+            if ($lama === '') {
+                return;
+            }
+
+            throw new KodePesananTidakBolehBerubah(
+                'Pendaftaran', $lama, (string) $pendaftaran->kode
+            );
         });
 
         static::creating(function (self $pendaftaran) {

@@ -23,6 +23,7 @@ use App\Support\PakaiSaldo;
 use App\Support\PerkiraanPotongan;
 use App\Support\Rab\HitungRab;
 use App\Support\Rab\PaketDariRab;
+use App\Support\Rab\RombonganPrivatKosong;
 use App\Support\RencanaAngsuran;
 use App\Support\RincianBiaya;
 use App\Support\Rujukan;
@@ -2229,6 +2230,19 @@ class PendaftaranController extends ApiController
         ];
 
         /*
+         | Rombongan ASAL direkam sebelum dipindahkan, supaya yang privat dan
+         | ditinggalkan kosong bisa ditutup sesudahnya. Lihat
+         | RombonganPrivatKosong untuk alasannya; singkatnya, tanggal privat
+         | yang tidak lagi berpenghuni tetap muncul di pemilih tanggal dan
+         | mengundang orang berikutnya masuk ke rombongan keluarga lain.
+         |
+         | Dibaca DI SINI, bukan di dalam transaksi: di dalamnya
+         | keberangkatan_id sudah berisi tujuan, dan yang hendak ditutup
+         | justru asalnya.
+         */
+        $rombonganAsal = $pendaftaran->keberangkatan_id;
+
+        /*
          | Dikerjakan di dalam transaksi, lalu DIBATALKAN bila ternyata
          | kelebihan bayar dan admin belum memutuskan apa jadinya.
          |
@@ -2240,7 +2254,7 @@ class PendaftaranController extends ApiController
          | hasilnya.
          */
         try {
-            $hasil = DB::transaction(function () use ($pendaftaran, $paket, $tujuan, $data, $request, $sebelum, $rab, $angkaRab) {
+            $hasil = DB::transaction(function () use ($pendaftaran, $paket, $tujuan, $data, $request, $sebelum, $rab, $angkaRab, $rombonganAsal) {
                 /*
                  | Tanggal dari RAB yang belum ada di paket dibuatkan sekarang,
                  | lengkap dengan angkanya, supaya tanggal itu tidak jadi lubang
@@ -2370,6 +2384,34 @@ class PendaftaranController extends ApiController
                 // dipakai lagi, padahal belum pernah terpakai.
                 $rab?->update(['kode_pendaftaran' => $pendaftaran->kode]);
 
+                /*
+                 | Rombongan privat yang ditinggalkan kosong ditutup — di
+                 | DALAM transaksi, dan sesudah pendaftarannya benar-benar
+                 | pindah.
+                 |
+                 | Keduanya menentukan. Di luar transaksi, perpindahan yang
+                 | akhirnya dibatalkan (kelebihan bayar yang belum diputuskan)
+                 | akan meninggalkan rombongan yang sudah telanjur ditutup
+                 | padahal orangnya masih di sana. Sebelum pendaftarannya
+                 | pindah, penghitungnya masih melihat baris ini dan tidak
+                 | pernah menutup apa pun.
+                 */
+                /*
+                 | Tanpa syarat "rombongannya memang berpindah" di depan.
+                 | Sempat ada, dan mutasi membuktikannya MATI: mencabutnya
+                 | tidak merahkan satu pun uji, karena tutup() sudah
+                 | memeriksa hal yang sama dengan lebih benar — ia menghitung
+                 | pendaftaran yang tersisa di rombongan itu, dan pendaftaran
+                 | yang tidak jadi pindah termasuk yang tersisa. Syarat yang
+                 | tidak pernah menolak apa pun cuma menyarankan ada keadaan
+                 | yang tidak ada.
+                 */
+                $rombonganDitutup = RombonganPrivatKosong::tutup(
+                    $rombonganAsal,
+                    'Ditutup otomatis: '.$pendaftaran->kode.' pindah ke '.$paket->name
+                        .' pada '.now()->format('d/m/Y').'.',
+                );
+
                 return [
                     'tagihan_baru' => $tagihanBaru,
                     'dibayar' => $dibayar,
@@ -2394,6 +2436,7 @@ class PendaftaranController extends ApiController
                      */
                     'paket' => $paket->name,
                     'paket_id' => $paket->id,
+                    'rombongan_asal_ditutup' => $rombonganDitutup,
                 ];
             });
         } catch (KelebihanBelumDiputuskan $e) {
@@ -2434,13 +2477,21 @@ class PendaftaranController extends ApiController
             'tagihan_baru' => $hasil['tagihan_baru'],
             'kelebihan' => $hasil['kelebihan'],
             'perlakuan' => $hasil['perlakuan_kelebihan'] ?? '-',
+            // Rombongan privat yang ditutup otomatis MASUK JEJAK, bukan
+            // dikerjakan diam-diam: ia mengubah apa yang terlihat admin di
+            // pemilih tanggal, dan perubahan tak bertanda tangan membuat
+            // orang menyangka tanggalnya hilang sendiri.
+            'rombongan_asal_ditutup' => ($hasil['rombongan_asal_ditutup'] ?? false) ? 'ya' : 'tidak',
         ]);
 
         return response()->json([
             'data' => (new PendaftaranResource($pendaftaran->fresh()))->resolve(),
             'ringkasan' => $hasil + ['sebelum' => $sebelum],
             'pesan' => 'Pendaftaran dipindahkan ke '.($hasil['paket'] ?? 'paket tujuan')
-                .($hasil['rab'] ? ', angkanya mengikuti '.$hasil['rab'].'.' : '.'),
+                .($hasil['rab'] ? ', angkanya mengikuti '.$hasil['rab'].'.' : '.')
+                .(($hasil['rombongan_asal_ditutup'] ?? false)
+                    ? ' Rombongan privat yang ditinggalkan sudah ditutup karena tidak ada pendaftar lagi.'
+                    : ''),
         ]);
     }
 
