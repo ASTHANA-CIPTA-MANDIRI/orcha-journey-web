@@ -199,7 +199,26 @@ class PenyewaanController extends ApiController
             $mobil->id, $sewa->jadwal_mulai, $sewa->jadwal_selesai, $sewa->id
         );
 
-        $balasan = ['data' => new PenyewaanResource($sewa->fresh())];
+        $segar = $sewa->fresh();
+
+        /*
+         | Titipan penyewanya IKUT DIBALAS, dan itu baru sejak 30 Des 2026.
+         |
+         | PenyewaanResource tidak memuatnya — ia ditambahkan show(), jadi
+         | sampai sekarang hanya halaman rincian dan Bantu Bayar yang tahu.
+         | Akibatnya layar "Catat Sewa", satu-satunya layar yang menagih TEPAT
+         | sesudah pesanannya tersimpan, tidak pernah menyebut bahwa penyewanya
+         | punya uang menganggur di kas kami — dan admin membacakan uang muka
+         | penuh di telepon yang sedang berlangsung.
+         |
+         | Dibalas di sini alih-alih diminta lagi lewat GET: pertanyaannya
+         | lahir dari perbuatan yang baru saja selesai, dan satu perjalanan
+         | jaringan tambahan di layar yang dipakai sambil menelepon adalah satu
+         | jeda yang terlihat.
+         */
+        $balasan = ['data' => (new PenyewaanResource($segar))->resolve() + [
+            'saldo_pemesan' => PakaiSaldo::ringkas($segar),
+        ]];
 
         if ($bentrok->isNotEmpty()) {
             $balasan['peringatan'] = [

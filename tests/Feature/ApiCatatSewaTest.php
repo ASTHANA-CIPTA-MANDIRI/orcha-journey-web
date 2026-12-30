@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Pelanggan\SaldoPelanggan;
 use App\Models\SewaKendaraan\Car;
 use App\Models\SewaKendaraan\PenyewaanKendaraan;
 
@@ -168,4 +169,96 @@ test('tanpa kunci API jalurnya tertutup', function () {
     test()->postJson('/api/v1/penyewaan', isiCatatSewa($mobil))->assertStatus(401);
 
     expect(PenyewaanKendaraan::count())->toBe(0);
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Titipan penyewanya ikut dibalas
+ |--------------------------------------------------------------------------
+ |
+ | Diminta 30 Des 2026 ("pasang juga di catat sewa dan daftarkan"). Layar
+ | "Catat Sewa" di lemon MENAGIH tepat sesudah pesanannya tersimpan — kartu
+ | "Yang ditagih" dan pesan WhatsApp-nya terbit di layar yang sama. Sampai
+ | sekarang jawaban endpoint ini tidak memuat titipan penyewa sama sekali,
+ | jadi admin membacakan uang muka penuh di telepon yang sedang berlangsung
+ | walaupun uang orang itu sudah ada di kas kami.
+ |
+ | Pendaftaran trip tidak butuh perubahan yang sama: layar Daftarkan sudah
+ | meminta GET /pendaftaran/{id} sesudah menyimpan, dan show() memuatnya.
+ */
+
+/** Titipan menganggur atas nama penyewa yang dipakai berkas ini. */
+function titipanCatatSewa(int $nominal): SaldoPelanggan
+{
+    return SaldoPelanggan::create([
+        'nama' => 'Pak Budi',
+        // Nomornya ditulis BERTANDA HUBUNG, sama dengan isian pesanannya.
+        // Yang mencocokkan scope milik(), dan kalau ia berhenti menormalkan
+        // nomor, uji ini yang pertama tahu.
+        'whatsapp' => '0812-3456-7890',
+        'nominal' => $nominal,
+        'asal_kode' => 'SW-LAMA-'.$nominal,
+        'alasan' => 'kelebihan bayar',
+        'terpakai' => false,
+        'dicatat_oleh' => 'uji',
+    ]);
+}
+
+test('penyewaan yang baru dicatat ikut membalas titipan penyewanya', function () {
+    $mobil = mobilCatatSewa();
+
+    titipanCatatSewa(450_000);
+
+    $balasan = test()->postJson('/api/v1/penyewaan', isiCatatSewa($mobil), kepalaCatatSewa())
+        ->assertCreated();
+
+    /*
+     | DUA angka, dan bedanya yang menentukan: yang ia PUNYA, dan yang MUAT di
+     | pesanan ini. Titipan Rp 5 juta pada sisa Rp 800 ribu cuma bisa dipakai
+     | Rp 800 ribu, dan tombol yang menawarkan angka pertama ditolak server.
+     */
+    $balasan->assertJsonPath('data.saldo_pemesan.nominal', 450_000)
+        ->assertJsonPath('data.saldo_pemesan.bisa_dipakai', 450_000);
+
+    // Dan sisa balasannya TIDAK tergeser: kunci yang ditambahkan menumpang,
+    // bukan menggantikan.
+    expect($balasan->json('data.kode'))->not->toBeEmpty()
+        ->and($balasan->json('data.nama'))->toBe('Pak Budi')
+        ->and($balasan->json('data.tagihan.total'))->toBeGreaterThan(0);
+});
+
+test('penyewa tanpa titipan tetap dapat angkanya, bukan kunci yang hilang', function () {
+    /*
+     | Dikirim WALAU NOL. Yang membaca perlu bisa membedakan "tidak punya
+     | titipan" dari "layarnya belum tahu"; null memaksanya menerka, dan
+     | tebakan yang salah di sini berarti uang pelanggan yang ada di kas kami
+     | tidak pernah ditawarkan kepadanya.
+     */
+    $mobil = mobilCatatSewa();
+
+    test()->postJson('/api/v1/penyewaan', isiCatatSewa($mobil), kepalaCatatSewa())
+        ->assertCreated()
+        ->assertJsonPath('data.saldo_pemesan.nominal', 0)
+        ->assertJsonPath('data.saldo_pemesan.bisa_dipakai', 0);
+});
+
+test('titipan yang dibalas dibatasi SISA tagihan sewanya, bukan yang dimiliki', function () {
+    /*
+     | Inilah sebabnya angkanya dua. Titipan Rp 50 juta pada sewa tiga hari
+     | tidak bisa dipakai Rp 50 juta; yang muat cuma sebesar tagihannya, dan
+     | layar yang menawarkan angka pertama membuat admin menjanjikan potongan
+     | yang akan ditolak server semenit kemudian.
+     */
+    $mobil = mobilCatatSewa();
+
+    titipanCatatSewa(50_000_000);
+
+    $balasan = test()->postJson('/api/v1/penyewaan', isiCatatSewa($mobil), kepalaCatatSewa())
+        ->assertCreated();
+
+    $total = (int) $balasan->json('data.tagihan.total');
+
+    expect($balasan->json('data.saldo_pemesan.nominal'))->toBe(50_000_000)
+        ->and($balasan->json('data.saldo_pemesan.bisa_dipakai'))->toBe($total)
+        ->and($total)->toBeLessThan(50_000_000);
 });
