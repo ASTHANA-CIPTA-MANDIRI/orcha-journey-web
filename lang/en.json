@@ -670,7 +670,6 @@
     "Open Trip": "Open Trip",
     "Open Trip & Sewa Kendaraan": "Open Trips & Vehicle Rental",
     "Open trip digabung dengan peserta lain sehingga biayanya patungan, jadwalnya sudah ditentukan, dan berangkat setelah kuota minimal 6 orang terpenuhi. Private trip hanya diisi rombongan Anda sendiri dengan rute yang bisa diatur. Study tour adalah paket kunjungan edukatif untuk sekolah dan kampus, lengkap dengan dokumentasi dan surat jalan.": "An open trip is shared with other guests, so the cost is split, the schedule is fixed, and it departs once at least 6 people have joined. A private trip carries only your own group, with a route you can adjust. A study tour is an educational visit for schools and universities, complete with photo documentation and travel permits.",
-    "Open trip, private trip, dan study tour dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.": "Open trips, private trips and study tours, priced to include transport, guides and the entry tickets listed.",
     "Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus — semuanya bisa diurus dalam satu pintu.": "Open trips, private trips, study tours, and car, HiAce and bus rental — all arranged in one place.",
     "Open trip, private trip, study tour, sampai sewa mobil, HiAce, dan bus. Sebutkan tujuan dan tanggalnya — rute, armada, sampai sopirnya kami yang siapkan.": "Open trips, private trips, study tours, plus car, HiAce and bus rental. Tell us where and when — the route, the vehicles and the driver are on us.",
     "Open trip, private, study tour": "Open trips, private trips, study tours",
@@ -1176,5 +1175,9 @@
     "— pembayaran menit terakhir tetap kami cocokkan.": "— a last-minute payment is still matched up.",
     "— uang yang sudah berpindah tidak hilang, dan kami yang mencocokkannya.": "— money that has moved is not lost, and we will match it up.",
     "— unit ini hanya tersedia dalam transmisi tersebut": "— this vehicle only comes with that transmission",
-    "← giliran ini": "← this one is due"
+    "← giliran ini": "← this one is due",
+    "Open trip, private trip, study tour, dan event kantor dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.": "Open trips, private trips, study tours and corporate events, priced to include transport, guides and the entry tickets listed.",
+    "Gathering, outing, dan family day untuk kantor atau komunitas. Jadwal menyesuaikan agenda perusahaan, dan kebutuhan seperti kaos, spanduk, sampai kwitansi atas nama kantor kami siapkan.": "Gatherings, outings and family days for offices and communities. The schedule follows your company calendar, and we prepare what you need — shirts, banners, and a receipt made out to the company.",
+    "Event Kantor": "Corporate Event",
+    "Tanya Event Kantor": "Corporate event enquiry"
 }

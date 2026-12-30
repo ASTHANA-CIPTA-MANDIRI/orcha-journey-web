@@ -145,7 +145,12 @@ class TravelPackage extends Model
     }
 
     /**
-     * Label kategori yang tampil di landing page & admin (Open Trip/Private Trip/Study Tour).
+     * Label kategori yang tampil di landing page & admin.
+     *
+     * Daftarnya di config('orcha.kategori_paket'); jangan diketik ulang di
+     * sini. Jatuh-balik 'Open Trip' hanya untuk kategori yang memang tidak
+     * dikenal — kategori baru yang lupa didaftarkan akan terbaca sebagai
+     * open trip tanpa galat apa pun.
      */
     public function getCategoryLabelAttribute(): string
     {

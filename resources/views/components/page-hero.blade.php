@@ -104,7 +104,7 @@
             </h1>
 
             @if ($subtitle)
-                <p class="max-w-lg mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">{{ $subtitle }}</p>
+                <p data-hero-subtitle class="max-w-lg mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">{{ $subtitle }}</p>
             @endif
         </div>
 

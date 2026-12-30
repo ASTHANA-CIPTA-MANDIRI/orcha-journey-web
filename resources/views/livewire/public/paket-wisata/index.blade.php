@@ -25,6 +25,7 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
             'open_trip' => __('Berangkat bareng peserta lain dengan biaya patungan. Tanggalnya sudah kami tetapkan, dan trip berjalan setelah kuota minimal 6 orang terpenuhi.'),
             'private_trip' => __('Satu rombongan hanya diisi keluarga atau tim Anda. Rute, jam berangkat, sampai tempat makan bisa diatur sendiri.'),
             'study_tour' => __('Paket kunjungan edukatif untuk sekolah dan kampus, lengkap dengan surat jalan, dokumentasi, dan pendamping di tiap bus.'),
+            'event_kantor' => __('Gathering, outing, dan family day untuk kantor atau komunitas. Jadwal menyesuaikan agenda perusahaan, dan kebutuhan seperti kaos, spanduk, sampai kwitansi atas nama kantor kami siapkan.'),
         ];
 
         $label = $this->kategori ? config('orcha.kategori_paket')[$this->kategori] : null;
@@ -33,7 +34,7 @@ new #[Layout('components.layouts.guest')] #[Title('Paket Wisata — Open Trip, P
             'judul' => $label ? __('Paket :label', ['label' => $label]) : __('Paket Wisata'),
             'keterangan' => $this->kategori
                 ? $keterangan[$this->kategori]
-                : __('Open trip, private trip, dan study tour dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.'),
+                : __('Open trip, private trip, study tour, dan event kantor dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.'),
             'kategoriAktif' => $this->kategori,
             'kategoriPaket' => config('orcha.kategori_paket'),
             'packages' => TravelPackage::query()

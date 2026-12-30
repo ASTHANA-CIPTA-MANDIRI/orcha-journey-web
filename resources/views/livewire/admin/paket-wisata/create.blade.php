@@ -15,7 +15,7 @@ new #[Layout('components.layouts.admin')] #[Title('Admin | Create Bundling')]  c
 
     #[Rule('required|string|max:255')]
     public $name;
-    #[Rule('required|in:open_trip,private_trip,study_tour')]
+    #[Rule('required|in:open_trip,private_trip,study_tour,event_kantor')]
     public $category = 'open_trip';
     #[Rule('nullable|string|max:60')]
     public $duration;

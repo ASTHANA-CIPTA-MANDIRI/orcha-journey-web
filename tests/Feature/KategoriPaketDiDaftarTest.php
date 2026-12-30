@@ -44,12 +44,18 @@ function pendaftaranBerkategori(string $kategori, string $namaPaket): Pendaftara
     ])->fresh();
 }
 
-test('ketiga jenis paket terkirim berikut labelnya', function () {
-    $jenis = [
-        'open_trip' => 'Open Trip',
-        'private_trip' => 'Private Trip',
-        'study_tour' => 'Study Tour',
-    ];
+test('SETIAP jenis paket yang disetel terkirim berikut labelnya', function () {
+    /*
+     | Daftarnya dibaca dari config, TIDAK diketik ulang di sini. Versi
+     | pertama uji ini mengetik ketiganya, dan komentar di atas sudah
+     | meramalkan akibatnya: saat "Event Kantor" ditambahkan sebagai
+     | kategori keempat, uji ini tetap hijau tanpa pernah menyentuhnya.
+     | Sekarang kategori baru ikut diuji sejak baris pertama ia ada.
+     */
+    $jenis = config('orcha.kategori_paket');
+
+    expect($jenis)->toBeArray()
+        ->and(count($jenis))->toBeGreaterThanOrEqual(4);
 
     foreach ($jenis as $kunci => $label) {
         // Nama paketnya SENGAJA tidak menyebut jenisnya: itu justru keadaan

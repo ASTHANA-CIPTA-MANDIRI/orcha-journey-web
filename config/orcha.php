@@ -183,6 +183,7 @@ return [
         'open_trip' => 'Open Trip',
         'private_trip' => 'Private Trip',
         'study_tour' => 'Study Tour',
+        'event_kantor' => 'Event Kantor',
     ],
 
     /*
@@ -626,6 +627,7 @@ return [
         'open_trip' => 'Tanya Open Trip',
         'private_trip' => 'Tanya Private Trip',
         'study_tour' => 'Tanya Study Tour',
+        'event_kantor' => 'Tanya Event Kantor',
         'sewa_kendaraan' => 'Sewa Kendaraan',
         'kerja_sama' => 'Kerja Sama / Partner',
         'lainnya' => 'Lainnya',

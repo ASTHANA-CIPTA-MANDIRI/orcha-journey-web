@@ -156,6 +156,11 @@ class PembatalanResource extends JsonResource
      * Kode "SK-" sudah cukup menandai sewa. Selebihnya dibaca dari kategori
      * paketnya; kalau pesanannya tidak ketemu — kode salah ketik — jatuh ke
      * open trip, sebutan yang paling sering benar.
+     *
+     * Daftar kategori yang diakui diambil dari config, BUKAN diketik di sini.
+     * Dulu ketiganya diketik, dan saat kategori "Event Kantor" ditambahkan
+     * pembatalan event kantor terbaca sebagai open trip tanpa galat apa pun —
+     * diam-diam salah, dan salahnya baru kelihatan di laporan.
      */
     private static function jenisPesanan($pembatalan): string
     {
@@ -165,8 +170,8 @@ class PembatalanResource extends JsonResource
 
         $kategori = $pembatalan->pendaftaran?->paket?->category;
 
-        return in_array($kategori, ['open_trip', 'private_trip', 'study_tour'], true)
-            ? $kategori
+        return array_key_exists((string) $kategori, config('orcha.kategori_paket', []))
+            ? (string) $kategori
             : 'open_trip';
     }
 
