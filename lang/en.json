@@ -1179,5 +1179,7 @@
     "Open trip, private trip, study tour, dan event kantor dengan harga yang sudah termasuk transportasi, pemandu, serta tiket masuk destinasi yang tertera.": "Open trips, private trips, study tours and corporate events, priced to include transport, guides and the entry tickets listed.",
     "Gathering, outing, dan family day untuk kantor atau komunitas. Jadwal menyesuaikan agenda perusahaan, dan kebutuhan seperti kaos, spanduk, sampai kwitansi atas nama kantor kami siapkan.": "Gatherings, outings and family days for offices and communities. The schedule follows your company calendar, and we prepare what you need — shirts, banners, and a receipt made out to the company.",
     "Event Kantor": "Corporate Event",
-    "Tanya Event Kantor": "Corporate event enquiry"
+    "Tanya Event Kantor": "Corporate event enquiry",
+    "Sisa Uang Muka": "Remaining Deposit",
+    "Uang muka :dp, sudah masuk :sudah.": "Deposit is :dp; :sudah has been received."
 }

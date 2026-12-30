@@ -459,17 +459,51 @@ new #[Layout('components.layouts.guest')] #[Title('Bayar Pesanan — Orcha Journ
             ]];
         }
 
-        // Uang muka hanya ditawarkan selama belum ada yang masuk. Sesudah itu
-        // yang tersisa memang cuma pelunasannya, dan menawarkan "DP" untuk
-        // kedua kalinya cuma membingungkan.
-        $pilihan = $tagihan['sudah'] > 0
-            ? ['pelunasan' => $susun('pelunasan', __('Lunasi Sisa'), __('Sisa tagihan Anda.'))]
+        /*
+         | Uang muka berhenti ditawarkan saat uang muka itu TERTUTUP — bukan
+         | saat ada uang masuk.
+         |
+         | Bentuk lamanya "$tagihan['sudah'] > 0", dengan alasan yang masih
+         | berlaku: menawarkan "DP" kepada orang yang sudah membayar DP cuma
+         | membingungkan. Yang tidak diperhitungkan adalah uang masuk yang
+         | TIDAK menutup uang mukanya — titipan saldo yang dipakaikan admin,
+         | dan transfer bulat yang kurang sedikit.
+         |
+         | Akibatnya persis kebalikan dari maksudnya: pesanan dengan uang muka
+         | Rp 500.000 yang terbantu titipan Rp 300.000 kehilangan pilihan
+         | "bayar Rp 200.000" dan hanya disodori "Lunasi Sisa Rp 700.000" —
+         | seluruh sisa tagihan, kepada orang yang sebenarnya tinggal
+         | menggenapi uang mukanya. Terukur 30 Des 2026, lihat
+         | TagihanDibantuTitipanTest.
+         */
+        $dpTertutup = $tagihan['sudah'] >= $tagihan['dp'];
+
+        if ($dpTertutup) {
+            return array_filter(['pelunasan' => $susun(
+                'pelunasan', __('Lunasi Sisa'), __('Sisa tagihan Anda.')
+            )]);
+        }
+
+        // Uang muka yang sudah terbantu sebagian disebut apa adanya: yang
+        // ditagih kekurangannya, dan angka pembantunya ikut disebut supaya
+        // tidak terbaca sebagai uang muka yang tiba-tiba mengecil.
+        [$labelDp, $keteranganDp] = $tagihan['sudah'] > 0
+            ? [
+                __('Sisa Uang Muka'),
+                __('Uang muka :dp, sudah masuk :sudah.', [
+                    'dp' => $tagihan['dp_teks'],
+                    'sudah' => $tagihan['sudah_teks'],
+                ]),
+            ]
             : [
-                'dp' => $susun('dp', __('Uang Muka :persen%', ['persen' => $tagihan['dp_persen']]), __('Kursi ditahan setelah uang muka masuk.')),
-                'pelunasan' => $susun('pelunasan', __('Bayar Lunas'), __('Sekali bayar, selesai.')),
+                __('Uang Muka :persen%', ['persen' => $tagihan['dp_persen']]),
+                __('Kursi ditahan setelah uang muka masuk.'),
             ];
 
-        return array_filter($pilihan);
+        return array_filter([
+            'dp' => $susun('dp', $labelDp, $keteranganDp),
+            'pelunasan' => $susun('pelunasan', __('Bayar Lunas'), __('Sekali bayar, selesai.')),
+        ]);
     }
 
     public function with(): array

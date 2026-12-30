@@ -68,9 +68,31 @@ class TagihanPesanan
         $persenDp = self::persenDp($pesanan);
         $dp = (int) round($total * $persenDp / 100);
 
-        // Belum ada yang masuk → yang ditagih uang mukanya. Sudah ada →
-        // yang ditagih sisanya, berapa pun yang sudah masuk sebelumnya.
-        $jenis = $sudah <= 0 ? 'dp' : 'pelunasan';
+        /*
+         | Uang muka BELUM TERTUTUP → yang ditagih kekurangannya. Sudah →
+         | yang ditagih sisa seluruh tagihan.
+         |
+         | Bentuk lamanya "$sudah <= 0 ? 'dp' : 'pelunasan'", dan selama uang
+         | yang masuk hanya datang dari pelanggan sendiri itu benar: orang
+         | yang sudah mentransfer DP memang tinggal melunasi.
+         |
+         | Yang mematahkannya TITIPAN SALDO. Titipan dibayarkan lewat kanal
+         | 'saldo', jadi ia menaikkan $sudah tanpa pelanggan menekan apa pun —
+         | dan sejak saat itu pesanan dengan DP Rp 500.000 yang terbantu
+         | titipan Rp 300.000 ditagih PELUNASAN Rp 700.000, bukan sisa uang
+         | mukanya Rp 200.000. Terukur 30 Des 2026, lihat
+         | TagihanDibantuTitipanTest.
+         |
+         | Akibatnya bukan cuma angka yang salah baca: menagih Rp 700.000
+         | untuk pesanan yang baru butuh Rp 200.000 melahirkan kelebihan bayar
+         | baru — yaitu titipan baru. Lingkaran yang PakaiSaldo justru dibuat
+         | untuk menutupnya.
+         |
+         | Cicilan sudah benar sejak awal karena RencanaAngsuran::posisi()
+         | menghitung kekurangan termin dari uang yang sudah masuk; yang
+         | tertinggal hanya dp/pelunasan di sini.
+         */
+        $jenis = $sudah < $dp ? 'dp' : 'pelunasan';
 
         return [
             'total' => $total,
@@ -160,8 +182,24 @@ class TagihanPesanan
         }
 
         return match ($jenis) {
-            // DP yang sudah pernah dilaporkan tidak ditawarkan dua kali.
-            'dp' => $tagihan['sudah'] > 0 ? $tagihan['sisa'] : $tagihan['dp'],
+            /*
+             | Uang muka yang sudah sebagian tertutup ditagih KEKURANGANNYA,
+             | bukan seluruh sisa tagihan.
+             |
+             | Bentuk lamanya "sudah > 0 ? sisa : dp" dengan alasan "DP yang
+             | sudah pernah dilaporkan tidak ditawarkan dua kali" — benar
+             | selama satu-satunya cara $sudah naik adalah pelanggan membayar
+             | DP penuh. Titipan saldo dan transfer bulat yang kurang sedikit
+             | keduanya menaikkan $sudah tanpa menutup uang mukanya, dan di
+             | situ yang lama melompat ke seluruh sisa.
+             |
+             | min() menjaga satu hal: kalau karena denda atau pembulatan
+             | kekurangan DP sampai melebihi sisa tagihan, yang ditagih tetap
+             | tidak boleh lebih besar daripada sisanya — MulaiPembayaranDoku
+             | dan SuratTagihan sama-sama menolak nominal di atas sisa, dan
+             | penolakan itu akan terbaca sebagai "tidak bisa bayar".
+             */
+            'dp' => min(max(0, $tagihan['dp'] - $tagihan['sudah']), $tagihan['sisa']) ?: $tagihan['sisa'],
             'pelunasan', 'sewa' => $tagihan['sisa'],
             default => null,
         };
