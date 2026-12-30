@@ -72,16 +72,46 @@ test('kode pendaftaran dibuat dengan awalan OT, apa pun kategori paketnya', func
      | kategori paketnya. Uji ini akan merah kalau suatu saat ada yang
      | "merapikan" kodenya jadi PT- untuk private trip, dan itulah gunanya:
      | perubahan seperti itu memutus kode yang sudah beredar.
+     |
+     | DIPUTUSKAN pemilik proyek 30 Des 2026, saat kategori "Event Kantor"
+     | ditambahkan dan pertanyaannya diajukan langsung: awalan per-jenis
+     | (ST-, EK-) TIDAK dipakai, kodenya tetap OT- untuk semuanya. Tiga
+     | sebabnya, dan ketiganya masih berlaku untuk kategori berikutnya:
+     |
+     |  1. pindahPaket() memindahkan pendaftaran antar jenis dan kodenya
+     |     tidak ikut — kode itu dibekukan saat lahir. Awalan per-jenis jadi
+     |     BOHONG begitu ada satu yang dipindah, dan penanda yang kadang
+     |     benar lebih merugikan daripada penanda netral: orang berhenti
+     |     memeriksanya.
+     |  2. Pesanan lama tetap OT- dan tidak bisa diganti (ada di email,
+     |     kwitansi, percakapan pelanggan; beberapa tabel menaut lewat kode).
+     |     Jadi selamanya ada dua populasi, dan mencari "ST-" tidak
+     |     menemukan yang lama.
+     |  3. Beberapa tempat merutekan lewat awalan OT-/SK-, mis.
+     |     PembatalanResource::jenisPesanan().
+     |
+     | Gantinya: jenisnya terbaca sebagai lencana di daftar DAN di halaman
+     | detail, tepat di sebelah kodenya.
+     |
+     | Kategorinya diambil dari config, bukan diketik: kategori yang baru
+     | ditambahkan ikut diuji sejak baris pertama ia ada.
      */
-    $privat = kptPaket('private_trip');
+    $kategori = array_keys(config('orcha.kategori_paket'));
 
-    $p = PendaftaranOpenTrip::create([
-        'nama' => 'Keluarga Eva', 'whatsapp' => '0812-3456-7890', 'jumlah_peserta' => 4,
-        'travel_package_id' => $privat->id, 'nama_paket' => $privat->name,
-        'status' => 'baru',
-    ]);
+    expect(count($kategori))->toBeGreaterThanOrEqual(4);
 
-    expect($p->kode)->toStartWith('OT-');
+    foreach ($kategori as $kunci) {
+        $paket = kptPaket($kunci);
+
+        $p = PendaftaranOpenTrip::create([
+            'nama' => 'Keluarga Eva', 'whatsapp' => '0812-3456-7890', 'jumlah_peserta' => 4,
+            'travel_package_id' => $paket->id, 'nama_paket' => $paket->name,
+            'status' => 'baru',
+        ]);
+
+        expect($p->kode)->toStartWith('OT-');
+    }
+
     expect(kptPenyewaan()->kode)->toStartWith('SK-');
 });
 
