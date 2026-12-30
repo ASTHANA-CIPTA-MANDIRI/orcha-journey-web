@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api\Pelanggan;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Pelanggan\SaldoPelanggan;
+use App\Support\GambarWebp;
 use App\Support\KabarTitipan;
+use App\Support\LimpahkanSaldo;
 use App\Support\NomorTelepon;
 use App\Support\RincianBiaya;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -69,6 +72,17 @@ class SaldoController extends ApiController
             // keluar). Tanpa saringan ini barisnya tidak bisa ditemukan sama
             // sekali kecuali dengan mengosongkan saringan.
             ->when($keadaan === 'dikembalikan', fn ($q) => $q->whereNotNull('dikembalikan_pada'))
+            /*
+             | Keadaan KEEMPAT, dan seperti yang ketiga ia tidak bisa
+             | diturunkan dari yang lain: titipan yang dilimpahkan ke orang
+             | lain bukan "terpakai" (tidak ada pesanan yang memakainya),
+             | bukan "dikembalikan" (tidak ada uang yang keluar rekening),
+             | dan jelas bukan "tersedia". Tanpa saringan ini barisnya tidak
+             | bisa ditemukan sama sekali kecuali dengan mengosongkan
+             | saringan — dan justru baris inilah yang dicari admin ketika
+             | pemiliknya bertanya "titipan saya ke mana".
+             */
+            ->when($keadaan === 'dilimpahkan', fn ($q) => $q->whereNotNull('dilimpahkan_pada'))
             /*
              | 'mengendap' adalah IRISAN dari 'tersedia', bukan keadaan
              | keempat: barisnya tetap bisa dipakai. Yang membedakannya cuma
@@ -266,7 +280,22 @@ class SaldoController extends ApiController
              */
             ->selectRaw('whatsapp, SUM(nominal) as jml_pernah,'
                 .' SUM(CASE WHEN terpakai_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_terpakai,'
-                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan')
+                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan,'
+                /*
+                 | Akhir KEEMPAT ikut dihitung, dan ini bukan kelengkapan
+                 | demi kelengkapan.
+                 |
+                 | Seluruh guna blok ini adalah membuat hitungan tangan di
+                 | atas tabel titipan KETEMU dengan angka di layar — itu
+                 | yang diminta pemilik proyek 29 Des 2026, sesudah satu
+                 | nomor yang berjumlah Rp 6.800.000 ditampilkan sebagai
+                 | Rp 3.575.000 tanpa penjelasan. Begitu pelimpahan ada dan
+                 | tidak disebut di sini, selisih yang sama lahir lagi: uang
+                 | yang pindah ke orang lain hilang dari "masih ada" dan
+                 | tidak muncul di satu pun kolom riwayat — persis bentuk
+                 | yang sudah membuat orang berhenti memercayai angkanya.
+                 */
+                .' SUM(CASE WHEN dilimpahkan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dilimpahkan')
             ->groupBy('whatsapp')
             ->get()
             ->keyBy('whatsapp');
@@ -313,6 +342,10 @@ class SaldoController extends ApiController
                     'dikembalikan' => (int) ($riwayat[$baris->whatsapp]->jml_dikembalikan ?? 0),
                     'dikembalikan_teks' => RincianBiaya::rupiah(
                         (int) ($riwayat[$baris->whatsapp]->jml_dikembalikan ?? 0)
+                    ),
+                    'dilimpahkan' => (int) ($riwayat[$baris->whatsapp]->jml_dilimpahkan ?? 0),
+                    'dilimpahkan_teks' => RincianBiaya::rupiah(
+                        (int) ($riwayat[$baris->whatsapp]->jml_dilimpahkan ?? 0)
                     ),
                 ];
             })->all(),
@@ -549,6 +582,26 @@ class SaldoController extends ApiController
             ], 422);
         }
 
+        /*
+         | Dan yang sudah DILIMPAHKAN tidak bisa dikembalikan jadi uang.
+         |
+         | Ini pagar yang paling mahal kalau hilang: uangnya sudah berdiri
+         | sebagai titipan orang lain, jadi mentransfernya kembali ke pemilik
+         | lama berarti UANG SUNGGUHAN keluar dari rekening untuk uang yang
+         | sudah bukan miliknya — sementara penerimanya tetap bisa
+         | memakainya. Kas berkurang dua kali, tanpa satu pun galat yang
+         | melempar.
+         */
+        if ($saldo->dilimpahkan) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dilimpahkan '
+                    .RincianBiaya::rupiah((int) $saldo->dilimpahkan_nominal)
+                    .' ke '.($saldo->dilimpahkan_ke_nama ?: $saldo->dilimpahkan_ke)
+                    .' — uangnya kini titipan orang itu, jadi tidak bisa dikembalikan dari sini. '
+                    .'Batalkan dulu pelimpahannya dari baris penerimanya.',
+            ], 422);
+        }
+
         $kembali = (int) ($data['nominal'] ?? $saldo->nominal);
 
         if ($kembali > (int) $saldo->nominal) {
@@ -577,7 +630,35 @@ class SaldoController extends ApiController
              */
             $baris = SaldoPelanggan::query()->whereKey($saldo->getKey())->lockForUpdate()->first();
 
-            if ($baris === null || $baris->terpakai_pada !== null || $baris->dikembalikan_pada !== null) {
+            /*
+             | KETIGA akhirnya diperiksa, bukan dua.
+             |
+             | Yang ketinggalan di sini paling mahal dari semua salinan
+             | aturan "masih bisa dipakai": kalau barisnya sudah DILIMPAHKAN
+             | ke orang lain, uangnya berdiri sebagai titipan Biwi — dan
+             | mengembalikannya ke Joko berarti UANG SUNGGUHAN KELUAR DARI
+             | REKENING untuk uang yang sudah bukan miliknya. Yang tersisa
+             | sesudah itu: Biwi memakai titipannya seperti biasa, dan kas
+             | kurang sebesar yang ditransfer, tanpa satu pun galat yang
+             | pernah melempar.
+             |
+             | Dibaca dari SaldoPelanggan::KOLOM_AKHIR supaya akhir kelima
+             | nanti ikut sendiri.
+             |
+             | TIDAK TERJAGA UJI, dan itu disebut di sini supaya tidak
+             | disangka terjaga: pagar di luar kunci sudah menolak ketiga
+             | akhir lebih dulu, jadi tidak ada muatan HTTP yang bisa
+             | mencapai baris ini — mutasinya tetap hijau waktu dicoba
+             | 30 Des 2026. Yang dijaganya memang bukan muatan melainkan
+             | BALAPAN: dua permintaan yang tiba dalam milidetik yang sama
+             | sama-sama lolos pagar luar. Menghapusnya karena "tidak ada uji
+             | yang merah" berarti menghapus satu-satunya hal yang berdiri di
+             | antara dua transfer dan satu uang.
+             */
+            $masihTerbuka = $baris !== null && collect(SaldoPelanggan::KOLOM_AKHIR)
+                ->every(fn (string $kolom) => $baris->{$kolom} === null);
+
+            if (! $masihTerbuka) {
                 throw new \RuntimeException('Titipan ini baru saja ditutup dari tempat lain. Buka ulang halamannya.');
             }
 
@@ -642,6 +723,167 @@ class SaldoController extends ApiController
     }
 
     /**
+     * Melimpahkan titipan ke orang lain, atas izin pemiliknya.
+     *
+     * Akhir KEEMPAT sebuah titipan. Keadaannya: Joko punya titipan,
+     * saudaranya Biwi punya pesanan SENDIRI, dan Joko memperbolehkan
+     * titipannya dipakai Biwi. Sampai hari ini tidak ada jalurnya — titipan
+     * terikat ke nomor WhatsApp — jadi admin memilih salah satu dari dua
+     * jalan pintas yang merusak: menulis nomor Joko sebagai kontak Biwi
+     * (semua kabar salah alamat, data kontak rusak permanen), atau mencatat
+     * titipan baru atas nama Biwi tanpa menutup punya Joko (uang yang cuma
+     * ada sekali tercatat dua kali).
+     *
+     * BUKTI IZINNYA WAJIB, dan di sinilah pagarnya — bukan di dialog
+     * konfirmasi, dan bukan pada kode klaim yang sempat diusulkan. Kode
+     * adalah surat bawa: siapa pun yang membacanya membelanjakan uang Joko,
+     * ia hidup di screenshot dan di grup keluarga, dan ia tidak bisa dicabut
+     * setelah terlihat. Pertanyaan yang benar-benar datang setengah tahun
+     * kemudian juga bukan "kodenya benar atau tidak" melainkan "SIAPA yang
+     * mengizinkan" — dan satu-satunya yang menjawabnya berkas percakapan
+     * yang menyebut nama, nominal, dan kepada siapa.
+     *
+     * Pemiliknya tetap DIKABARI lewat surat sesudah ini, supaya ia bisa
+     * membantah selagi uangnya masih bisa dipulangkan.
+     */
+    public function limpahkan(Request $request, SaldoPelanggan $saldo): JsonResponse
+    {
+        $data = $request->validate([
+            'ke_whatsapp' => ['required', 'string', 'max:32'],
+            // Nama penerimanya WAJIB, walau nomornya sudah cukup sebagai
+            // kunci. Daftar titipan dibaca manusia, dan baris bernomor tanpa
+            // nama memaksa admin membuka pesanan untuk tahu uang siapa itu —
+            // padahal penerimanya belum tentu PUNYA pesanan saat ini.
+            'ke_nama' => ['required', 'string', 'max:120'],
+            'nominal' => ['nullable', 'integer', 'min:1000'],
+            /*
+             | PDF ikut diterima, bukan cuma gambar. Yang dikirim admin
+             | hampir selalu tangkapan layar percakapan WhatsApp, tetapi
+             | izin tertulis di atas kertas bermaterai juga datang — dan
+             | aturan 'image' menolaknya mentah-mentah tanpa menyebut
+             | kenapa.
+             */
+            'bukti' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'catatan' => ['nullable', 'string', 'max:120'],
+        ], [], [
+            'ke_whatsapp' => 'nomor WhatsApp penerima',
+            'ke_nama' => 'nama penerima',
+            'nominal' => 'nominal',
+            'bukti' => 'bukti izin',
+        ]);
+
+        /*
+         | Berkasnya disimpan SEBELUM transaksi, dan itu disengaja.
+         |
+         | Menyimpannya di dalam transaksi berarti berkas tertulis ke disk
+         | ikut tertinggal kalau transaksinya digulung — rollback tidak
+         | menyentuh disk. Kebalikannya (berkas yatim saat validasi di
+         | dalam gagal) cuma menyisakan satu berkas yang tidak dirujuk
+         | siapa-siapa; itu sampah, bukan cacat uang.
+         */
+        $bukti = self::simpanBuktiIzin($request->file('bukti'));
+
+        try {
+            $hasil = LimpahkanSaldo::jalankan(
+                sumber: $saldo,
+                keWhatsapp: $data['ke_whatsapp'],
+                keNama: $data['ke_nama'],
+                diminta: $data['nominal'] ?? null,
+                bukti: $bukti,
+                oleh: $request->attributes->get('admin_pemanggil'),
+                catatan: $data['catatan'] ?? null,
+            );
+        } catch (\RuntimeException $e) {
+            return response()->json(['pesan' => $e->getMessage()], 422);
+        }
+
+        $this->catat($request, 'limpahkan titipan saldo', [
+            'kode' => $hasil['sumber']->asal_kode,
+            'nominal' => $hasil['nominal'],
+            'untuk' => $hasil['sumber']->whatsapp,
+            'ke' => $hasil['penerima']->whatsapp,
+            'ke_nama' => (string) $hasil['penerima']->nama,
+        ]);
+
+        // Surat ke PEMBERINYA — lihat docblock KabarTitipan::dilimpahkan.
+        // Ini satu-satunya kesempatan ia membantah selagi uangnya masih
+        // bisa dipulangkan.
+        KabarTitipan::dilimpahkan($hasil['sumber'], $hasil['penerima']);
+
+        return response()->json([
+            'pesan' => RincianBiaya::rupiah($hasil['nominal']).' dilimpahkan ke '
+                .$hasil['penerima']->nama.'.'
+                .($hasil['sisa'] !== null
+                    ? ' Sisanya '.RincianBiaya::rupiah((int) $hasil['sisa']->nominal)
+                        .' tetap jadi titipan '.($hasil['sumber']->nama ?: 'pemiliknya').'.'
+                    : ''),
+            'data' => $this->baris($hasil['sumber']),
+            'penerima' => $this->baris($hasil['penerima']),
+            'sisa' => $hasil['sisa'] !== null ? $this->baris($hasil['sisa']) : null,
+        ]);
+    }
+
+    /**
+     * Membatalkan pelimpahan: uangnya dipulangkan ke pemberinya.
+     *
+     * Yang dikirim ke sini baris PENERIMA — baris yang lahir dari
+     * pelimpahan — bukan baris pemberinya. Itu bentuk yang sama dengan apa
+     * yang dilihat admin: ia menatap titipan Biwi dan memutuskan bahwa
+     * titipan ini tidak seharusnya ada di sana.
+     *
+     * Barisnya BUKAN dibuka kembali. Pembatalannya pelimpahan BALIK lewat
+     * jalur yang sama persis, jadi semua pagar dan kuncinya berlaku tanpa
+     * satu pun pengecualian baru — dan tidak ada keadaan di mana sebuah
+     * kolom penutup kembali jadi null. Sekali ada keadaan seperti itu, tidak
+     * satu pun kolom di tabel ini bisa dipercaya sebagai final.
+     *
+     * Buktinya tidak diminta: yang perlu dibuktikan adalah uang orang
+     * BERPINDAH, dan ini justru mengembalikannya ke tempat semula.
+     */
+    public function batalLimpahan(Request $request, SaldoPelanggan $saldo): JsonResponse
+    {
+        try {
+            $hasil = LimpahkanSaldo::batalkan(
+                $saldo,
+                $request->attributes->get('admin_pemanggil'),
+            );
+        } catch (\RuntimeException $e) {
+            return response()->json(['pesan' => $e->getMessage()], 422);
+        }
+
+        $this->catat($request, 'batalkan limpahan titipan saldo', [
+            'kode' => $hasil['sumber']->asal_kode,
+            'nominal' => $hasil['nominal'],
+            'untuk' => $hasil['sumber']->whatsapp,
+            'ke' => $hasil['penerima']->whatsapp,
+        ]);
+
+        return response()->json([
+            'pesan' => 'Pelimpahan dibatalkan — '.RincianBiaya::rupiah($hasil['nominal'])
+                .' kembali jadi titipan '.($hasil['penerima']->nama ?: 'pemiliknya').'.',
+            'data' => $this->baris($hasil['sumber']),
+            'penerima' => $this->baris($hasil['penerima']),
+        ]);
+    }
+
+    /**
+     * PDF disimpan apa adanya; gambar dijadikan webp.
+     *
+     * Sama persis dengan bukti pengembalian pembatalan, dan alasannya sama:
+     * GambarWebp menamai berkas yang tidak terbaca sebagai gambar dengan
+     * ".webp" lebih dulu, dan izin tertulis berbentuk PDF bernama .webp
+     * tidak mau dibuka aplikasi mana pun.
+     */
+    private static function simpanBuktiIzin(UploadedFile $berkas): string
+    {
+        if (strtolower((string) $berkas->getClientOriginalExtension()) === 'pdf') {
+            return '/storage/'.$berkas->store('limpahan', 'rahasia');
+        }
+
+        return GambarWebp::simpan($berkas, 'limpahan');
+    }
+
+    /**
      * Menghapus titipan yang salah catat.
      *
      * HANYA yang belum terpakai. Titipan yang sudah jadi pembayaran punya
@@ -672,6 +914,26 @@ class SaldoController extends ApiController
                     .RincianBiaya::rupiah((int) $saldo->dikembalikan_nominal)
                     .' ke '.$saldo->dikembalikan_ke.', jadi tidak bisa dihapus. '
                     .'Barisnya yang menjelaskan uang keluar itu di mutasi bank.',
+            ], 422);
+        }
+
+        /*
+         | Yang sudah DILIMPAHKAN juga tidak boleh dihapus, dan alasannya
+         | mirip yang di atas tetapi akibatnya lebih sunyi: uangnya kini
+         | berdiri sebagai titipan ORANG LAIN, dan baris penerimanya menunjuk
+         | balik ke baris ini lewat limpahan_dari_id. Menghapusnya
+         | meninggalkan titipan atas nama orang yang tidak pernah memesan
+         | apa pun, tanpa satu pun jalan menjawab "uang ini dari siapa" —
+         | dan pembatalan pelimpahannya ikut mati karena baris asalnya
+         | hilang.
+         */
+        if ($saldo->dilimpahkan) {
+            return response()->json([
+                'pesan' => 'Titipan ini sudah dilimpahkan '
+                    .RincianBiaya::rupiah((int) $saldo->dilimpahkan_nominal)
+                    .' ke '.($saldo->dilimpahkan_ke_nama ?: $saldo->dilimpahkan_ke)
+                    .', jadi tidak bisa dihapus. Batalkan dulu pelimpahannya '
+                    .'dari baris penerimanya.',
             ], 422);
         }
 
@@ -712,9 +974,40 @@ class SaldoController extends ApiController
             'dikembalikan_cara' => $satu->dikembalikan_cara,
             'dikembalikan_ke' => $satu->dikembalikan_ke,
             'dikembalikan_oleh' => $satu->dikembalikan_oleh,
+            'dilimpahkan' => $satu->dilimpahkan,
+            'dilimpahkan_pada' => $satu->dilimpahkan_pada?->toIso8601String(),
+            'dilimpahkan_nominal' => $satu->dilimpahkan_nominal === null
+                ? null
+                : (int) $satu->dilimpahkan_nominal,
+            'dilimpahkan_nominal_teks' => $satu->dilimpahkan_nominal === null
+                ? null
+                : RincianBiaya::rupiah((int) $satu->dilimpahkan_nominal),
+            'dilimpahkan_ke' => $satu->dilimpahkan_ke,
+            'dilimpahkan_ke_nama' => $satu->dilimpahkan_ke_nama,
+            'dilimpahkan_bukti' => $satu->dilimpahkan_bukti,
+            'dilimpahkan_oleh' => $satu->dilimpahkan_oleh,
+
+            /*
+             | Sisi PENERIMA, dikirim pada baris yang LAHIR dari pelimpahan.
+             |
+             | Tanpa ini layar cuma bisa bilang "Biwi punya titipan
+             | Rp 1.750.000" dan tidak bisa menjawab "dari mana" — padahal
+             | itu pertanyaan pertama yang diajukan siapa pun yang melihat
+             | titipan atas nama orang yang tidak pernah memesan apa pun.
+             */
+            'dari_limpahan' => $satu->dari_limpahan,
+            'limpahan_dari' => $satu->limpahan_dari,
+            'limpahan_dari_nama' => $satu->limpahan_dari_nama,
+            'limpahan_dari_id' => $satu->limpahan_dari_id === null ? null : (int) $satu->limpahan_dari_id,
+
             // Satu kata untuk layar, supaya tiap layar tidak menyimpulkan
-            // sendiri dari tiga kolom lalu menyimpulkannya berbeda-beda.
-            'keadaan' => $satu->terpakai ? 'terpakai' : ($satu->dikembalikan ? 'dikembalikan' : 'tersedia'),
+            // sendiri dari empat kolom lalu menyimpulkannya berbeda-beda.
+            'keadaan' => match (true) {
+                $satu->terpakai => 'terpakai',
+                $satu->dikembalikan => 'dikembalikan',
+                $satu->dilimpahkan => 'dilimpahkan',
+                default => 'tersedia',
+            },
             'umur_hari' => $satu->umur_hari,
             'mengendap' => $satu->umur_hari !== null
                 && $satu->umur_hari >= (int) config('orcha.titipan.mengendap_hari', 90),

@@ -32,6 +32,15 @@ class SaldoPelanggan extends Model
         'dikembalikan_cara',
         'dikembalikan_ke',
         'dikembalikan_oleh',
+        'dilimpahkan_pada',
+        'dilimpahkan_nominal',
+        'dilimpahkan_ke',
+        'dilimpahkan_ke_nama',
+        'dilimpahkan_bukti',
+        'dilimpahkan_oleh',
+        'limpahan_dari_id',
+        'limpahan_dari',
+        'limpahan_dari_nama',
         'dicatat_oleh',
     ];
 
@@ -41,6 +50,8 @@ class SaldoPelanggan extends Model
         'terpakai_pada' => 'datetime',
         'dikembalikan_nominal' => 'integer',
         'dikembalikan_pada' => 'datetime',
+        'dilimpahkan_nominal' => 'integer',
+        'dilimpahkan_pada' => 'datetime',
     ];
 
     /**
@@ -56,6 +67,31 @@ class SaldoPelanggan extends Model
         $this->attributes['whatsapp'] = NomorTelepon::angka((string) $nilai);
     }
 
+    /*
+     | Nomor penerima dan nomor pemberi dinormalkan di tempat yang SAMA
+     | dengan `whatsapp`, bukan di pemanggilnya.
+     |
+     | Kalau tidak, baris penerima tersimpan dengan nomor berejaan apa pun
+     | yang diketik admin, sementara pencariannya lewat bentuk yang sudah
+     | dinormalkan — dan Joko yang bertanya "titipan saya saya limpahkan ke
+     | siapa" tidak akan menemukan barisnya sendiri. Itu cacat yang persis
+     | sama dengan yang sudah dicegah pada `whatsapp`, dan sudah pernah
+     | terjadi di kolom lain.
+     */
+    public function setDilimpahkanKeAttribute($nilai): void
+    {
+        $this->attributes['dilimpahkan_ke'] = $nilai === null || $nilai === ''
+            ? null
+            : NomorTelepon::angka((string) $nilai);
+    }
+
+    public function setLimpahanDariAttribute($nilai): void
+    {
+        $this->attributes['limpahan_dari'] = $nilai === null || $nilai === ''
+            ? null
+            : NomorTelepon::angka((string) $nilai);
+    }
+
     public function scopeMilik($query, ?string $whatsapp)
     {
         return $query->where('whatsapp', NomorTelepon::angka((string) $whatsapp));
@@ -64,16 +100,54 @@ class SaldoPelanggan extends Model
     /**
      * Yang masih bisa dipakai.
      *
-     * DUA syarat, bukan satu. Titipan yang sudah dikembalikan jadi uang
-     * `terpakai_pada`-nya tetap null — tidak ada pesanan yang memakainya —
-     * jadi scope yang cuma memeriksa itu akan menawarkannya lagi sebagai
-     * uang yang masih kami pegang, padahal uangnya sudah keluar dari
-     * rekening. Satu-satunya yang dirugikan pelanggan berikutnya, yang
-     * tagihannya "dibayar" dengan uang yang tidak ada.
+     * TIGA syarat, bukan satu — satu per akhir yang bisa dialami sebuah
+     * titipan, dan tiap syarat lahir dari cacat yang sama bentuknya.
+     *
+     * Titipan yang sudah DIKEMBALIKAN jadi uang `terpakai_pada`-nya tetap
+     * null (tidak ada pesanan yang memakainya), dan titipan yang sudah
+     * DILIMPAHKAN ke orang lain kedua kolom itu tetap null. Scope yang
+     * kurang satu syarat akan menawarkan keduanya lagi sebagai uang yang
+     * masih kami pegang — padahal yang satu sudah keluar dari rekening dan
+     * yang satu lagi sudah berdiri sebagai titipan orang lain. Yang
+     * dirugikan pelanggan berikutnya, yang tagihannya "dibayar" dengan uang
+     * yang tidak ada; dan tidak ada satu pun galat yang melempar saat itu
+     * terjadi.
+     *
+     * Jadi: setiap kali tabel ini mendapat akhir BARU, syaratnya ditambahkan
+     * di sini pada menit yang sama.
      */
     public function scopeTersedia($query)
     {
-        return $query->whereNull('terpakai_pada')->whereNull('dikembalikan_pada');
+        foreach (self::KOLOM_AKHIR as $kolom) {
+            $query->whereNull($kolom);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Kolom yang MENGAKHIRI sebuah titipan — satu per akhir yang mungkin.
+     *
+     * Berdiri sebagai tetapan, bukan dituliskan di dalam scopeTersedia(),
+     * karena aturan "masih bisa dipakai" ternyata punya SALINAN KEDUA:
+     * ringkasan per orang menghitungnya dengan SQL mentah demi satu kueri
+     * (lihat PakaiSaldo::ringkasBanyak). Dua tempat yang mengeja aturan yang
+     * sama akan mengejanya berbeda begitu salah satunya lupa diperbarui —
+     * dan itu sudah terjadi: pelimpahan ditambahkan ke scope-nya saja, lalu
+     * layar daftar pesanan tetap menjanjikan titipan yang sudah berpindah ke
+     * orang lain.
+     *
+     * Jadi: akhir baru ditambahkan DI SINI, dan kedua jalur ikut.
+     */
+    public const KOLOM_AKHIR = ['terpakai_pada', 'dikembalikan_pada', 'dilimpahkan_pada'];
+
+    /** Bentuk SQL dari scopeTersedia(), untuk kueri yang butuh CASE WHEN. */
+    public static function sqlTersedia(): string
+    {
+        return implode(' AND ', array_map(
+            fn (string $kolom) => $kolom.' IS NULL',
+            self::KOLOM_AKHIR,
+        ));
     }
 
     /**
@@ -117,7 +191,7 @@ class SaldoPelanggan extends Model
     /** Sudah berapa hari diam. Null kalau barisnya sudah berakhir. */
     public function getUmurHariAttribute(): ?int
     {
-        if ($this->terpakai || $this->dikembalikan || $this->created_at === null) {
+        if ($this->selesai || $this->created_at === null) {
             return null;
         }
 
@@ -129,9 +203,23 @@ class SaldoPelanggan extends Model
         return $this->dikembalikan_pada !== null;
     }
 
-    /** Sudah berakhir — entah jadi pembayaran, entah jadi uang kembali. */
+    public function getDilimpahkanAttribute(): bool
+    {
+        return $this->dilimpahkan_pada !== null;
+    }
+
+    /** Baris ini LAHIR dari pelimpahan orang lain. */
+    public function getDariLimpahanAttribute(): bool
+    {
+        return $this->limpahan_dari_id !== null;
+    }
+
+    /**
+     * Sudah berakhir — jadi pembayaran, jadi uang kembali, atau jadi
+     * titipan orang lain.
+     */
     public function getSelesaiAttribute(): bool
     {
-        return $this->terpakai || $this->dikembalikan;
+        return $this->terpakai || $this->dikembalikan || $this->dilimpahkan;
     }
 }

@@ -907,6 +907,35 @@ Route::prefix('v1')
          */
         Route::post('/saldo/{saldo:id}/kembalikan', [SaldoController::class, 'kembalikan']);
 
+        /*
+         | Akhir KEEMPAT: dilimpahkan ke orang lain, atas izin pemiliknya.
+         |
+         | Joko punya titipan, saudaranya Biwi punya pesanan SENDIRI, dan
+         | Joko memperbolehkan titipannya dipakai Biwi. Titipan terikat ke
+         | nomor WhatsApp, jadi tanpa rute ini pesanan Biwi dijawab "tidak
+         | ada titipan saldo atas nomor WhatsApp pemesan ini" — dan admin
+         | memilih salah satu dari dua jalan pintas yang merusak: menulis
+         | nomor Joko sebagai kontak Biwi, atau mencatat titipan kedua tanpa
+         | menutup yang pertama.
+         |
+         | BUKAN kode klaim. Kode adalah surat bawa — siapa pun yang
+         | membacanya membelanjakan uang Joko, dan ia tidak bisa dicabut
+         | setelah terlihat. Yang dipagari di sini bukti izinnya (wajib,
+         | tangkapan percakapan atau surat), dan pemiliknya dikabari supaya
+         | bisa membantah selagi uangnya masih bisa dipulangkan.
+         */
+        Route::post('/saldo/{saldo:id}/limpahkan', [SaldoController::class, 'limpahkan']);
+
+        /*
+         | Memulangkannya. Yang dikirim baris PENERIMA, bukan pemberinya —
+         | itu baris yang sedang ditatap admin saat ia memutuskan bahwa
+         | titipan ini tidak seharusnya ada di sana.
+         |
+         | POST, bukan DELETE: tidak ada yang dihapus. Barisnya tetap, dan
+         | yang terjadi pelimpahan BALIK lewat jalur yang sama.
+         */
+        Route::post('/saldo/{saldo:id}/batal-limpahan', [SaldoController::class, 'batalLimpahan']);
+
         Route::post('/destinasi', [EtalaseController::class, 'simpanDestinasi']);
         Route::match(['put', 'post'], '/destinasi/{destinasi:id}', [EtalaseController::class, 'perbaruiDestinasi']);
         Route::delete('/destinasi/{destinasi:id}', [EtalaseController::class, 'hapusDestinasi']);

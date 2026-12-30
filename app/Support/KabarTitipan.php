@@ -229,4 +229,77 @@ class KabarTitipan
             ),
         );
     }
+
+    /**
+     * Titipannya DILIMPAHKAN ke orang lain, atas izinnya.
+     *
+     * Suratnya pergi ke PEMBERI, bukan ke penerima, dan itu bukan
+     * kelalaian — ia justru intinya.
+     *
+     * Penerima tidak dirugikan apa pun oleh pelimpahan: ia mendapat uang.
+     * Yang bisa dirugikan pemberinya, kalau ternyata ia tidak pernah
+     * mengizinkan, atau mengizinkan jumlah yang lain, atau mengizinkan untuk
+     * orang yang lain. Surat ini yang memberinya kesempatan membantah SELAGI
+     * uangnya masih bisa dipulangkan — pelimpahan bisa dibatalkan selama
+     * baris penerimanya belum dipakai, dan setelah dipakai tidak bisa lagi.
+     *
+     * Alamatnya tetap diturunkan dari pesanan yang melahirkan uangnya
+     * (lihat butir 1 di docblock kelas ini), jadi ia memang alamat pemberi:
+     * baris penerima mewarisi `asal_kode` yang sama, tetapi yang dikirimi
+     * surat di sini barisnya pemberi.
+     */
+    public static function dilimpahkan(SaldoPelanggan $pemberi, SaldoPelanggan $penerima): void
+    {
+        $email = self::emailDari($pemberi->asal_kode);
+        $nominal = (int) $pemberi->dilimpahkan_nominal;
+
+        if ($email === null || $nominal <= 0) {
+            return;
+        }
+
+        $kepada = trim((string) ($pemberi->dilimpahkan_ke_nama ?? ''));
+        $kepada = $kepada !== ''
+            ? $kepada.' ('.$pemberi->dilimpahkan_ke.')'
+            : (string) $pemberi->dilimpahkan_ke;
+
+        $sisa = (int) SaldoPelanggan::query()
+            ->milik($pemberi->whatsapp)
+            ->tersedia()
+            ->sum('nominal');
+
+        $rincian = [
+            'Kode pesanan asal' => (string) $pemberi->asal_kode,
+            'Nominal dilimpahkan' => RincianBiaya::rupiah($nominal),
+            'Dilimpahkan kepada' => $kepada,
+            'Sisa titipan Anda' => RincianBiaya::rupiah($sisa),
+            'Dicatat pada' => $pemberi->dilimpahkan_pada?->translatedFormat('j F Y'),
+        ];
+
+        KirimPemberitahuan::kirim(
+            'Titipan Pelanggan Dilimpahkan',
+            (string) $pemberi->asal_kode,
+            $rincian,
+            null,
+            pelanggan: new SalinanPelanggan(
+                email: $email,
+                judul: 'Titipan Anda Dilimpahkan ke Orang Lain',
+                /*
+                 | Tenggatnya DISEBUT, dan disebut apa adanya.
+                 |
+                 | "Hubungi kami kalau keberatan" tanpa menyebut sampai kapan
+                 | membuat orang menunda — dan yang menentukan di sini bukan
+                 | hari, melainkan apakah penerimanya sudah memakai uangnya.
+                 | Sesudah terpakai tidak ada yang bisa dipulangkan, dan
+                 | peringatan yang baru dibaca setelah itu cuma membuat orang
+                 | marah kepada peringatannya.
+                 */
+                langkah: 'Kalau Anda TIDAK pernah mengizinkan ini, balas WhatsApp kami '
+                    .'sekarang juga dengan menyebut kode pesanan di atas. Selama penerimanya '
+                    .'belum memakai uang ini, pelimpahannya masih bisa kami batalkan dan '
+                    .'titipannya kembali atas nama Anda; setelah terpakai jadi pembayaran, '
+                    .'tidak bisa lagi.',
+                rincian: $rincian,
+            ),
+        );
+    }
 }

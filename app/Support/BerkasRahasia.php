@@ -34,8 +34,17 @@ class BerkasRahasia
      * Sengaja daftar putih, bukan daftar hitam: folder baru harus dipikirkan
      * dulu sebelum dinyatakan rahasia — sedangkan daftar hitam membuat folder
      * sensitif yang lupa didaftarkan diam-diam jadi publik.
+     *
+     * 'limpahan' ditambahkan 30 Des 2026 bersama fitur pelimpahan titipan,
+     * dan hampir saja terlewat. Isinya bukti izin pemilik titipan, yang
+     * dalam praktiknya TANGKAPAN LAYAR PERCAKAPAN WHATSAPP: ada nama, ada
+     * nomor, ada kalimat pribadi dua orang yang tidak pernah setuju
+     * dibacakan ke publik. Jalur PDF-nya sudah menyebut disk 'rahasia' apa
+     * adanya, tetapi jalur GAMBAR memilih disknya lewat kelas ini — jadi
+     * lupa mendaftarkannya di sini berarti justru bentuk yang paling sering
+     * dikirim admin yang terbuka bebas, lengkap dengan alamat permanen.
      */
-    public const FOLDER = ['bukti-bayar', 'jaminan', 'pengembalian'];
+    public const FOLDER = ['bukti-bayar', 'jaminan', 'pengembalian', 'limpahan'];
 
     /**
      * Berapa lama satu alamat berlaku.

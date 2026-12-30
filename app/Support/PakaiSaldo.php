@@ -311,8 +311,21 @@ class PakaiSaldo
          | Jalan yang lebih jelas — satu kueri `tersedia()` untuk sisanya,
          | satu kueri lagi tanpa pagar itu untuk riwayatnya — bekerja, tapi
          | menggandakan kueri di layar yang paling sering dibuka sepanjang
-         | hari. `tersedia()` tidak lain dari dua kolom yang null, jadi
+         | hari. `tersedia()` tidak lain dari beberapa kolom yang null, jadi
          | pagarnya bisa pindah ke dalam CASE WHEN tanpa kehilangan apa pun.
+         |
+         | DAN DI SITULAH HARGANYA, yang sudah ditagih sekali: ini SALINAN
+         | KEDUA dari aturan "titipan yang masih bisa dipakai". Begitu tabelnya
+         | mendapat akhir baru, scope-nya diperbarui dan baris ini tidak —
+         | lalu layar yang paling sering dibuka melaporkan uang yang sudah
+         | tidak ada. Persis itu yang terjadi pada pelimpahan 30 Des 2026:
+         | titipan Joko yang sudah berdiri sebagai titipan Biwi tetap
+         | dihitung sebagai milik Joko di sini, jadi lencana di daftar
+         | pesanan menjanjikan uang yang sudah berpindah.
+         |
+         | Karena itu daftar kolomnya DITURUNKAN dari satu tempat —
+         | SaldoPelanggan::KOLOM_AKHIR — bukan diketik ulang. Menambah akhir
+         | kelima nanti cukup menambahnya di sana.
          |
          | CASE WHEN, bukan fungsi kondisional milik salah satu mesin: bentuk
          | ini dimengerti MySQL (pengembangan) maupun SQLite (uji).
@@ -321,7 +334,7 @@ class PakaiSaldo
          | `terpakai` dan `dikembalikan` yang mengembalikan BOOLEAN, dan alias
          | senama akan dibaca lewat accessor itu — `(int) false` adalah 0.
          */
-        $tersedia = 'terpakai_pada IS NULL AND dikembalikan_pada IS NULL';
+        $tersedia = SaldoPelanggan::sqlTersedia();
 
         return SaldoPelanggan::query()
             ->whereIn('whatsapp', $kunci->all())
@@ -334,7 +347,13 @@ class PakaiSaldo
                 ." MAX(CASE WHEN $tersedia AND minta_kembali = 1 THEN 1 ELSE 0 END) as jml_janji,"
                 .' SUM(nominal) as jml_pernah,'
                 .' SUM(CASE WHEN terpakai_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_terpakai,'
-                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan')
+                .' SUM(CASE WHEN dikembalikan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dikembalikan,'
+                // Dilimpahkan BUKAN terpakai dan BUKAN dikembalikan: uangnya
+                // tidak jadi pembayaran pesanan siapa pun dan tidak keluar
+                // rekening — ia berdiri sebagai titipan orang lain. Tanpa
+                // kolom ini "pernah masuk" tidak sama dengan jumlah ketiga
+                // akhirnya, dan selisihnya terbaca sebagai uang yang hilang.
+                .' SUM(CASE WHEN dilimpahkan_pada IS NOT NULL THEN nominal ELSE 0 END) as jml_dilimpahkan')
             ->groupBy('whatsapp')
             ->get()
             ->mapWithKeys(fn ($baris) => [
@@ -371,6 +390,8 @@ class PakaiSaldo
                     'terpakai_teks' => RincianBiaya::rupiah((int) $baris->jml_terpakai),
                     'dikembalikan' => (int) $baris->jml_dikembalikan,
                     'dikembalikan_teks' => RincianBiaya::rupiah((int) $baris->jml_dikembalikan),
+                    'dilimpahkan' => (int) $baris->jml_dilimpahkan,
+                    'dilimpahkan_teks' => RincianBiaya::rupiah((int) $baris->jml_dilimpahkan),
                 ],
             ])
             ->all();
