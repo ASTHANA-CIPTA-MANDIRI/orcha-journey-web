@@ -175,6 +175,9 @@ test('pesan yang sudah dibaca tidak terhitung di perhatian', function () {
         'lama' => 0,
         'belum_dibalas' => 2,
         'arsip' => 0,
+
+        // Dua pesan yang sama keperluannya, dan keduanya belum dibalas.
+        'per_keperluan' => ['open_trip' => 2],
     ]);
 });
 

@@ -298,3 +298,60 @@ test('saringan belum dibalas berdiri sendiri dari belum dibaca', function () {
         ->and($hasil['meta']['belum_dibalas'])->toBe(2)
         ->and($hasil['meta']['belum_dibaca'])->toBe(1);
 });
+
+test('alamat ip hanya ikut di detail, tidak di daftar', function () {
+    /*
+     | Dua hal sekaligus, dan keduanya lahir dari pertanyaan yang sama —
+     | "ini orang atau robot".
+     |
+     | ADA di detail: tanpa IP, kiriman sampah yang lolos honeypot hanya bisa
+     | ditebak dari gaya tulisannya, dan tebakan itu kadang mengarsipkan pesan
+     | sungguhan yang kebetulan pendek.
+     |
+     | TIDAK ADA di daftar: ia tidak pernah dibaca sekilas, dan ikut di
+     | sepuluh baris sekaligus berarti menyebarkan keterangan pribadi lebih
+     | luas daripada perlunya. Kalau suatu saat ada yang menaikkannya ke
+     | larik dasar "supaya seragam", uji ini yang memberi tahu.
+     */
+    $pesan = pesanTindak(['ip' => '203.0.113.9']);
+
+    $satu = $this->getJson("/api/v1/pesan/{$pesan->id}", kepalaTindak())
+        ->assertOk()->json('data');
+
+    expect($satu['ip'])->toBe('203.0.113.9');
+
+    $daftar = $this->getJson('/api/v1/pesan', kepalaTindak())
+        ->assertOk()->json('data');
+
+    expect($daftar)->toHaveCount(1);
+    $this->assertArrayNotHasKey('ip', $daftar[0]);
+});
+
+test('ringkasan menyebut berapa yang menumpuk per keperluan', function () {
+    /*
+     | Saringan keperluan di lemon berupa daftar pilihan, dan daftar pilihan
+     | tidak pernah memberi tahu MANA yang sedang menumpuk: admin membukanya
+     | satu per satu untuk menemukan enam dari tujuh kosong.
+     |
+     | Yang dihitung hanya yang BELUM DIBALAS dan belum diarsip. Angka yang
+     | memuat pesan selesai akan menyuruh admin membuka keperluan yang
+     | sebenarnya sudah beres — dan sesudah dua kali begitu, angkanya berhenti
+     | dipakai.
+     */
+    pesanTindak(['keperluan' => 'open_trip']);
+    pesanTindak(['keperluan' => 'open_trip']);
+    pesanTindak(['keperluan' => 'sewa_kendaraan']);
+
+    // Sudah dibalas: tidak lagi menumpuk.
+    $beres = pesanTindak(['keperluan' => 'open_trip']);
+    $this->patchJson("/api/v1/pesan/{$beres->id}/dibalas", [], kepalaTindak())->assertOk();
+
+    // Diarsip: tidak lagi menumpuk.
+    $arsip = pesanTindak(['keperluan' => 'study_tour']);
+    $this->patchJson("/api/v1/pesan/{$arsip->id}/arsip", [], kepalaTindak())->assertOk();
+
+    $ringkas = $this->getJson('/api/v1/pesan/perhatian', kepalaTindak())
+        ->assertOk()->json('data.per_keperluan');
+
+    expect($ringkas)->toBe(['open_trip' => 2, 'sewa_kendaraan' => 1]);
+});

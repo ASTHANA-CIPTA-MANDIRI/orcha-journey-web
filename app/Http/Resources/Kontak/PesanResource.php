@@ -74,6 +74,20 @@ class PesanResource extends JsonResource
         }
 
         return $dasar + [
+            /*
+             | Alamat IP pengirim — HANYA di detail, tidak di daftar.
+             |
+             | Pertanyaannya nyata: "ini orang atau robot". Kiriman sampah
+             | datang berkelompok dari IP yang sama dalam hitungan menit, dan
+             | tanpa angka ini admin menebaknya dari gaya tulisan — lalu
+             | mengarsipkan pesan sungguhan yang kebetulan pendek.
+             |
+             | Tidak ikut di daftar dengan sengaja: ia tidak pernah dibaca
+             | sekilas, dan menyebarkannya ke sepuluh baris sekaligus berarti
+             | menyebarkan keterangan pribadi lebih luas daripada perlunya.
+             */
+            'ip' => $this->ip,
+
             // Pertanyaan pertama admin saat membuka pesan: orang ini calon
             // pelanggan, atau pemesan yang sedang menanyakan pesanannya?
             // Jawabannya menentukan seluruh nada balasan, dan selama ini

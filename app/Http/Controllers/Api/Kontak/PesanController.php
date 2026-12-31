@@ -307,6 +307,25 @@ class PesanController extends ApiController
             'lama' => $lama,
             'belum_dibalas' => PesanKontak::aktif()->belumDibalas()->count(),
             'arsip' => PesanKontak::terarsip()->count(),
+
+            /*
+             | Berapa yang menumpuk per keperluan.
+             |
+             | Saringan keperluan di lemon berupa daftar pilihan, dan daftar
+             | pilihan tidak pernah memberi tahu MANA yang sedang menumpuk:
+             | admin membukanya satu per satu untuk menemukan bahwa enam dari
+             | tujuh kosong. Angkanya menjawab itu sebelum satu pun dipilih.
+             |
+             | Dihitung dari yang BELUM DIBALAS dan belum diarsip — yang
+             | ditanyakan "mana yang masih harus dikerjakan", bukan "berapa
+             | pesan yang pernah masuk". Satu query bergrup, bukan tujuh.
+             */
+            'per_keperluan' => PesanKontak::aktif()->belumDibalas()
+                ->selectRaw('keperluan, count(*) as jumlah')
+                ->groupBy('keperluan')
+                ->pluck('jumlah', 'keperluan')
+                ->map(fn ($jumlah) => (int) $jumlah)
+                ->all(),
         ];
     }
 }
