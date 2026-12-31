@@ -150,11 +150,17 @@ class PembatalanController extends ApiController
             return (int) ($perkiraan['kembali'] ?? 0);
         });
 
+        /*
+         | whereDate, bukan whereBetween dengan toDateString(). Kolomnya
+         | bertipe waktu, jadi nilai tersimpan "2026-12-31 00:00:00"
+         | dibandingkan sebagai teks dengan batas atas "2026-12-31" dan
+         | terbaca LEBIH BESAR — pengembalian yang dikirim pada hari
+         | TERAKHIR tiap bulan tidak pernah ikut terhitung. Ketahuan tanggal
+         | 31: angka "dikirim bulan ini" nol padahal uangnya sudah berangkat.
+         */
         $bulanIni = Pembatalan::whereNotNull('dikembalikan_pada')
-            ->whereBetween('dikembalikan_pada', [
-                now()->startOfMonth()->toDateString(),
-                now()->endOfMonth()->toDateString(),
-            ])
+            ->whereDate('dikembalikan_pada', '>=', now()->startOfMonth()->toDateString())
+            ->whereDate('dikembalikan_pada', '<=', now()->endOfMonth()->toDateString())
             ->get(['nominal_dikembalikan']);
 
         return response()->json(['data' => [

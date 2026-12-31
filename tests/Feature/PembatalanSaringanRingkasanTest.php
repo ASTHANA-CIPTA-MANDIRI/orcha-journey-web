@@ -127,7 +127,13 @@ test('rentang tanggal menyaring menurut tanggal pengajuannya', function () {
      | sebulan padahal barisnya tetap tercatat hari ini, dan saringannya
      | terbaca rusak padahal yang rusak fikstur ujinya.
      */
-    srBatal(srTrip('open_trip')->kode)->forceFill(['created_at' => now()->subMonth()])->save();
+    /*
+     | subMonthNoOverflow, bukan subMonth(): dari tanggal 31 Desember,
+     | subMonth() meluap ke 1 Desember — masih BULAN INI — jadi fikstur yang
+     | seharusnya "bulan lalu" ikut terjaring dan saringannya terbaca rusak
+     | padahal yang rusak fikstur ujinya. Ketahuan tanggal 31.
+     */
+    srBatal(srTrip('open_trip')->kode)->forceFill(['created_at' => now()->subMonthNoOverflow()])->save();
     srBatal(srTrip('open_trip')->kode);
 
     $bulanIni = $this->withHeaders(srKepala())
