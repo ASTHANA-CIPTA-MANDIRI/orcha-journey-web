@@ -55,6 +55,24 @@ class KirimPemberitahuan
     }
 
     /**
+     * Surat untuk PELANGGAN SAJA, tanpa salinan ke kotak kantor.
+     *
+     * Ada kiriman yang memang tidak perlu diketahui kantor: kode voucher
+     * pameran dikirimkan ke ratusan pengunjung booth dalam satu hari, dan
+     * menyalin semuanya ke halo@orchajourney.com berarti mengubur
+     * pemberitahuan pendaftaran sungguhan di bawah ratusan surat yang tidak
+     * menuntut pekerjaan apa pun.
+     *
+     * Seluruh penanganan galatnya — log, jejak audit, dan janji bahwa
+     * kegagalan surat tidak pernah menggagalkan apa yang sudah dikerjakan —
+     * tetap yang sama, karena ia memakai jalur yang sama.
+     */
+    public static function kePelangganSaja(SalinanPelanggan $pelanggan, string $kode): bool
+    {
+        return self::kePelanggan($pelanggan, $kode, $pelanggan->rincian ?? [], []);
+    }
+
+    /**
      * @param  array<string, string|null>  $rincian
      * @param  array<int, string>  $lampiran
      * @param  array<string, string>  $berkasPdf

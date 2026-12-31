@@ -4,7 +4,12 @@ namespace App\Http\Controllers\Api\FindYourJourney;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\FindYourJourney\Peserta;
+use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Support\FindYourJourney\KirimVoucherFyj;
 use App\Support\FindYourJourney\KuisFindYourJourney;
+use App\Support\FindYourJourney\PaketUntukProspek;
+use App\Support\FindYourJourney\VoucherFyj;
+use App\Support\NomorTelepon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -73,10 +78,61 @@ class PesertaController extends ApiController
          | Kode voucher dibuat di peramban dan sudah dipakai sebagai
          | identitas peserta di layar hasil, jadi ia kunci alaminya.
          */
+        $ada = Peserta::where('voucher', $data['voucher'])->first();
+
+        /*
+         | VOUCHER YANG SUDAH ADA HANYA BOLEH DITIMPA OLEH ORANG YANG SAMA.
+         |
+         | Cacat nyata, dibuktikan dengan transaksi yang di-rollback: endpoint
+         | ini TERBUKA UNTUK UMUM — halamannya statis, tanpa sesi dan tanpa
+         | token CSRF — dan updateOrCreate berkunci voucher saja berarti siapa
+         | pun yang menebak satu kode bisa menulis ulang nama, nomor, dan
+         | surel pemiliknya. Balasannya pun memberi tahu kapan tebakannya
+         | kena: 201 untuk baris baru, 200 untuk yang ditimpa.
+         |
+         | Kodenya 5 huruf dari abjad 32 = ±33,5 juta kemungkinan, dan
+         | pembatas lajunya 30 per menit per IP = 43.200 tebakan sehari.
+         | Dengan puluhan peserta peluangnya kecil; dengan beberapa ribu
+         | sesudah beberapa pameran, satu tebakan kena tiap beberapa hari —
+         | dan tiap tebakan yang kena MENGHAPUS satu prospek tanpa jejak.
+         |
+         | Yang dibandingkan nomor WhatsApp-nya, karena kiriman ulang yang sah
+         | selalu membawa data yang sama: halaman menyimpan kiriman gagal ke
+         | antrean di peramban dan mencobanya lagi apa adanya. Jadi
+         | idempotensinya utuh, dan yang tertutup cuma penimpaan oleh orang
+         | lain.
+         |
+         | 409, bukan 422: ini bukan kiriman yang bentuknya salah melainkan
+         | kode yang sudah dimiliki orang lain.
+         */
+        if ($ada && NomorTelepon::angka($ada->wa) !== NomorTelepon::angka($data['wa'])) {
+            return response()->json([
+                'ok' => false,
+                'pesan' => 'Kode voucher ini sudah terpakai peserta lain. Muat ulang halaman untuk mendapat kode baru.',
+            ], 409);
+        }
+
         $peserta = Peserta::updateOrCreate(
             ['voucher' => $data['voucher']],
             $data + ['ip' => $request->ip()]
         );
+
+        /*
+         | Vouchernya dikirimkan ke surel peserta, sekali, saat barisnya baru
+         | dibuat.
+         |
+         | Selama ini surelnya dikumpulkan lalu didiamkan: satu-satunya
+         | pegangan peserta atas kodenya adalah FOTO LAYAR yang diambilnya di
+         | booth — dan foto itu hilang bersama ratusan foto lain di galerinya.
+         | Yang datang menagih potongan tanpa bisa menyebut kodenya tidak bisa
+         | dilayani siapa pun.
+         |
+         | Hanya saat `wasRecentlyCreated`: kiriman ulang dari antrean peramban
+         | tidak boleh mengirim surat kedua.
+         */
+        if ($peserta->wasRecentlyCreated) {
+            KirimVoucherFyj::kirim($peserta);
+        }
 
         return response()->json([
             'ok' => true,
@@ -109,6 +165,29 @@ class PesertaController extends ApiController
         return response()->json([
             'data' => $this->baris($peserta) + [
                 'jawaban_rinci' => $kuis->rinci($peserta->jawaban),
+
+                /*
+                 | Paket yang cocok dengan destinasi pilihannya, lengkap
+                 | dengan keberangkatan terdekat. Alasannya di
+                 | PaketUntukProspek: tanpa ini staf yang menelepon memegang
+                 | destinasi impian prospeknya dan tidak punya satu pun
+                 | tawaran di tangan.
+                 */
+                'paket_cocok' => PaketUntukProspek::untuk($peserta),
+
+                /*
+                 | Orang yang sama mengisi lebih dari sekali — di pameran
+                 | berikutnya, atau karena mengulang kuisnya di booth yang
+                 | sama. Tiap kali menghasilkan voucher baru, jadi tanpa ini
+                 | satu orang terbaca sebagai beberapa prospek dan ditelepon
+                 | beberapa kali oleh orang yang berbeda.
+                 */
+                'pengisian_lain' => $this->pengisianLain($peserta),
+
+                // Pesanan yang pernah dibuat nomor ini — jawaban atas
+                // "orang ini sudah pernah berangkat dengan kami atau belum",
+                // yang mengubah seluruh nada teleponnya.
+                'pesanan' => $this->pesanan($peserta),
             ],
         ]);
     }
@@ -126,6 +205,28 @@ class PesertaController extends ApiController
             ))
             ->when($request->string('gathering')->toString(), fn ($q, $g) => $q->where('gathering', $g))
             ->when($request->string('tipe')->toString(), fn ($q, $t) => $q->where('tipe', $t))
+            /*
+             | SARINGAN RENCANA — hilang sejak awal, dan hilangnya DIAM.
+             |
+             | Layar lemon sudah lama punya pemilih "Rencana trip" dan sudah
+             | lama mengirimkan `rencana=…`; di sini parameter itu tidak
+             | pernah dibaca, jadi daftarnya kembali utuh. Terukur: 78 baris
+             | dengan saringan, 78 baris tanpa saringan, sementara
+             | `gathering=Tidak` benar memotongnya jadi 0.
+             |
+             | Yang rugi bukan kerapian. Orang memilih "< 3 bulan", melihat
+             | SELURUH daftar, dan tidak ada apa pun di layar yang memberi
+             | tahu saringannya tidak berlaku — lalu ia menelepon menurut
+             | urutan daftar yang dikiranya sudah diprioritaskan.
+             */
+            ->when($request->string('rencana')->toString(), fn ($q, $r) => $q->where('rencana', $r))
+
+            // Satu pameran = satu rentang tanggal. Tanpa ini "peserta pameran
+            // 12–14 Des" tidak bisa dijawab, padahal itulah satuan kerjanya.
+            ->diisiAntara($request->string('dari')->toString() ?: null, $request->string('sampai')->toString() ?: null)
+
+            ->when($request->boolean('belum_dihubungi'), fn ($q) => $q->belumDihubungi())
+            ->when($request->boolean('jadi_pesanan'), fn ($q) => $q->jadiPesanan())
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -149,6 +250,23 @@ class PesertaController extends ApiController
                 'total_peserta' => Peserta::count(),
                 'prospek_gathering' => Peserta::where('gathering', 'Ya, sedang direncanakan')->count(),
                 'trip_dekat' => Peserta::where('rencana', '< 3 bulan')->count(),
+
+                /*
+                 | Dua angka yang menjawab pertanyaan paling mahal: berapa
+                 | yang belum disentuh siapa pun, dan berapa yang akhirnya
+                 | memesan. Yang kedua satu-satunya angka yang menilai apakah
+                 | boothnya layak diulang — dan sampai hari ini tidak ada
+                 | satu pun cara menghitungnya.
+                 */
+                'belum_dihubungi' => Peserta::belumDihubungi()->count(),
+                'jadi_pesanan' => Peserta::jadiPesanan()->count(),
+
+                // Keadaan voucher: dipakai berapa, dan nilainya sudah
+                // ditetapkan atau belum. Nol yang berarti "belum ditetapkan"
+                // harus bisa dibedakan dari nol rupiah.
+                'voucher_dipakai' => Peserta::whereNotNull('voucher_dipakai_pada')->count(),
+                'voucher_potongan' => VoucherFyj::potongan(),
+                'voucher_aktif' => (bool) config('orcha.voucher_fyj.aktif', true),
             ],
         );
     }
@@ -184,6 +302,145 @@ class PesertaController extends ApiController
             'alternatif' => $p->alternatif ?? [],
             'diisi_pada' => optional($p->diisi_pada)->toIso8601String(),
             'dibuat_pada' => $p->created_at?->toIso8601String(),
+
+            // ===== Tindak lanjut =====
+            'dihubungi_pada' => optional($p->dihubungi_pada)->toIso8601String(),
+            'dihubungi_oleh' => $p->dihubungi_oleh,
+            'catatan' => $p->catatan,
+
+            // ===== Voucher =====
+            'voucher_dipakai_pada' => optional($p->voucher_dipakai_pada)->toIso8601String(),
+            'voucher_kode_pendaftaran' => $p->voucher_kode_pendaftaran,
+            'voucher_berlaku' => $p->voucher_berlaku,
+            'voucher_sebab' => $p->voucher_sebab,
+
+            // ===== Jadi pesanan =====
+            'pesanan_pada' => optional($p->pesanan_pada)->toIso8601String(),
+            'pesanan_kode' => $p->pesanan_kode,
         ];
+    }
+
+    /**
+     * Mencatat bahwa orangnya sudah ditelepon — atau membatalkannya.
+     *
+     * Bentuknya SAKLAR, bukan tombol sekali jalan: yang paling sering
+     * terjadi sesudah salah tekan adalah ingin membatalkannya, dan tanpa
+     * jalan pulang orang itu akan meninggalkan tanda yang salah daripada
+     * memanggil admin basis data.
+     *
+     * Namanya diambil dari kepala X-Orcha-Admin yang sudah dikirim lemon di
+     * setiap permintaan berkunci — bukan dari badan permintaan. Nama yang
+     * dikirim pemanggil adalah nama yang bisa dikarang pemanggil, dan kolom
+     * "siapa yang menelepon" yang bisa dikarang tidak menjawab apa pun.
+     */
+    public function dihubungi(string $voucher, Request $request): JsonResponse
+    {
+        $peserta = Peserta::where('voucher', $voucher)->firstOrFail();
+
+        $nyala = $request->boolean('nyala', true);
+
+        $peserta->forceFill([
+            'dihubungi_pada' => $nyala ? now() : null,
+            'dihubungi_oleh' => $nyala ? ($request->header('X-Orcha-Admin') ?: null) : null,
+        ])->save();
+
+        return response()->json(['data' => $this->baris($peserta->fresh())]);
+    }
+
+    /**
+     * Catatan bebas tentang prospek ini.
+     *
+     * Kosong BOLEH, dan itu bukan kelalaian: menghapus catatan yang sudah
+     * tidak berlaku adalah pekerjaan yang sah, dan memaksa isinya terisi
+     * membuat orang mengetik titik.
+     */
+    public function catatan(string $voucher, Request $request): JsonResponse
+    {
+        $peserta = Peserta::where('voucher', $voucher)->firstOrFail();
+
+        $data = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $peserta->update(['catatan' => blank($data['catatan'] ?? null) ? null : $data['catatan']]);
+
+        return response()->json(['data' => $this->baris($peserta->fresh())]);
+    }
+
+    /**
+     * Memeriksa satu kode voucher, tanpa memakainya.
+     *
+     * Dipakai layar pendaftaran di lemon supaya staf bisa menjawab "kodenya
+     * berlaku atau tidak" SEBELUM mengisi borang sampai habis. Kode yang
+     * baru ditolak di langkah terakhir berarti borang yang sudah diisi penuh
+     * harus diulang — dan yang mengulang di depan pelanggan yang menunggu
+     * biasanya memilih melewatkan potongannya saja.
+     */
+    public function voucher(string $kode): JsonResponse
+    {
+        $periksa = VoucherFyj::periksa($kode);
+
+        return response()->json(['data' => [
+            'sah' => $periksa['sah'],
+            'sebab' => $periksa['sebab'],
+            'potongan' => VoucherFyj::potongan(),
+            'bernilai' => VoucherFyj::bernilai(),
+            'peserta' => $periksa['peserta'] ? [
+                'voucher' => $periksa['peserta']->voucher,
+                'nama' => $periksa['peserta']->nama,
+                'wa' => $periksa['peserta']->wa,
+                'email' => $periksa['peserta']->email,
+            ] : null,
+        ]]);
+    }
+
+    /**
+     * Pengisian LAIN oleh nomor yang sama, terbaru lebih dulu.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function pengisianLain(Peserta $peserta): array
+    {
+        if (blank($peserta->wa)) {
+            return [];
+        }
+
+        return Peserta::where('wa', $peserta->wa)
+            ->whereKeyNot($peserta->getKey())
+            ->latest('id')
+            ->limit(10)
+            ->get(['voucher', 'tipe', 'wilayah', 'diisi_pada', 'created_at'])
+            ->map(fn (Peserta $p) => [
+                'voucher' => $p->voucher,
+                'tipe' => $p->tipe,
+                'wilayah' => $p->wilayah,
+                'diisi_pada' => optional($p->diisi_pada ?? $p->created_at)->toIso8601String(),
+            ])
+            ->all();
+    }
+
+    /**
+     * Pesanan yang pernah dibuat nomor ini.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function pesanan(Peserta $peserta): array
+    {
+        if (blank($peserta->wa)) {
+            return [];
+        }
+
+        return PendaftaranOpenTrip::where('whatsapp', NomorTelepon::angka($peserta->wa))
+            ->latest('id')
+            ->limit(10)
+            ->get(['kode', 'nama_paket', 'tanggal_berangkat', 'status', 'created_at'])
+            ->map(fn (PendaftaranOpenTrip $d) => [
+                'kode' => $d->kode,
+                'paket' => $d->nama_paket,
+                'berangkat' => optional($d->tanggal_berangkat)->toDateString(),
+                'status' => $d->status,
+                'dibuat_pada' => $d->created_at?->toIso8601String(),
+            ])
+            ->all();
     }
 }

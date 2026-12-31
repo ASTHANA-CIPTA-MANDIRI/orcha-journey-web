@@ -96,6 +96,28 @@ Route::prefix('v1')
         Route::get('/find-your-journey/peserta/{voucher}', [PesertaController::class, 'tampil'])
             ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
 
+        /* ---------------- FIND YOUR JOURNEY (tindak lanjut) ----------------
+         |
+         | Dua-duanya MENULIS, dan dua-duanya di jalur berkunci — berbeda dari
+         | simpan() yang memang harus terbuka untuk halaman statis di booth.
+         | Yang boleh menandai "sudah dihubungi" staf kami, bukan pengunjung.
+         */
+        Route::post('/find-your-journey/peserta/{voucher}/dihubungi', [PesertaController::class, 'dihubungi'])
+            ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
+        Route::patch('/find-your-journey/peserta/{voucher}/catatan', [PesertaController::class, 'catatan'])
+            ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
+
+        /*
+         | Memeriksa voucher tanpa memakainya.
+         |
+         | Berkunci, bukan terbuka: kalau siapa pun bisa menanyakan "kode ini
+         | sah atau tidak", penebak kode punya alat uji yang rapi dan tanpa
+         | batas — dan setiap kode yang terjawab "sah" bisa langsung ditukar
+         | di loket oleh orang yang bukan pemiliknya.
+         */
+        Route::get('/find-your-journey/voucher/{kode}', [PesertaController::class, 'voucher'])
+            ->where('kode', 'ORCHA-[A-Za-z0-9]{3,16}');
+
         /* ------------------------------- UMUM ------------------------------- */
         Route::get('/ping', [MetaController::class, 'ping']);
         Route::get('/menu', [MetaController::class, 'menu']);

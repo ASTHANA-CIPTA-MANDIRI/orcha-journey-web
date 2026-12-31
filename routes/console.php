@@ -64,6 +64,13 @@ $jadwalkan('orcha:lepas-kursi')->everyFiveMinutes()->withoutOverlapping(5);
 */
 $jadwalkan('orcha:bersihkan-antrean')->dailyAt('02:30')->withoutOverlapping(60);
 
+/*
+ | Alamat IP peserta Find Your Journey dikosongkan sesudah lewat umurnya.
+ | Barisnya TETAP — prospek pameran justru makin berguna seiring waktu; yang
+ | tidak berguna lagi sesudah beberapa minggu alamat pengirimnya.
+ */
+$jadwalkan('orcha:bersihkan-fyj')->dailyAt('02:40')->withoutOverlapping(60);
+
 // Pengingat pelunasan, angsuran, dan briefing keberangkatan.
 $jadwalkan('orcha:pengingat')->dailyAt('08:00')->withoutOverlapping(60);
 

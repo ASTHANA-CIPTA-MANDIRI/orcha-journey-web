@@ -1048,6 +1048,49 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Voucher Find Your Journey
+    |--------------------------------------------------------------------------
+    |
+    | Kode yang dibawa pulang pengunjung booth sesudah mengisi kuis. Halaman
+    | kuisnya menjanjikan "Diskon spesial pameran" dan mencetak kode
+    | ORCHA-xxxxx di layar hasil yang difoto peserta.
+    |
+    | POTONGANNYA BAWAANNYA NOL, DAN ITU DISENGAJA.
+    |
+    | Angkanya keputusan pemilik, bukan keputusan kode. Mesinnya lengkap —
+    | kodenya diperiksa, dipakai sekali, kedaluwarsa, dan tercatat siapa yang
+    | memakainya — tetapi selama angka di bawah masih nol, tidak ada satu
+    | rupiah pun yang berpindah. Mengisi angka karangan di sini berarti
+    | memotong tagihan sungguhan dengan nilai yang tidak pernah diputuskan
+    | siapa pun.
+    |
+    | Sampai angkanya diisi, layar admin menyebutkan apa adanya bahwa
+    | vouchernya belum bernilai — bukan menampilkan "Rp 0" seolah itu
+    | potongannya.
+    |
+    | berlaku_hari: voucher pameran memang berumur pendek. Yang tidak
+    | kedaluwarsa akan muncul lagi dua tahun kemudian, saat harga paketnya
+    | sudah berubah dan tidak ada seorang pun yang ingat pameran itu.
+    */
+    'voucher_fyj' => [
+        'aktif' => env('ORCHA_VOUCHER_FYJ_AKTIF', true),
+        'potongan' => (int) env('ORCHA_VOUCHER_FYJ_POTONGAN', 0),
+        'berlaku_hari' => (int) env('ORCHA_VOUCHER_FYJ_BERLAKU_HARI', 90),
+
+        /*
+         | Berapa lama alamat IP peserta disimpan.
+         |
+         | IP dicatat untuk menelusuri penyalahgunaan pembatas laju di
+         | endpoint publiknya — bukan untuk dibaca staf penjualan, dan tidak
+         | ada satu pun pekerjaan di layar admin yang membutuhkannya. Sesudah
+         | lewat, ia dikosongkan oleh `orcha:bersihkan-fyj`; barisnya TETAP,
+         | yang hilang cuma alamatnya.
+         */
+        'simpan_ip_hari' => (int) env('ORCHA_VOUCHER_FYJ_SIMPAN_IP_HARI', 90),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cadangan basis data ke Google Drive
     |--------------------------------------------------------------------------
     |

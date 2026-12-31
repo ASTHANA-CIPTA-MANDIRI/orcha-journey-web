@@ -5,6 +5,8 @@ namespace App\Models\OpenTrip;
 use App\Exceptions\KodePesananTidakBolehBerubah;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
+use App\Support\FindYourJourney\TandaiProspekFyj;
+use App\Support\FindYourJourney\VoucherFyj;
 use App\Support\KeluarkanDariDaftarTunggu;
 use App\Support\KodePesanan;
 use App\Support\RincianBiaya;
@@ -48,7 +50,16 @@ class PendaftaranOpenTrip extends Model
         'potongan_rujukan',
         'imbalan_rujukan',
         'imbalan_dibayar_pada',
+        'voucher_fyj',
     ];
+
+    /*
+     | `potongan_voucher` SENGAJA tidak fillable — sama seperti
+     | potongan_rujukan dan potongan_promo. Nilainya dibekukan oleh kait
+     | `creating` di bawah dari config, bukan diterima dari kiriman: medan
+     | potongan yang bisa dikirim pemanggil adalah medan yang suatu hari
+     | dikirim bernilai seratus juta.
+     */
 
     protected $casts = [
         'tanggal_berangkat' => 'date',
@@ -65,6 +76,7 @@ class PendaftaranOpenTrip extends Model
         'pengingat_pelunasan_pada' => 'datetime',
         'briefing_pada' => 'datetime',
         'potongan_rujukan' => 'integer',
+        'potongan_voucher' => 'integer',
         'imbalan_rujukan' => 'integer',
         'imbalan_dibayar_pada' => 'datetime',
     ];
@@ -118,6 +130,21 @@ class PendaftaranOpenTrip extends Model
          | lagi. Alasan lengkapnya di KeluarkanDariDaftarTunggu.
          */
         static::created(fn (self $pendaftaran) => KeluarkanDariDaftarTunggu::karenaMendaftar($pendaftaran));
+
+        /*
+         | Voucher pameran ditandai terpakai, dan pesertanya ditandai jadi
+         | pesanan. DUA hal, bukan satu, dan keduanya memang terpisah:
+         |
+         |   - vouchernya dipakai oleh PENDAFTARAN INI, siapa pun pembawanya;
+         |   - prospeknya jadi pesanan karena NOMORNYA cocok, dipakai voucher
+         |     atau tidak.
+         |
+         | Menggabungkannya akan melaporkan konversi booth yang terlalu kecil
+         | — orang yang lupa membawa kodenya tidak terhitung — dan angka yang
+         | terlalu kecil di sini berarti pameran berikutnya dibatalkan.
+         */
+        static::created(fn (self $pendaftaran) => VoucherFyj::tandaiDipakai($pendaftaran));
+        static::created(fn (self $pendaftaran) => TandaiProspekFyj::karenaMendaftar($pendaftaran));
 
         static::saved(function (self $pendaftaran) {
             $segar = $pendaftaran->omzet;
@@ -273,6 +300,38 @@ class PendaftaranOpenTrip extends Model
              */
             $pendaftaran->potongan_rujukan ??= Rujukan::potongan();
             $pendaftaran->imbalan_rujukan ??= Rujukan::imbalan();
+        });
+
+        /*
+         | Voucher pameran diperiksa DI SINI, sekali, saat pendaftarannya
+         | disimpan — persis seperti kode rujukan di atas.
+         |
+         | Kait TERSENDIRI, bukan disisipkan ke kait rujukan: keduanya boleh
+         | dipakai bersamaan dalam satu pendaftaran, dan menumpuknya di satu
+         | blok membuat `return` milik rujukan yang ditolak ikut melewati
+         | pemeriksaan voucher. Itu cacat yang tidak menimbulkan galat apa
+         | pun — potongannya cuma hilang, pada pendaftaran yang kebetulan
+         | memakai kode rujukan yang salah ketik.
+         |
+         | Kode yang ditolak DIBUANG, bukan disimpan dengan potongan nol.
+         | Menyimpannya berarti laporan pemakaian voucher memuat kode yang
+         | tidak pernah sah.
+         */
+        static::creating(function (self $pendaftaran) {
+            $periksa = VoucherFyj::periksa($pendaftaran->voucher_fyj);
+
+            if (! $periksa['sah']) {
+                $pendaftaran->voucher_fyj = null;
+                $pendaftaran->potongan_voucher = 0;
+
+                return;
+            }
+
+            // Bentuknya diseragamkan ke yang tersimpan: pendaftar mengetik
+            // "orcha-7kq4mp" dan laporan mengelompokkannya terpisah dari
+            // "ORCHA-7KQ4MP" kalau tidak diseragamkan.
+            $pendaftaran->voucher_fyj = $periksa['peserta']->voucher;
+            $pendaftaran->potongan_voucher ??= VoucherFyj::potongan();
         });
     }
 
@@ -650,7 +709,15 @@ class PendaftaranOpenTrip extends Model
          */
         return max(0, $penuh
             - (int) ($this->potongan_promo ?? 0)
-            - (int) ($this->potongan_rujukan ?? 0));
+            - (int) ($this->potongan_rujukan ?? 0)
+            /*
+             | Voucher pameran ikut dikurangkan, dengan alasan yang sama
+             | persis: uang yang tidak pernah masuk tidak boleh tercatat
+             | sebagai omzet. Bawaannya nol selama pemilik belum menetapkan
+             | nilainya, jadi baris ini tidak mengubah satu pun tagihan yang
+             | sudah ada sampai angka itu diisi.
+             */
+            - (int) ($this->potongan_voucher ?? 0));
     }
 
     /**
