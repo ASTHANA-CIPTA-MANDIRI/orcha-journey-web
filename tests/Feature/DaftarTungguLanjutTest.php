@@ -509,3 +509,57 @@ test('percobaan tidak menghapus apa pun', function () {
 
     expect(DaftarTunggu::find($antre->id))->not->toBeNull();
 });
+
+/* ================= 8. Nomor antrean per trip, bukan per halaman ========== */
+
+test('nomor antrean dihitung per trip dan tidak berubah oleh halaman', function () {
+    /*
+     | Yang ditanyakan orang yang menelepon adalah "saya nomor berapa", dan
+     | jawabannya harus sama berapa pun halaman yang sedang dibuka admin.
+     | Nomor urut baris di layar menjawab pertanyaan lain — "yang keberapa di
+     | halaman ini" — yang tidak pernah ditanyakan siapa pun.
+     |
+     | Dibuktikan dengan urutan daftar yang SENGAJA berbeda dari urutan
+     | antrean: yang sudah dikabari turun ke bawah, tetapi nomor antreannya
+     | tidak ikut turun.
+     */
+    $paket = dtlPaket();
+
+    $pertama = dtlAntre($paket, ['nama' => 'Antre Pertama']);
+    $pertama->forceFill(['created_at' => now()->subDays(10)])->save();
+
+    $kedua = dtlAntre($paket, ['nama' => 'Antre Kedua']);
+    $kedua->forceFill(['created_at' => now()->subDays(5)])->save();
+
+    // Yang pertama sudah dikabari, jadi ia justru tampil PALING BAWAH.
+    $pertama->update(['dikabari_pada' => now()]);
+
+    $data = collect($this->withHeaders(dtlKepala())
+        ->getJson('/api/v1/daftar-tunggu')->assertOk()->json('data'));
+
+    expect($data->firstWhere('nama', 'Antre Pertama')['antrean_ke'])->toBe(1);
+    expect($data->firstWhere('nama', 'Antre Kedua')['antrean_ke'])->toBe(2);
+    expect($data->firstWhere('nama', 'Antre Kedua')['antrean_dari'])->toBe(2);
+
+    // Dan antrean trip LAIN tidak ikut dihitung: nomornya mulai dari satu lagi.
+    $lain = dtlPaket('Trip Lain');
+    dtlAntre($lain, ['nama' => 'Sendirian']);
+
+    $data2 = collect($this->withHeaders(dtlKepala())
+        ->getJson('/api/v1/daftar-tunggu?cari=Sendirian')->assertOk()->json('data'));
+
+    expect($data2->first()['antrean_ke'])->toBe(1);
+    expect($data2->first()['antrean_dari'])->toBe(1);
+});
+
+test('uuid paketnya ikut dikirim', function () {
+    // Tanpa itu tombol "daftarkan orang ini" di lemon cuma bisa mengantar ke
+    // daftar paket, dan admin mencari tripnya lagi dengan tangan.
+    $paket = dtlPaket();
+    dtlAntre($paket);
+
+    $data = $this->withHeaders(dtlKepala())
+        ->getJson('/api/v1/daftar-tunggu')->assertOk()->json('data.0');
+
+    expect($data['paket_uuid'])->toBe($paket->uuid);
+});

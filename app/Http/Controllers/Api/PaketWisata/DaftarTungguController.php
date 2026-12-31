@@ -211,6 +211,28 @@ class DaftarTungguController extends ApiController
          | langsung terasa di layar admin, dan tidak ada galat yang
          | menunjukkannya.
          */
+        /*
+         | Nomor antrean per TRIP: "ke-3 dari 12 yang menunggu Bromo".
+         |
+         | Tidak bisa dihitung di lemon. Daftarnya berhalaman dan bisa
+         | disaring, jadi nomor urut baris di layar menjawab "yang keberapa di
+         | halaman ini" — pertanyaan yang tidak pernah ditanyakan siapa pun.
+         | Yang ditanyakan orang yang menelepon justru "saya nomor berapa", dan
+         | jawabannya harus sama berapa pun halaman yang sedang dibuka.
+         |
+         | Satu kueri untuk seluruh paket yang muncul di halaman ini, bukan
+         | satu kueri per baris.
+         */
+        $paketDiHalaman = collect($daftar->items())->pluck('travel_package_id')->filter()->unique();
+
+        $urutan = DaftarTunggu::query()
+            ->whereIn('travel_package_id', $paketDiHalaman)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get(['id', 'travel_package_id'])
+            ->groupBy('travel_package_id')
+            ->map(fn ($baris) => $baris->pluck('id')->values()->all());
+
         return $this->halamanDipeta(
             $daftar,
             fn () => collect($daftar->items())->map(fn (DaftarTunggu $a) => [
@@ -221,6 +243,14 @@ class DaftarTungguController extends ApiController
                 'jumlah_peserta' => $a->jumlah_peserta,
                 'paket' => $a->paket?->name,
                 'paket_id' => $a->travel_package_id,
+                // Dipakai lemon untuk menautkan ke borang pendaftaran trip
+                // ini — tanpa uuid-nya, "daftarkan orang ini" cuma bisa
+                // mengantar ke daftar paket dan admin mencarinya lagi.
+                'paket_uuid' => $a->paket?->uuid,
+                'antrean_ke' => ($urutan[$a->travel_package_id] ?? null)
+                    ? (array_search($a->id, $urutan[$a->travel_package_id], true) + 1)
+                    : null,
+                'antrean_dari' => count($urutan[$a->travel_package_id] ?? []) ?: null,
                 'menunggu_sejak' => $a->created_at?->toIso8601String(),
                 'dikabari_pada' => $a->dikabari_pada?->toIso8601String(),
                 'dihubungi_pada' => $a->dihubungi_pada?->toIso8601String(),
