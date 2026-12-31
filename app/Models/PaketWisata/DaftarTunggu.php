@@ -20,8 +20,8 @@ class DaftarTunggu extends Model
 
     protected $fillable = [
         'travel_package_id', 'nama', 'whatsapp', 'email', 'jumlah_peserta',
-        'dikabari_pada', 'dihubungi_pada', 'dihubungi_oleh',
-        'keberangkatan_id', 'ditawarkan_pada', 'ditahan_sampai',
+        'dikabari_pada', 'dihubungi_pada', 'dihubungi_oleh', 'catatan',
+        'keberangkatan_id', 'keberangkatan_diminati_id', 'ditawarkan_pada', 'ditahan_sampai',
     ];
 
     protected $casts = [
@@ -72,9 +72,37 @@ class DaftarTunggu extends Model
         return 'lewat';
     }
 
+    /** Rombongan yang kursinya sedang DITAHAN untuk orang ini. */
     public function keberangkatan(): BelongsTo
     {
         return $this->belongsTo(Keberangkatan::class, 'keberangkatan_id');
+    }
+
+    /**
+     * Rombongan yang DIMINTA orangnya sendiri saat mendaftar antre.
+     *
+     * Berbeda dengan keberangkatan() di atas: yang itu tawaran admin, yang
+     * ini keinginan orangnya. Boleh kosong — "tanggal mana saja" jawaban yang
+     * sah, dan itulah bawaan antrean lama yang sudah terlanjur ada.
+     */
+    public function diminati(): BelongsTo
+    {
+        return $this->belongsTo(Keberangkatan::class, 'keberangkatan_diminati_id');
+    }
+
+    /**
+     * Antrean untuk satu rombongan tertentu.
+     *
+     * Yang tidak menyebut tanggal IKUT, karena "tanggal mana saja" memang
+     * berarti tanggal ini juga. Tanpa cabang itu, seluruh antrean lama —
+     * yang semuanya tanpa tanggal, karena borangnya belum pernah
+     * menanyakannya — hilang dari setiap kabar kursi terbuka.
+     */
+    public function scopeUntukRombongan($query, int $keberangkatanId)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereNull('keberangkatan_diminati_id')
+            ->orWhere('keberangkatan_diminati_id', $keberangkatanId));
     }
 
     public function scopeBelumDikabari($query)

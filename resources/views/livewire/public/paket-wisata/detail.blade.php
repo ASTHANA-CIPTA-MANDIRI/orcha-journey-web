@@ -2,6 +2,7 @@
 
 use App\Models\PaketWisata\TravelPackage;
 use App\Support\Seo;
+use Illuminate\Validation\Rule;
 use App\Support\NomorTelepon;
 use App\Models\PaketWisata\DaftarTunggu;
 use Illuminate\View\View;
@@ -109,6 +110,34 @@ new #[Layout('components.layouts.guest')] class extends Component
 
     public string $tungguWa = '';
 
+    /*
+     | Surel OPSIONAL, dan itu bukan basa-basi: ia satu-satunya jalan kami
+     | mengabari orang ini tanpa seseorang mengangkat telepon.
+     |
+     | Sampai 31 Des 2026 borang ini tidak pernah menanyakannya sama sekali,
+     | sementara kolomnya SUDAH ada, pelepas kursi otomatis SUDAH menyiapkan
+     | suratnya, dan layar admin SUDAH berkata "mereka dikabari otomatis".
+     | Tidak ada satu pun yang salah di ketiganya; yang tidak ada cuma
+     | alamatnya. Akibatnya nol surat terkirim sejak fitur ini hidup, dan
+     | seluruh antrean jatuh ke tumpukan "perlu ditelepon".
+     |
+     | Tetap opsional. Yang antre sedang kecewa karena kursinya habis, dan
+     | medan wajib tambahan pada saat itu mengurangi orang yang mengisinya —
+     | sedangkan tanpa nomor WhatsApp pun kami masih bisa menghubunginya.
+     */
+    public string $tungguEmail = '';
+
+    /*
+     | Tanggal yang DIMINTA orangnya. Boleh kosong: "tanggal mana saja"
+     | jawaban yang sah, dan itu pula bawaannya.
+     |
+     | Antreannya selama ini per PAKET. Paket dengan enam tanggal menampung
+     | satu antrean campur, jadi orang yang cuma bisa Februari ikut dikabari
+     | untuk kursi Januari — lalu menolak, dan kursinya menganggur satu
+     | putaran.
+     */
+    public string $tungguTanggal = '';
+
     public $tungguJumlah = 1;
 
     public bool $tungguTerkirim = false;
@@ -128,10 +157,26 @@ new #[Layout('components.layouts.guest')] class extends Component
             'tungguWa' => ['required', 'string', 'max:25', fn ($a, $n, $gagal) => NomorTelepon::sah($n)
                 ? null
                 : $gagal(__('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.'))],
+            'tungguEmail' => 'nullable|email|max:150',
+            /*
+             | Tanggalnya harus milik paket INI.
+             |
+             | Nilainya datang dari kotak pilih di halaman yang sama, jadi
+             | satu-satunya cara ia berisi tanggal paket lain adalah muatan
+             | yang dikarang sendiri — dan hasilnya antrean yang menunggu
+             | rombongan yang tidak pernah berhubungan dengan paket yang
+             | dibukanya.
+             */
+            'tungguTanggal' => ['nullable', Rule::exists('tbl_paket_keberangkatan', 'id')
+                ->where('travel_package_id', $this->paket->id)],
             'tungguJumlah' => 'required|integer|min:1|max:60',
-        ], [], [
+        ], [
+            'tungguEmail.email' => __('Alamat email belum benar. Contoh: nama@gmail.com.'),
+        ], [
             'tungguNama' => 'nama',
             'tungguWa' => 'nomor WhatsApp',
+            'tungguEmail' => 'email',
+            'tungguTanggal' => __('tanggal'),
             'tungguJumlah' => __('jumlah peserta'),
         ]);
 
@@ -151,6 +196,8 @@ new #[Layout('components.layouts.guest')] class extends Component
             [
                 'nama' => $this->tungguNama,
                 'jumlah_peserta' => (int) $this->tungguJumlah,
+                'email' => $this->tungguEmail !== '' ? $this->tungguEmail : null,
+                'keberangkatan_diminati_id' => $this->tungguTanggal !== '' ? (int) $this->tungguTanggal : null,
                 // Dikosongkan lagi: yang memperbarui antreannya berarti masih
                 // menunggu, jadi ia berhak dikabari pada kesempatan berikutnya
                 // walau pernah dikabari sebelumnya.
@@ -159,7 +206,7 @@ new #[Layout('components.layouts.guest')] class extends Component
         );
 
         $this->tungguTerkirim = true;
-        $this->reset(['tungguNama', 'tungguWa', 'tungguJumlah']);
+        $this->reset(['tungguNama', 'tungguWa', 'tungguEmail', 'tungguTanggal', 'tungguJumlah']);
     }
 
     public function with(): array
@@ -714,7 +761,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                         {{ __('Anda masuk daftar tunggu') }}
                                                     </p>
                                                     <p class="mt-1 text-slate-600">
-                                                        {{ __('Kami kabari lewat WhatsApp begitu ada kursi yang terbuka — biasanya karena ada yang batal.') }}
+                                                        {{ __('Kami kabari begitu ada kursi yang terbuka — biasanya karena ada yang batal. Lewat email kalau Anda mengisinya, dan lewat WhatsApp kalau tidak.') }}
                                                     </p>
                                                 </div>
                                             @else
@@ -798,6 +845,60 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                             <p class="galat-orcha">{{ $message }}</p>
                                                         @enderror
 
+                                                        {{-- Email OPSIONAL, dan keterangannya menyebut APA
+                                                             bedanya kalau diisi.
+
+                                                             Medan opsional tanpa alasan dilewati hampir semua
+                                                             orang — dan yang melewatinya di sini kehilangan
+                                                             satu-satunya jalan dikabari tanpa menunggu
+                                                             seseorang mengangkat telepon. Jadi yang ditulis
+                                                             bukan "opsional", melainkan untungnya. --}}
+                                                        <div>
+                                                            <label for="tunggu-email" class="label-orcha">
+                                                                {{ __('Email') }}
+                                                            </label>
+                                                            <input id="tunggu-email" type="email" inputmode="email"
+                                                                wire:model="tungguEmail" maxlength="150"
+                                                                placeholder="nama@gmail.com"
+                                                                class="isian-orcha @error('tungguEmail') isian-galat @enderror">
+                                                            <p class="mt-1 text-xs text-slate-500">
+                                                                {{ __('Boleh dikosongkan. Kalau diisi, kabar kursi terbuka terkirim otomatis — tidak menunggu kami sempat menelepon.') }}
+                                                            </p>
+                                                            @error('tungguEmail')
+                                                                <p class="galat-orcha">{{ $message }}</p>
+                                                            @enderror
+                                                        </div>
+
+                                                        {{-- Tanggal yang diminati, hanya kalau tanggalnya
+                                                             memang lebih dari satu.
+
+                                                             Kotak pilih berisi satu pilihan adalah pertanyaan
+                                                             yang jawabannya sudah pasti — ia cuma menambah
+                                                             satu benda yang harus dilewati mata pada borang
+                                                             yang memang sengaja dibuat pendek. --}}
+                                                        @php $tanggalAntre = $paket->keberangkatanTersedia()->get(); @endphp
+
+                                                        @if ($tanggalAntre->count() > 1)
+                                                            <div>
+                                                                <label for="tunggu-tanggal" class="label-orcha">
+                                                                    {{ __('Tanggal yang ditunggu') }}
+                                                                </label>
+                                                                <select id="tunggu-tanggal" wire:model="tungguTanggal"
+                                                                    class="isian-orcha @error('tungguTanggal') isian-galat @enderror">
+                                                                    <option value="">{{ __('Tanggal mana saja') }}</option>
+                                                                    @foreach ($tanggalAntre as $kb)
+                                                                        <option value="{{ $kb->id }}">{{ $kb->rentang_tanggal }}</option>
+                                                                    @endforeach
+                                                                </select>
+                                                                <p class="mt-1 text-xs text-slate-500">
+                                                                    {{ __('Pilih satu kalau Anda hanya bisa di tanggal tertentu — supaya kami tidak mengabari Anda untuk tanggal yang tidak cocok.') }}
+                                                                </p>
+                                                                @error('tungguTanggal')
+                                                                    <p class="galat-orcha">{{ $message }}</p>
+                                                                @enderror
+                                                            </div>
+                                                        @endif
+
                                                         <button type="button" wire:click="antre"
                                                             wire:loading.attr="disabled" wire:target="antre"
                                                             class="w-full btn-orcha btn-orcha-primary">
@@ -829,7 +930,7 @@ new #[Layout('components.layouts.guest')] class extends Component
                                                              terakhir dan tindakannya; di bawah, ia jadi penutup
                                                              yang menjawab "lalu apa" tanpa menahan siapa pun. --}}
                                                         <p class="text-xs leading-relaxed text-slate-500">
-                                                            {{ __('Kami kabari lewat WhatsApp begitu ada kursi terbuka — yang paling lama menunggu didahulukan, dan jumlahnya kami cocokkan dengan kursi yang tersedia.') }}
+                                                            {{ __('Kami kabari begitu ada kursi terbuka — yang paling lama menunggu didahulukan, dan jumlahnya kami cocokkan dengan kursi yang tersedia.') }}
                                                         </p>
                                                     </div>
                                                 </div>

@@ -56,6 +56,14 @@ $jadwalkan('orcha:selaraskan-status')->everyTenMinutes()->withoutOverlapping(10)
 // Kursi yang ditahan tanpa dibayar dilepas supaya bisa dijual lagi.
 $jadwalkan('orcha:lepas-kursi')->everyFiveMinutes()->withoutOverlapping(5);
 
+/*
+| Antrean yang sudah tidak mungkin terpenuhi dikeluarkan tiap malam.
+|
+| Sekali sehari, bukan tiap jam: yang dibersihkannya tanggal yang lewat
+| berikut tenggang 30 hari, jadi selisih beberapa jam tidak berarti apa-apa.
+*/
+$jadwalkan('orcha:bersihkan-antrean')->dailyAt('02:30')->withoutOverlapping(60);
+
 // Pengingat pelunasan, angsuran, dan briefing keberangkatan.
 $jadwalkan('orcha:pengingat')->dailyAt('08:00')->withoutOverlapping(60);
 

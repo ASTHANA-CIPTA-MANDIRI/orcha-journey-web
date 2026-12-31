@@ -111,6 +111,24 @@ class LepaskanKursiTertahan
 
         $antre = DaftarTunggu::query()
             ->where('travel_package_id', $daftar->travel_package_id)
+            /*
+             | Hanya yang menunggu TANGGAL INI, atau yang tidak menyebut
+             | tanggal sama sekali.
+             |
+             | Sampai 31 Des 2026 borang antrean tidak pernah menanyakan
+             | tanggalnya, jadi seluruh antrean satu paket dianggap menunggu
+             | hal yang sama. Paket dengan enam tanggal: orang yang cuma bisa
+             | Februari ikut dikabari untuk kursi Januari, menolak, dan
+             | kursinya menganggur satu putaran penuh — sementara orang
+             | Januari di belakangnya tidak pernah kebagian kabar karena
+             | jatah "sebanyak kursi yang terbuka" sudah habis dipakai orang
+             | yang salah.
+             |
+             | Yang tidak menyebut tanggal tetap ikut: "tanggal mana saja"
+             | memang berarti tanggal ini juga, dan itulah seluruh antrean
+             | lama.
+             */
+            ->when($daftar->keberangkatan_id, fn ($q) => $q->untukRombongan((int) $daftar->keberangkatan_id))
             ->belumDikabari()
             ->get()
             // Rombongan yang lebih besar daripada kursi yang terbuka dilewati,

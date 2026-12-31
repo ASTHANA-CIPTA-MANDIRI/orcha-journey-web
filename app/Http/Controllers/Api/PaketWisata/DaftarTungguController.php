@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\PaketWisata\DaftarTunggu;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
+use App\Support\NomorTelepon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,6 +52,53 @@ class DaftarTungguController extends ApiController
         }
 
         /*
+         | Rombongan yang SUDAH BERANGKAT atau sudah ditutup ditolak.
+         |
+         | Penyaringnya selama ini cuma ada di sisi lemon
+         | (OrchaDaftarTungguList::rombonganPaket menyaring aktif + tanggal
+         | belum lewat), dan penyaring yang hanya hidup di layar bukan
+         | penjaga: halaman yang dibiarkan terbuka semalam memuat daftar
+         | tanggal kemarin, dan muatan Livewire bisa dikirim tanpa pernah
+         | melewati layar mana pun. Hasilnya kursi ditahan pada bus yang sudah
+         | jalan — kursi hantu yang menahan kursi hidup.
+         */
+        if (! $tujuan->aktif) {
+            return response()->json([
+                'pesan' => 'Rombongan itu sudah ditutup, jadi kursinya tidak bisa ditahan.',
+            ], 422);
+        }
+
+        if ($tujuan->tanggal_berangkat && $tujuan->tanggal_berangkat->isBefore(today())) {
+            return response()->json([
+                'pesan' => 'Rombongan '.$tujuan->rentang_tanggal.' sudah berangkat.',
+            ], 422);
+        }
+
+        /*
+         | Kursinya harus CUKUP untuk rombongan orang ini.
+         |
+         | Pelepas kursi otomatis sudah membandingkannya sejak awal
+         | (LepaskanKursiTertahan: "rombongan yang lebih besar daripada kursi
+         | yang terbuka dilewati, bukan dikabari setengah") — jalur manual
+         | tidak pernah. Jadi admin bisa menjanjikan enam kursi pada rombongan
+         | yang sisanya dua, dan lembar pemilih di lemon bahkan MENULIS "sisa
+         | 2" di sebelahnya tanpa seorang pun membandingkannya.
+         |
+         | Cacat yang ditahan di sini persis cacat yang membuat seluruh
+         | pencatatan tawaran ini dibuat: orang datang ke titik jemput tanpa
+         | kursi.
+         */
+        $sisa = $tujuan->sisa_kursi;
+
+        if ($sisa !== null && $sisa < (int) $tunggu->jumlah_peserta) {
+            return response()->json([
+                'pesan' => 'Rombongan '.$tujuan->rentang_tanggal.' sisanya '.$sisa.' kursi, '
+                    .'sedangkan '.$tunggu->nama.' butuh '.$tunggu->jumlah_peserta.'. '
+                    .'Tawarkan tanggal lain, atau kurangi dulu jumlah pesertanya.',
+            ], 422);
+        }
+
+        /*
          | Kursi yang SEDANG ditahan orang lain ditolak, dan nama penahannya
          | disebut.
          |
@@ -75,12 +123,24 @@ class DaftarTungguController extends ApiController
             ], 422);
         }
 
+        /*
+         | Menahan kursi TIDAK lagi menandai "sudah dihubungi".
+         |
+         | Sampai 31 Des 2026 keduanya dipasang sekaligus di sini, dengan
+         | alasan admin toh akan langsung membuka WhatsApp. Tetapi menahan
+         | kursi dan menghubungi orangnya dua perbuatan terpisah dengan dua
+         | tombol terpisah, dan yang menahan lalu belum sempat menelepon
+         | melihat barisnya sudah hijau "Sudah dihubungi" — sementara penanda
+         | di menu ikut turun. Orang yang benar-benar menunggu telepon hilang
+         | dari hitungan, yang persis kebalikan dari gunanya penanda itu.
+         |
+         | Penandanya sekarang hanya dipasang dihubungi(), yang dipanggil
+         | tombol WhatsApp — satu perbuatan, satu penanda.
+         */
         $tunggu->update([
             'keberangkatan_id' => $tujuan->id,
             'ditawarkan_pada' => now(),
             'ditahan_sampai' => now()->addHours((int) ($data['tahan_jam'] ?? 6)),
-            'dihubungi_pada' => now(),
-            'dihubungi_oleh' => $request->attributes->get('admin_pemanggil'),
         ]);
 
         $this->catat($request, 'tawarkan kursi ke daftar tunggu', [
@@ -112,11 +172,26 @@ class DaftarTungguController extends ApiController
     public function index(Request $request): JsonResponse
     {
         $daftar = DaftarTunggu::query()
-            ->with(['paket:id,name,uuid', 'keberangkatan'])
+            ->with(['paket:id,name,uuid', 'keberangkatan', 'diminati'])
             ->when($request->integer('paket_id'), fn ($q, $id) => $q->where('travel_package_id', $id))
             ->when($request->string('cari')->toString(), fn ($q, $cari) => $q->where(
-                fn ($w) => $w->where('nama', 'like', "%{$cari}%")->orWhere('whatsapp', 'like', "%{$cari}%")
+                fn ($w) => $w->where('nama', 'like', "%{$cari}%")
+                    ->orWhere('whatsapp', 'like', "%{$cari}%")
+                    // Catatannya ikut tercari. Yang ditulis di sana justru
+                    // kata yang diingat admin ("minta Februari"), bukan nama
+                    // yang sudah ia lupa ejaannya.
+                    ->orWhere('catatan', 'like', "%{$cari}%")
             ))
+            /*
+             | Penyaring "yang menuntut telepon".
+             |
+             | Angkanya sudah lama tampil di layar admin, tetapi tidak bisa
+             | ditekan — angka yang menyebut pekerjaan tanpa mengantar ke
+             | pekerjaannya. Menyaringnya di sisi lemon tidak bisa: daftarnya
+             | berhalaman, dan menyaring satu halaman membuat jumlahnya
+             | berbohong.
+             */
+            ->when($request->boolean('perlu_dihubungi'), fn ($q) => $q->perluDihubungi())
             /*
              | Yang BELUM dikabari didahulukan, lalu yang paling lama menunggu.
              |
@@ -150,6 +225,12 @@ class DaftarTungguController extends ApiController
                 'dikabari_pada' => $a->dikabari_pada?->toIso8601String(),
                 'dihubungi_pada' => $a->dihubungi_pada?->toIso8601String(),
                 'dihubungi_oleh' => $a->dihubungi_oleh,
+                'catatan' => $a->catatan,
+
+                // Tanggal yang DIMINTA orangnya — bukan tawaran admin di
+                // bawah. Kosong berarti "tanggal mana saja".
+                'keberangkatan_diminati_id' => $a->keberangkatan_diminati_id,
+                'diminati' => $a->diminati?->rentang_tanggal,
 
                 /*
                  | Tawaran kursi: untuk rombongan mana, kapan, dan sampai
@@ -273,6 +354,99 @@ class DaftarTungguController extends ApiController
             'dihubungi_pada' => $tunggu->dihubungi_pada?->toIso8601String(),
             'dihubungi_oleh' => $tunggu->dihubungi_oleh,
         ]]);
+    }
+
+    /**
+     * Catatan tindak lanjut: apa yang dikatakan orangnya.
+     *
+     * "Minta dikabari Februari saja", "rombongannya berubah jadi enam".
+     * Tanpa tempatnya, keterangan itu hidup di kepala satu orang dan ikut
+     * hilang saat ia libur — dan admin berikutnya menelepon ulang orang yang
+     * kemarin sudah menjawab.
+     *
+     * Kosong berarti HAPUS, bukan ditolak: satu-satunya cara membatalkan
+     * catatan yang salah ketik adalah mengosongkannya.
+     */
+    public function catatan(DaftarTunggu $tunggu, Request $request): JsonResponse
+    {
+        $data = $request->validate(['catatan' => 'nullable|string|max:2000']);
+
+        $tunggu->update(['catatan' => trim((string) ($data['catatan'] ?? '')) ?: null]);
+
+        $this->catat($request, 'catatan daftar tunggu', ['nama' => $tunggu->nama]);
+
+        return response()->json(['data' => ['catatan' => $tunggu->catatan]]);
+    }
+
+    /**
+     * Menambah orang ke antrean dari sisi admin.
+     *
+     * Borang publik hanya terbuka pada paket yang kuotanya habis, dan hanya
+     * bisa dipakai orang yang membuka halamannya sendiri. Yang menelepon
+     * kantor — dan itu sebagian besar peminat di sini — tidak punya jalan
+     * masuk sama sekali, jadi admin mencatatnya di buku atau tidak mencatat
+     * sama sekali.
+     *
+     * updateOrCreate, sama dengan borang publiknya: orang yang menelepon dua
+     * kali tidak boleh menempati dua tempat di antrean.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'travel_package_id' => 'required|integer|exists:tbl_travel_package,id',
+            'nama' => 'required|string|min:3|max:120',
+            'whatsapp' => 'required|string|max:25',
+            'email' => 'nullable|email|max:150',
+            'jumlah_peserta' => 'required|integer|min:1|max:60',
+            'catatan' => 'nullable|string|max:2000',
+            'keberangkatan_diminati_id' => 'nullable|integer|exists:tbl_paket_keberangkatan,id',
+        ], [], [
+            'travel_package_id' => 'trip',
+            'jumlah_peserta' => 'jumlah peserta',
+            'keberangkatan_diminati_id' => 'tanggal',
+        ]);
+
+        /*
+         | Tanggalnya harus milik paket yang sama.
+         |
+         | exists saja tidak cukup: ia hanya menuntut tanggalnya ADA di suatu
+         | tempat, dan antrean yang menunggu rombongan paket lain tidak akan
+         | pernah dikabari oleh siapa pun — tanpa satu pun galat yang
+         | menunjukkannya.
+         */
+        if (! empty($data['keberangkatan_diminati_id'])) {
+            $tanggal = Keberangkatan::find($data['keberangkatan_diminati_id']);
+
+            if (! $tanggal || (int) $tanggal->travel_package_id !== (int) $data['travel_package_id']) {
+                return response()->json([
+                    'pesan' => 'Tanggal itu bukan milik trip yang dipilih.',
+                ], 422);
+            }
+        }
+
+        $nomor = NomorTelepon::angka($data['whatsapp']);
+
+        $antre = DaftarTunggu::updateOrCreate(
+            ['travel_package_id' => $data['travel_package_id'], 'whatsapp' => $nomor],
+            [
+                'nama' => $data['nama'],
+                'email' => $data['email'] ?? null,
+                'jumlah_peserta' => $data['jumlah_peserta'],
+                'catatan' => $data['catatan'] ?? null,
+                'keberangkatan_diminati_id' => $data['keberangkatan_diminati_id'] ?? null,
+                // Antrean baru belum pernah dikabari, dan yang dicatat ulang
+                // berarti masih menunggu — jadi ia berhak dikabari lagi.
+                'dikabari_pada' => null,
+            ],
+        );
+
+        $this->catat($request, 'tambah ke daftar tunggu', [
+            'nama' => $antre->nama,
+            'jumlah' => $antre->jumlah_peserta.' orang',
+            'trip' => $antre->paket?->name ?? '—',
+        ]);
+
+        return response()->json(['pesan' => $antre->nama.' masuk daftar tunggu.'], 201);
     }
 
     /**

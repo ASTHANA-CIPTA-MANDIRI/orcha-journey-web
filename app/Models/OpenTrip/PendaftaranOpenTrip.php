@@ -5,6 +5,7 @@ namespace App\Models\OpenTrip;
 use App\Exceptions\KodePesananTidakBolehBerubah;
 use App\Models\PaketWisata\Keberangkatan;
 use App\Models\PaketWisata\TravelPackage;
+use App\Support\KeluarkanDariDaftarTunggu;
 use App\Support\KodePesanan;
 use App\Support\RincianBiaya;
 use App\Support\Rujukan;
@@ -108,6 +109,16 @@ class PendaftaranOpenTrip extends Model
          | jalan memanggil dirinya sendiri. Penjaga di depannya membuat
          | penyimpanan kedua hanya terjadi saat angkanya memang berubah.
          */
+        /*
+         | Orangnya keluar dari daftar tunggu paket ini.
+         |
+         | Di kait modelnya, bukan di ketiga pemanggil create() satu per satu:
+         | jalan masuk yang ditambahkan besok akan lupa, dan lupanya tidak
+         | menimbulkan galat apa pun — cuma antrean yang diam-diam menumpuk
+         | lagi. Alasan lengkapnya di KeluarkanDariDaftarTunggu.
+         */
+        static::created(fn (self $pendaftaran) => KeluarkanDariDaftarTunggu::karenaMendaftar($pendaftaran));
+
         static::saved(function (self $pendaftaran) {
             $segar = $pendaftaran->omzet;
 

@@ -834,6 +834,17 @@ Route::prefix('v1')
         Route::get('/daftar-tunggu', [DaftarTungguController::class, 'index']);
         // Hitungan untuk penanda di bilah samping lemon.
         Route::get('/daftar-tunggu/perhatian', [DaftarTungguController::class, 'perhatian']);
+
+        /*
+         | Menambah orang ke antrean dari sisi admin.
+         |
+         | Borang publik hanya terbuka pada paket yang kuotanya habis; yang
+         | menelepon kantor tidak punya jalan masuk sama sekali.
+         */
+        Route::post('/daftar-tunggu', [DaftarTungguController::class, 'store']);
+
+        // Catatan tindak lanjut: apa yang dikatakan orangnya di telepon.
+        Route::patch('/daftar-tunggu/{tunggu:id}/catatan', [DaftarTungguController::class, 'catatan']);
         /*
          | Menandai bahwa orangnya sudah dihubungi lewat WhatsApp.
          |

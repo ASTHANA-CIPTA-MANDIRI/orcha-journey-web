@@ -470,8 +470,6 @@
     "Kami bukan usaha yang berdiri sendiri. Orcha Journey berada di bawah naungan": "We are not a company standing on its own. Orcha Journey operates under",
     "Kami cek ketersediaan lalu menghubungi Anda lewat WhatsApp.": "We check availability, then contact you on WhatsApp.",
     "Kami cek ketersediaan unit pada tanggal tersebut.": "We check whether the vehicle is free on those dates.",
-    "Kami kabari lewat WhatsApp begitu ada kursi terbuka — yang paling lama menunggu didahulukan, dan jumlahnya kami cocokkan dengan kursi yang tersedia.": "We will message you on WhatsApp as soon as a seat opens up — whoever has waited longest comes first, and we match the number against the seats available.",
-    "Kami kabari lewat WhatsApp begitu ada kursi yang terbuka — biasanya karena ada yang batal.": "We will message you on WhatsApp as soon as a seat opens up — usually because somebody cancels.",
     "Kami kirim itinerary dan rincian biaya, lalu disesuaikan sampai cocok.": "We send an itinerary and a cost breakdown, then adjust it until it fits.",
     "Kami kirim perhitungan pengembalian lewat WhatsApp.": "We send the refund calculation on WhatsApp.",
     "Kami mengurus perjalanan dari rencana sampai pulang, supaya Anda tinggal menikmatinya.": "We handle the trip from the first plan to the ride home, so all you have to do is enjoy it.",
@@ -1181,5 +1179,13 @@
     "Event Kantor": "Corporate Event",
     "Tanya Event Kantor": "Corporate event enquiry",
     "Sisa Uang Muka": "Remaining Deposit",
-    "Uang muka :dp, sudah masuk :sudah.": "Deposit is :dp; :sudah has been received."
+    "Uang muka :dp, sudah masuk :sudah.": "Deposit is :dp; :sudah has been received.",
+    "Alamat email belum benar. Contoh: nama@gmail.com.": "That email address does not look right. Example: name@gmail.com.",
+    "tanggal": "date",
+    "Kami kabari begitu ada kursi yang terbuka — biasanya karena ada yang batal. Lewat email kalau Anda mengisinya, dan lewat WhatsApp kalau tidak.": "We will let you know as soon as a seat opens up — usually because somebody cancels. By email if you give us one, and on WhatsApp if you do not.",
+    "Boleh dikosongkan. Kalau diisi, kabar kursi terbuka terkirim otomatis — tidak menunggu kami sempat menelepon.": "You may leave this blank. If you fill it in, word of an open seat is sent automatically — it does not wait until we get a chance to call.",
+    "Tanggal yang ditunggu": "The date you are waiting for",
+    "Tanggal mana saja": "Any date",
+    "Pilih satu kalau Anda hanya bisa di tanggal tertentu — supaya kami tidak mengabari Anda untuk tanggal yang tidak cocok.": "Pick one if only certain dates work for you — so we do not call you about a date that does not fit.",
+    "Kami kabari begitu ada kursi terbuka — yang paling lama menunggu didahulukan, dan jumlahnya kami cocokkan dengan kursi yang tersedia.": "We will let you know as soon as a seat opens up — whoever has waited longest comes first, and we match the number against the seats available."
 }
