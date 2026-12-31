@@ -43,6 +43,29 @@ class PesanResource extends JsonResource
             'pesan' => $this->pesan,
             'sudah_dibaca' => $this->sudah_dibaca,
             'dibaca_pada' => $this->dibaca_pada?->toIso8601String(),
+
+            /*
+             | Tindak lanjut, ditambahkan 31 Des 2026.
+             |
+             | Ikut di daftar, bukan cuma di detail: kotak masuk yang semuanya
+             | "sudah dibaca" tidak membedakan yang sudah DIJAWAB dari yang
+             | cuma dibuka lalu ditutup, dan itu justru yang dipakai admin
+             | untuk memutuskan mana yang dikerjakan berikutnya.
+             */
+            'sudah_dibalas' => $this->sudah_dibalas,
+            'dibalas_pada' => $this->dibalas_pada?->toIso8601String(),
+            'dibalas_oleh' => $this->dibalas_oleh,
+            'ditangani_oleh' => $this->ditangani_oleh,
+            'catatan' => $this->catatan,
+            'diarsip' => $this->diarsip,
+            'diarsip_pada' => $this->diarsip_pada?->toIso8601String(),
+            'arsip_alasan' => $this->arsip_alasan,
+
+            // Dihitung di sini, bukan di lemon: batasnya satu hari dan
+            // "sekarang" menurut JAM SERVER, bukan jam peramban admin yang
+            // bisa berbeda zona waktu.
+            'menganggur' => $this->menganggur,
+
             'dibuat_pada' => $this->created_at?->toIso8601String(),
         ];
 

@@ -61,7 +61,7 @@ new #[Layout('components.layouts.guest')] #[Title('Kontak Kami — Orcha Journey
         }
         RateLimiter::hit($kunci, 3600);
 
-        PesanKontak::create([
+        $pesan = PesanKontak::create([
             'nama' => $this->nama,
             'whatsapp' => $this->whatsapp,
             'email' => $this->email ?: null,
@@ -69,6 +69,28 @@ new #[Layout('components.layouts.guest')] #[Title('Kontak Kami — Orcha Journey
             'pesan' => $this->pesan,
             'ip' => request()->ip(),
         ]);
+
+        /*
+         | Kabar ke kantor dan tanda terima ke pengirim — SESUDAH tersimpan,
+         | dan kegagalannya tidak boleh menggagalkan apa pun.
+         |
+         | Sampai 31 Des 2026 formulir ini satu-satunya di Orcha yang tidak
+         | memberi tahu siapa pun. Pesan baru hanya ketahuan kalau ada yang
+         | kebetulan membuka lemon, dan "masih ada kursi untuk tanggal 20?"
+         | yang dibaca tiga hari kemudian sudah bukan pertanyaan lagi.
+         |
+         | try/catch-nya BUKAN berlebihan meski KirimPemberitahuan sudah
+         | menelan galat SMTP-nya sendiri: yang bisa melempar di sini juga
+         | penyusunan suratnya (templat, berkas logo, pemformatan tanggal),
+         | dan itu di luar try/catch milik KirimPemberitahuan. Pengirim yang
+         | pesannya SUDAH tersimpan tidak boleh melihat layar galat lalu
+         | mengirim ulang.
+         */
+        try {
+            \App\Support\KabarPesanKontak::masuk($pesan);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $this->reset(['nama', 'whatsapp', 'email', 'pesan']);
         $this->terkirim = true;

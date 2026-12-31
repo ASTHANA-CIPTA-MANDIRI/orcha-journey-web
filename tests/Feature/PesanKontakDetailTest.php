@@ -163,7 +163,19 @@ test('pesan yang sudah dibaca tidak terhitung di perhatian', function () {
     $data = $this->getJson('/api/v1/pesan/perhatian', kepalaPesan())
         ->assertOk()->json('data');
 
-    expect($data)->toBe(['belum_dibaca' => 0, 'baru' => 0, 'lama' => 0]);
+    /*
+     | toBe atas SELURUH larik, bukan per kunci: kalau ada penghitung baru
+     | yang diam-diam ikut, uji ini yang memberi tahu. Dibaca TIDAK sama
+     | dengan dibalas — dua pesan ini sudah dibuka tetapi belum dijawab,
+     | dan itu memang yang masih menuntut perbuatan.
+     */
+    expect($data)->toBe([
+        'belum_dibaca' => 0,
+        'baru' => 0,
+        'lama' => 0,
+        'belum_dibalas' => 2,
+        'arsip' => 0,
+    ]);
 });
 
 test('jalur perhatian tidak terbaca sebagai nomor pesan', function () {

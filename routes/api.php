@@ -486,8 +486,22 @@ Route::prefix('v1')
         Route::get('/pesan', [PesanController::class, 'index']);
         // Sebelum /{pesan}: tanpa ini "perhatian" terbaca sebagai nomor.
         Route::get('/pesan/perhatian', [PesanController::class, 'perhatian']);
+        // Dan sebelum /{pesan} juga, dengan alasan yang sama persis.
+        Route::post('/pesan/massal', [PesanController::class, 'massal']);
         Route::get('/pesan/{pesan}', [PesanController::class, 'show']);
         Route::patch('/pesan/{pesan}/dibaca', [PesanController::class, 'tandaiDibaca']);
+
+        /*
+         | Tindak lanjut, ditambahkan 31 Des 2026. Sampai saat itu satu-satunya
+         | yang bisa dicatat dari sebuah pesan adalah "sudah dibaca" — dan
+         | kotak masuk yang semuanya sudah dibaca tidak membedakan yang sudah
+         | DIJAWAB dari yang cuma dibuka lalu ditutup.
+         */
+        Route::patch('/pesan/{pesan}/dibalas', [PesanController::class, 'tandaiDibalas']);
+        Route::patch('/pesan/{pesan}/catatan', [PesanController::class, 'catatan']);
+        Route::patch('/pesan/{pesan}/tangani', [PesanController::class, 'tangani']);
+        Route::patch('/pesan/{pesan}/arsip', [PesanController::class, 'arsip']);
+        Route::patch('/pesan/{pesan}/pulihkan', [PesanController::class, 'pulihkan']);
 
         /* ---------------------------- PAKET WISATA ----------------------------
          | Gambar ikut sebagai multipart pada permintaan yang sama. Pembaruan
