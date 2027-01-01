@@ -42,7 +42,27 @@ class PaketDariRab
             // Draf, bukan terbit. Lihat catatan kelas.
             'status' => 'draf',
             'berakhir_otomatis' => true,
-            'minimal_peserta' => max(1, (int) ($rab->peserta_minimum ?: $rab->jumlah_peserta)),
+            /*
+             | Minimalnya = peserta yang HARGANYA dihitung atas dasar itu.
+             |
+             | Sebelumnya peserta_minimum ?: jumlah_peserta, dan itu salah
+             | justru pada RAB yang dihitung atas dasar peserta TARGET: harga
+             | jualnya membagi carter dan hotel ke 13 kepala, sementara
+             | paketnya berkata "berangkat mulai 10 orang". Berangkat dengan
+             | 10 berarti tiga bagian biaya tetap tidak ada yang membayar —
+             | dan tidak ada satu pun layar yang berbunyi, karena paketnya
+             | memang berangkat sesuai aturannya sendiri.
+             |
+             | pesertaDasar() sudah memuat kedua cabangnya: ia memulangkan
+             | peserta_minimum hanya bila RAB-nya memang berdasar minimum,
+             | dan jumlah_peserta bila berdasar target. Jadi ini bukan
+             | mengganti aturan lama, melainkan memakai aturan yang SAMA
+             | dengan yang dipakai menghitung harganya.
+             |
+             | Hanya saat LAHIR. Sesudah itu angkanya milik borang paket —
+             | admin yang menaikkannya tidak boleh ditimpa saat RAB disimpan.
+             */
+            'minimal_peserta' => max(1, $rab->pesertaDasar()),
         ] + self::isiDariRab($rab));
 
         /*
@@ -156,8 +176,39 @@ class PaketDariRab
             'tanggal_berangkat' => $mulai?->toDateString(),
             'tanggal_pulang' => $mulai?->copy()->addDays($hari - 1)->toDateString(),
             'price' => $r['harga_per_orang'],
-            // Modal ikut, supaya laporan keuntungan tidak perlu menebak.
-            'harga_modal' => $r['untuk_pendaftaran']['harga_modal'],
+            /*
+             | Modal PER KEPALA — sudah termasuk bagian biaya tetapnya.
+             |
+             | Sebelumnya di sini tertulis untuk_pendaftaran.harga_modal, dan
+             | itu angka yang berbeda: ia modal VARIABEL saja (tiket, makan),
+             | sengaja dipisah karena pendaftaran menyimpan biaya_tetap pada
+             | kolomnya sendiri dan menjumlahkannya kembali saat menghitung.
+             |
+             | Paket TIDAK punya kolom biaya_tetap — dan memang tidak boleh
+             | punya: satu paket private trip yang sama bisa berangkat dengan
+             | carter yang berbeda dua kali lipat (lihat migrasi
+             | 2026_09_06_120000). Jadi begitu angka variabel itu disalin ke
+             | paket, seluruh carter, hotel, dan guide-nya LENYAP tanpa satu
+             | pun galat, dan tidak ada kolom lain yang menampungnya.
+             |
+             | Terukur pada RAB-2612-HVD6 (13 peserta, 2 Jan 2027):
+             |
+             |   RAB     modal per kepala Rp 1.828.692 → untung Rp 81.308 (4,4%)
+             |   paket   modal           Rp   671.000 → untung Rp 1.239.000 (64,9%)
+             |
+             | Angka kedua itu yang dibaca Keuntungan Paket, saran promo
+             | rombongan, dan modal setiap pendaftar baru lewat paket ini
+             | (PendaftaranOpenTrip::240). Trip yang untungnya 4% tercatat
+             | untung 65%, lalu dipromokan atas dasar angka itu.
+             |
+             | Yang dipakai per_orang.modal, BUKAN modal_per_kepala: keduanya
+             | sama saat harga dihitung atas peserta target, tetapi berbeda
+             | saat RAB memakai dasar "peserta minimum" — dan yang harus
+             | sepadan dengan harga jual adalah modal atas dasar YANG SAMA
+             | dengan harga itu dihitung. modal_per_kepala selalu membagi ke
+             | jumlah_peserta.
+             */
+            'harga_modal' => $r['per_orang']['modal'],
             'destination_list' => self::destinasi($rab),
             // Persis kalimat yang dibaca pelanggan di PDF penawaran, supaya
             // yang dijanjikan di berkas dan di halaman daftar tidak berbeda.

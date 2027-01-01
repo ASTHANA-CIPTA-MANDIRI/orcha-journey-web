@@ -73,7 +73,16 @@ test('paket dirakit dari RAB, lengkap dengan harga dan itinerarynya', function (
         ->and($paket->minimal_peserta)->toBe(15)
         // Satu sumber angka: harga paket = harga RAB, tanpa diketik ulang.
         ->and((int) $paket->price)->toBe($r['harga_per_orang'])
-        ->and($paket->harga_modal)->toBe($r['untuk_pendaftaran']['harga_modal'])
+        /*
+         | Modal PER KEPALA, bukan modal variabelnya.
+         |
+         | Baris ini dulu berbunyi untuk_pendaftaran.harga_modal, dan pada
+         | perlengkapan uji ini angka itu NOL: Hiace dan homestay dibayar per
+         | rombongan, jadi seluruh modalnya biaya tetap. Ujinya hijau, dan
+         | yang dijaganya paket open trip bermodal Rp 0 — untung 100% di
+         | setiap laporan. Lihat catatan di PaketDariRab::isiDariRab().
+         */
+        ->and($paket->harga_modal)->toBe($r['per_orang']['modal'])
         ->and($paket->destination_list)->toBe(['Taman Nasional Baluran', 'Pantai Pulau Merah'])
         ->and($paket->fasilitas)->toContain('Transportasi')
         // Tiga hari, termasuk hari yang kegiatannya cuma satu.
@@ -397,4 +406,220 @@ test('rentang jam terbaca lagi saat paket dipakai jadi sumber itinerary', functi
         // Yang hanya satu jam tetap terbaca, dan jam selesainya kosong.
         ->and($baris->firstWhere('nama', 'Penjemputan peserta')['jam'])->toBe('08:00')
         ->and($baris->firstWhere('nama', 'Penjemputan peserta')['jam_selesai'])->toBeNull();
+});
+
+/*
+ | Modal paket = modal RAB. Tiga penjaga, satu cacat nyata.
+ |
+ | Dilaporkan pemilik proyek 2 Jan 2027 dengan tangkapan layar: RAB-2612-HVD6
+ | menulis modal per kepala Rp 1.828.692 dan untung Rp 81.308 (4,4%),
+ | sementara paket yang lahir darinya menulis modal Rp 671.000 dan untung
+ | Rp 1.239.000 (64,9%) — dan minimal pesertanya 10, padahal harganya
+ | dihitung atas dasar 13.
+ |
+ | Yang membuatnya mahal bukan angka di layar borang: paket inilah yang
+ | membekukan modal setiap pendaftar baru (PendaftaranOpenTrip::240), yang
+ | dibaca Keuntungan Paket, dan yang dipakai SaranPromoRombongan memutuskan
+ | berapa potongan yang masih sehat.
+ */
+
+test('modal paket sama dengan modal RAB per kepala, biaya tetapnya tidak hilang', function () {
+    /*
+     | Perlengkapannya sengaja punya DUA jenis biaya sekaligus: carter yang
+     | dibagi rombongan dan tiket yang ikut per kepala. Yang hanya punya satu
+     | di antaranya tidak bisa memisahkan "modal per orang" dari "modal per
+     | kepala" — dan cacat ini persis ada di selisih keduanya.
+     */
+    $rab = rabOpenTrip(['harga_dasar' => 'target', 'jumlah_peserta' => 13, 'peserta_minimum' => 10]);
+
+    RabBiaya::create(['rab_id' => $rab->id, 'kategori' => 'tiket', 'nama' => 'Tiket Ijen',
+        'satuan' => 'orang', 'harga_satuan' => 671_000, 'jumlah' => 1]);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $r = HitungRab::ringkas($rab->fresh());
+
+    // Biaya tetapnya memang ada — tanpa ini penjaganya lolos hampa pada
+    // perlengkapan yang kebetulan tidak punya biaya rombongan sama sekali.
+    expect($r['modal_tetap'])->toBeGreaterThan(0)
+        ->and($r['modal_variabel_per_orang'])->toBeGreaterThan(0);
+
+    // Dan selisih keduanya yang dulu lenyap.
+    expect($r['per_orang']['modal'])->toBeGreaterThan($r['untuk_pendaftaran']['harga_modal']);
+
+    expect((int) $paket->harga_modal)->toBe($r['per_orang']['modal']);
+
+    /*
+     | Yang sebenarnya dibaca orang: untung paket = untung RAB.
+     |
+     | Bukan penegasan yang sama ditulis dua kali — margin paket dihitung
+     | TravelPackage::margin_per_orang dari price - harga_modal, jalur yang
+     | berbeda dari yang di atas, dan itulah angka yang tampil di borang
+     | paket dan di Keuntungan Paket.
+     */
+    expect($paket->margin_per_orang)->toBe($r['per_orang']['untung']);
+});
+
+test('paket tidak pernah lahir bermodal nol saat seluruh biayanya per rombongan', function () {
+    /*
+     | Bentuk paling tajam dari cacat yang sama, dan yang paling mungkin
+     | terjadi: open trip satu hari tanpa tiket — Hiace, sopir, dan makan
+     | borongan. Seluruh modalnya biaya tetap, jadi modal VARIABEL per
+     | orangnya nol dengan benar.
+     |
+     | Yang lama menyalin angka nol itu ke paket. Paketnya lalu berkata
+     | untung 100% pada trip yang untungnya 20%, dan tidak ada satu pun
+     | galat: nol adalah angka yang sah.
+     */
+    $rab = rabOpenTrip();
+
+    $r = HitungRab::ringkas($rab);
+    expect($r['untuk_pendaftaran']['harga_modal'])->toBe(0);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+
+    expect((int) $paket->harga_modal)->toBeGreaterThan(0)
+        ->and((int) $paket->harga_modal)->toBe($r['per_orang']['modal'])
+        ->and($paket->margin_per_orang)->toBeLessThan((int) $paket->price);
+});
+
+test('minimal peserta paket = peserta yang dipakai menghitung harganya', function () {
+    /*
+     | RAB berdasar TARGET: carter dibagi ke 13 kepala. Paket yang berkata
+     | "berangkat mulai 10 orang" berangkat dengan tiga bagian biaya tetap
+     | yang tidak ada pembayarnya — sesuai aturannya sendiri, jadi tidak ada
+     | yang berbunyi.
+     */
+    $rab = rabOpenTrip(['harga_dasar' => 'target', 'jumlah_peserta' => 13, 'peserta_minimum' => 10]);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    expect(TravelPackage::sole()->minimal_peserta)->toBe(13);
+});
+
+test('RAB berdasar peserta minimum tetap memakai angka minimumnya', function () {
+    /*
+     | Pasangan penjaga di atas, dan bukan sekadar kelengkapan: pesertaDasar()
+     | punya DUA cabang, dan yang memperbaiki cacat target bisa dengan mudah
+     | mengganti keduanya jadi jumlah_peserta. Gejalanya open trip yang
+     | sengaja dijual mulai 15 orang mendadak menuntut 20.
+     */
+    $rab = rabOpenTrip(['harga_dasar' => 'minimum', 'jumlah_peserta' => 20, 'peserta_minimum' => 15]);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $r = HitungRab::ringkas($rab->fresh());
+
+    expect($paket->minimal_peserta)->toBe(15)
+        // Dan modalnya dibagi ke 15 juga, bukan ke 20: yang harus sepadan
+        // dengan harga jual adalah modal atas dasar YANG SAMA.
+        ->and((int) $paket->harga_modal)->toBe($r['per_orang']['modal'])
+        ->and($r['peserta_dasar'])->toBe(15);
+});
+
+test('penyelarasan ikut membetulkan modal paket yang sudah terlanjur salah', function () {
+    /*
+     | Paket yang sudah terlanjur lahir dengan modal variabel TIDAK ditinggal
+     | begitu saja: selaraskan() dipanggil tiap RAB disimpan, dan sejak
+     | perbaikan ini ia menulis modal per kepala. Jadi membuka lalu menyimpan
+     | RAB-nya sekali sudah cukup membetulkan paket lama.
+     |
+     | Direkam sebagai uji karena itulah jalan pemulihan yang diberikan ke
+     | pemilik proyek — kalau suatu saat selaraskan() berhenti menyentuh
+     | harga_modal, saran itu diam-diam jadi saran yang tidak bekerja.
+     */
+    $rab = rabOpenTrip();
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+
+    // Dirusak seperti keadaan paket yang lahir sebelum perbaikan.
+    $paket->forceFill(['harga_modal' => 0])->save();
+
+    PaketDariRab::selaraskan($rab->fresh());
+
+    $r = HitungRab::ringkas($rab->fresh());
+
+    expect((int) $paket->fresh()->harga_modal)->toBe($r['per_orang']['modal'])
+        ->and((int) $paket->fresh()->harga_modal)->toBeGreaterThan(0);
+});
+
+test('perintah pemulihan membetulkan paket lama, dan mode keringnya tidak menyimpan apa pun', function () {
+    /*
+     | Penyelarasan otomatis hanya menyentuh RAB yang DISUNTING lagi
+     | (Rab::booted dijaga wasChanged()). Paket yang RAB-nya sudah selesai
+     | memegang modal lamanya selamanya — dan itulah sebagian besar paket
+     | yang sudah terlanjur salah.
+     |
+     | Mode keringnya diuji lebih dulu dan bukan sebagai kelengkapan: yang
+     | diubah perintah ini angka uang di paket yang sedang dijual, dan mode
+     | kering yang ternyata menyimpan adalah bentuk kerusakan yang paling
+     | tidak diduga pemakainya.
+     */
+    $rab = rabOpenTrip();
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $benar = (int) $paket->harga_modal;
+
+    // Dirusak seperti paket yang lahir sebelum 2 Jan 2027.
+    $paket->forceFill(['harga_modal' => 0])->save();
+
+    $this->artisan('paket:selaraskan-modal-rab', ['--kering' => true])
+        ->expectsOutputToContain('1 paket AKAN berubah')
+        ->assertSuccessful();
+
+    expect((int) $paket->fresh()->harga_modal)->toBe(0);
+
+    $this->artisan('paket:selaraskan-modal-rab')
+        ->expectsOutputToContain('1 paket dibetulkan')
+        ->assertSuccessful();
+
+    expect((int) $paket->fresh()->harga_modal)->toBe($benar)
+        ->and($benar)->toBeGreaterThan(0);
+});
+
+test('perintah pemulihan tidak menyentuh paket yang modalnya sudah benar', function () {
+    // Perintah yang selalu melaporkan "N dibetulkan" tidak bisa dipakai
+    // memastikan apa pun — dan yang dijalankan di produksi justru perlu
+    // memulangkan nol.
+    $rab = rabOpenTrip();
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $this->artisan('paket:selaraskan-modal-rab')
+        ->expectsOutputToContain('0 paket dibetulkan')
+        ->assertSuccessful();
+});
+
+test('perintah pemulihan MELAPORKAN minimal peserta yang di bawah dasar harganya, tanpa mengubahnya', function () {
+    /*
+     | Kolom itu milik borang paket: admin boleh menurunkannya dengan sadar,
+     | misalnya sudah sepakat menanggung selisihnya demi trip perdana.
+     | Menimpanya akan menghapus keputusan itu tanpa ada yang meminta — jadi
+     | yang dilakukan perintah ini menyebutnya, bukan membetulkannya.
+     |
+     | Dan penjaganya memastikan KEDUANYA: laporannya muncul, DAN angkanya
+     | tidak bergerak. Laporan yang diam-diam juga menyimpan adalah bentuk
+     | kerusakan yang paling tidak diduga pemakainya.
+     */
+    $rab = rabOpenTrip(['harga_dasar' => 'target', 'jumlah_peserta' => 13, 'peserta_minimum' => 10]);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $paket->forceFill(['minimal_peserta' => 10])->save();
+
+    $this->artisan('paket:selaraskan-modal-rab')
+        ->expectsOutputToContain('Minimal peserta di bawah dasar harganya')
+        ->expectsOutputToContain('paket minta 10 orang, harganya dihitung atas 13')
+        ->assertSuccessful();
+
+    expect((int) $paket->fresh()->minimal_peserta)->toBe(10);
 });
