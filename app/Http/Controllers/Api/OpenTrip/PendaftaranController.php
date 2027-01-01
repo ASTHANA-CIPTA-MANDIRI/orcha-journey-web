@@ -16,6 +16,7 @@ use App\Models\Rab\Rab;
 use App\Models\Umum\TautanPendek;
 use App\Support\BarisPembayaran;
 use App\Support\BerkasKwitansi;
+use App\Support\FindYourJourney\VoucherFyj;
 use App\Support\KabarTitipan;
 use App\Support\KelebihanBayar;
 use App\Support\NomorTelepon;
@@ -934,6 +935,18 @@ class PendaftaranController extends ApiController
              | masuk.
              */
             'whatsapp' => ['nullable', 'string', 'max:32'],
+
+            /*
+             | Voucher Find Your Journey ikut DIHITUNG di sini, bukan hanya
+             | saat menyimpan.
+             |
+             | Kalau cuma dihitung saat menyimpan, angka yang dibaca admin di
+             | layar sebelum menekan tombol berbeda dari tagihan yang
+             | tersimpan sesudahnya — dan angka itulah yang baru saja
+             | disebutkannya ke pelanggan lewat telepon. Selisih yang muncul
+             | sesudah janji diucapkan harus ditanggung salah satu pihak.
+             */
+            'voucher_fyj' => ['nullable', 'string', 'max:24'],
         ]);
 
         $paket = ! empty($data['travel_package_id'])
@@ -982,8 +995,18 @@ class PendaftaranController extends ApiController
         $periksa = Rujukan::periksa($data['kode_rujukan'] ?? null, $data['whatsapp'] ?? null);
         $potonganRujukan = $periksa['sah'] ? (int) Rujukan::potongan() : 0;
 
+        /*
+         | Vouchernya TIDAK dicocokkan dengan nomor WhatsApp pemesannya, dan
+         | itu disengaja: ia voucher pembawa — kodenya difoto di booth lalu
+         | sering dipakai oleh orang yang mendaftarkan rombongan, bukan oleh
+         | yang mengisi kuisnya. Yang menjaganya tetap bukan tiket tak
+         | terbatas adalah sekali pakai dan masa berlaku.
+         */
+        $voucher = VoucherFyj::periksa($data['voucher_fyj'] ?? null);
+        $potonganVoucher = $voucher['sah'] ? VoucherFyj::potongan() : 0;
+
         $sebelum = $satuan * $dibayar;
-        $total = max(0, $sebelum - $promo - $potonganRujukan);
+        $total = max(0, $sebelum - $promo - $potonganRujukan - $potonganVoucher);
 
         $persen = $paket?->category === 'study_tour'
             ? (int) config('orcha.pembayaran.dp_persen_study_tour')
@@ -1005,6 +1028,19 @@ class PendaftaranController extends ApiController
             'rujukan_sebab' => $periksa['sebab'],
             'rujukan_potongan' => $potonganRujukan,
             'rujukan_imbalan' => $periksa['sah'] ? (int) Rujukan::imbalan() : 0,
+
+            /*
+             | 'voucher_potongan' bisa NOL sementara 'voucher_sah' true, dan
+             | itu keadaan yang nyata: mesin vouchernya jalan penuh, tetapi
+             | nominal potongannya (ORCHA_VOUCHER_FYJ_POTONGAN) sengaja
+             | dimulai dari nol sampai pemilik menetapkannya. Dikirim terpisah
+             | supaya layar bisa mengatakan "kodenya sah, tapi potongannya
+             | belum disetel" — bukan "kodenya tidak berlaku".
+             */
+            'voucher_sah' => (bool) $voucher['sah'],
+            'voucher_sebab' => $voucher['sebab'],
+            'voucher_nama' => $voucher['sah'] ? $voucher['peserta']->nama : null,
+            'voucher_potongan' => $potonganVoucher,
 
             'total' => $total,
             'dp_persen' => $persen,
@@ -1146,6 +1182,18 @@ class PendaftaranController extends ApiController
              | disimpan dengan potongan nol.
              */
             'kode_rujukan' => ['nullable', 'string', 'max:32'],
+
+            /*
+             | Voucher Find Your Journey — kode dari kuis di pameran.
+             |
+             | Sama seperti kode rujukan, keabsahannya TIDAK diperiksa di
+             | sini: model yang memeriksanya saat menyimpan, karena di sanalah
+             | potongannya dibekukan dan tandanya ditulis balik ke pesertanya.
+             | Kode yang hangus atau sudah dipakai DIBUANG di sana, bukan
+             | disimpan dengan potongan nol — baris yang menyimpan kode mati
+             | beserta potongan nol terbaca seolah vouchernya sudah dihitung.
+             */
+            'voucher_fyj' => ['nullable', 'string', 'max:24'],
             /*
              | Harga per orang, bukan harga rombongan.
              |
@@ -1565,6 +1613,8 @@ class PendaftaranController extends ApiController
                 // Diperiksa model saat menyimpan; yang tidak sah dibuang di
                 // sana beserta potongan dan imbalannya.
                 'kode_rujukan' => $data['kode_rujukan'] ?? null,
+                // Idem: diperiksa model, yang hangus dibuang di sana.
+                'voucher_fyj' => $data['voucher_fyj'] ?? null,
 
                 /*
              | Harga yang dikirim admin MENANG atas harga paket.

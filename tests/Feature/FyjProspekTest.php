@@ -509,3 +509,141 @@ test('pesanan yang pernah dibuat nomornya ikut disebut di layar rinci', function
 
     expect($balasan->json('data.pesanan.0.kode'))->toBe($daftar->kode);
 });
+
+/*
+|--------------------------------------------------------------------------
+| VOUCHERNYA LEWAT API PENDAFTARAN — bukan cuma lewat model
+|--------------------------------------------------------------------------
+|
+| Mesin vouchernya sudah benar di model sejak 1 Jan 2027, dan tetap tidak
+| bisa dipakai siapa pun: satu-satunya jalan masuk pendaftaran rombongan,
+| private trip, dan study tour adalah API ini — dan ia TIDAK menerima
+| `voucher_fyj`. Validasi Laravel membuang kunci yang tidak disebut tanpa
+| satu pun galat, jadi lemon boleh mengirimkannya setiap kali dan kodenya
+| hilang di perjalanan. Gejalanya nol; yang terjadi cuma potongan yang
+| tidak pernah masuk.
+*/
+
+test('API pendaftaran menerima voucher_fyj dan membekukan potongannya', function () {
+    config()->set('orcha.voucher_fyj.potongan', 125_000);
+
+    $p = fypPeserta();
+    $paket = fypPaket();
+
+    $balasan = $this->withHeaders(fypKepala())->postJson('/api/v1/pendaftaran', [
+        'travel_package_id' => $paket->id,
+        'nama' => 'Panitia Kantor',
+        'whatsapp' => '081299990021',
+        'jumlah_peserta' => 2,
+        'voucher_fyj' => $p->voucher,
+    ])->assertCreated();
+
+    $daftar = PendaftaranOpenTrip::find($balasan->json('data.id'));
+
+    expect($daftar->voucher_fyj)->toBe($p->voucher);
+    expect($daftar->potongan_voucher)->toBe(125_000);
+
+    // Dan pesertanya ikut ditandai — tanpa itu vouchernya bisa dipakai lagi.
+    expect($p->fresh()->voucher_dipakai_pada)->not->toBeNull();
+});
+
+test('voucher hangus yang dikirim API dibuang, bukan disimpan berpotongan nol', function () {
+    /*
+     | Baris yang menyimpan kode mati beserta potongan nol terbaca seolah
+     | vouchernya sudah dihitung: laporan "berapa voucher ditukar" ikut
+     | menghitungnya, dan pelanggan yang menanyakan potongannya diberi tahu
+     | "sudah dipakai" untuk sesuatu yang tidak pernah memotong apa pun.
+     */
+    config()->set('orcha.voucher_fyj.potongan', 125_000);
+
+    $p = fypPeserta();
+    $p->forceFill(['voucher_dipakai_pada' => now()->subDay()])->save();
+
+    $paket = fypPaket();
+
+    $balasan = $this->withHeaders(fypKepala())->postJson('/api/v1/pendaftaran', [
+        'travel_package_id' => $paket->id,
+        'nama' => 'Panitia Kantor',
+        'whatsapp' => '081299990022',
+        'jumlah_peserta' => 2,
+        'voucher_fyj' => $p->voucher,
+    ])->assertCreated();
+
+    $daftar = PendaftaranOpenTrip::find($balasan->json('data.id'));
+
+    expect($daftar->voucher_fyj)->toBeNull();
+    expect($daftar->potongan_voucher)->toBe(0);
+});
+
+test('perkiraan tagihan sudah memotong vouchernya, bukan hanya saat disimpan', function () {
+    /*
+     | Angka yang dibaca admin SEBELUM menekan tombol adalah angka yang
+     | disebutkannya ke pelanggan lewat telepon. Kalau potongannya baru
+     | muncul sesudah tersimpan, selisihnya lahir setelah janji diucapkan —
+     | dan harus ditanggung salah satu pihak.
+     */
+    config()->set('orcha.voucher_fyj.potongan', 150_000);
+
+    $p = fypPeserta();
+    $paket = fypPaket();
+
+    $balasan = $this->withHeaders(fypKepala())->getJson('/api/v1/pendaftaran/perkiraan?'.http_build_query([
+        'travel_package_id' => $paket->id,
+        'jumlah_peserta' => 2,
+        'voucher_fyj' => $p->voucher,
+    ]))->assertOk();
+
+    expect($balasan->json('data.voucher_sah'))->toBeTrue();
+    expect($balasan->json('data.voucher_potongan'))->toBe(150_000);
+    expect($balasan->json('data.voucher_nama'))->toBe($p->nama);
+
+    // 2 x 2.500.000 - 150.000
+    expect($balasan->json('data.total'))->toBe(4_850_000);
+});
+
+test('perkiraan menyebut SEBAB vouchernya ditolak, bukan sekadar tidak sah', function () {
+    config()->set('orcha.voucher_fyj.potongan', 150_000);
+
+    $p = fypPeserta();
+    $p->forceFill([
+        'voucher_dipakai_pada' => now()->subDay(),
+        'voucher_kode_pendaftaran' => 'OT-2601-AAA111',
+    ])->save();
+
+    $paket = fypPaket();
+
+    $balasan = $this->withHeaders(fypKepala())->getJson('/api/v1/pendaftaran/perkiraan?'.http_build_query([
+        'travel_package_id' => $paket->id,
+        'jumlah_peserta' => 2,
+        'voucher_fyj' => $p->voucher,
+    ]))->assertOk();
+
+    expect($balasan->json('data.voucher_sah'))->toBeFalse();
+    expect($balasan->json('data.voucher_sebab'))->toContain('OT-2601-AAA111');
+    expect($balasan->json('data.voucher_potongan'))->toBe(0);
+    expect($balasan->json('data.total'))->toBe(5_000_000);
+});
+
+test('voucher sah dengan nominal NOL tetap sah, dan tidak memotong apa pun', function () {
+    /*
+     | Keadaan bawaan sampai pemilik menetapkan nominalnya, dan keduanya harus
+     | bisa dibedakan layar: `voucher_sah` true dengan `voucher_potongan` nol
+     | berarti "kodenya benar, tapi potongannya belum disetel". Digabung jadi
+     | satu penanda, layar cuma bisa mengatakan "tidak berlaku" — dan admin
+     | mengetik ulang kode yang sebenarnya benar sampai menyerah.
+     */
+    config()->set('orcha.voucher_fyj.potongan', 0);
+
+    $p = fypPeserta();
+    $paket = fypPaket();
+
+    $balasan = $this->withHeaders(fypKepala())->getJson('/api/v1/pendaftaran/perkiraan?'.http_build_query([
+        'travel_package_id' => $paket->id,
+        'jumlah_peserta' => 2,
+        'voucher_fyj' => $p->voucher,
+    ]))->assertOk();
+
+    expect($balasan->json('data.voucher_sah'))->toBeTrue();
+    expect($balasan->json('data.voucher_potongan'))->toBe(0);
+    expect($balasan->json('data.total'))->toBe(5_000_000);
+});
