@@ -623,3 +623,50 @@ test('perintah pemulihan MELAPORKAN minimal peserta yang di bawah dasar harganya
 
     expect((int) $paket->fresh()->minimal_peserta)->toBe(10);
 });
+
+test('harga nego ikut ke paket, dan modalnya TIDAK ikut turun', function () {
+    /*
+     | Ditemukan dari data produksi sesudah perbaikannya dipasang, bukan dari
+     | membaca kode: RAB-2611-MZBF dinego ke Rp 395.000 atas modal Rp 406.250,
+     | dan paketnya kini memulangkan untung MINUS Rp 11.250 — benar, dan
+     | memang begitu bunyi RAB-nya.
+     |
+     | Penjaga di atas tidak bisa membuktikannya. Ia membandingkan margin
+     | paket dengan per_orang.untung, dan angka itu dihitung dari harga
+     | SEBELUM nego — pada perlengkapan tanpa nego keduanya kebetulan sama,
+     | jadi penegasannya hijau tanpa pernah menyentuh cabang nego sama sekali.
+     |
+     | Yang benar-benar harus dijaga: modal tidak bergerak saat harga turun.
+     | Modal yang ikut turun bersama nego adalah cara paling rapi untuk
+     | membuat setiap trip terlihat untung berapa pun harganya.
+     */
+    $rab = rabOpenTrip(['harga_dasar' => 'target', 'jumlah_peserta' => 13, 'peserta_minimum' => 13]);
+
+    $this->postJson("/api/v1/rab/{$rab->id}/jadikan-paket", [], kepalaPaket())->assertCreated();
+
+    $paket = TravelPackage::sole();
+    $modalSebelum = (int) $paket->harga_modal;
+
+    /*
+     | Dinego ke BAWAH modal: keadaan yang benar-benar ada di produksi.
+     |
+     | RAB-nya diambil ULANG dulu, dan itu bukan kerapian: salinan yang
+     | dipegang di sini lahir SEBELUM paketnya dibuat, jadi
+     | travel_package_id-nya masih null di memori — dan hook Rab::updated
+     | melewati penyelarasan tanpa satu pun tanda. Penjaganya lalu merah
+     | karena harga paket tidak bergerak, bukan karena yang diuji salah.
+     */
+    $rab = $rab->fresh();
+    $rab->harga_nego = $modalSebelum - 11_250;
+    $rab->save();
+
+    $paket->refresh();
+    $r = HitungRab::ringkas($rab->fresh());
+
+    expect((int) $paket->harga_modal)->toBe($modalSebelum)
+        ->and((int) $paket->price)->toBe($r['harga_per_orang'])
+        ->and($paket->margin_per_orang)->toBe(-11_250)
+        // Dan itu memang yang dikatakan RAB-nya, bukan angka lain yang
+        // kebetulan mirip.
+        ->and($paket->margin_per_orang)->toBe($r['untung_per_orang']);
+});
