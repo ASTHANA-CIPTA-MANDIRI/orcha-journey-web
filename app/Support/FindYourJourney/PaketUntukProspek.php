@@ -74,6 +74,19 @@ class PaketUntukProspek
             $k = $terdekat[$p->id] ?? null;
 
             return [
+                /*
+                 | `id` ikut, dan tanpa itu kartunya buntu.
+                 |
+                 | Borang pendaftaran menerima `paket_id` sejak jalur Daftar
+                 | Tunggu dibangun — numerik, bukan uuid (`travel_package_id`
+                 | diisi `(int) $paketId`). Selama kartu ini hanya membawa
+                 | uuid, satu-satunya yang bisa dilakukan staf sesudah membaca
+                 | paket yang cocok adalah mencarinya lagi dengan mengetik
+                 | namanya di borang — persis pekerjaan yang kartu ini dibuat
+                 | untuk menghapus, dan tiap pengetikan ulang adalah peluang
+                 | memilih paket yang harganya lain.
+                 */
+                'id' => $p->id,
                 'uuid' => $p->uuid,
                 'nama' => $p->name,
                 'kategori' => $p->category,
@@ -93,6 +106,11 @@ class PaketUntukProspek
                  | daripada mengatakan tanggalnya belum dibuka.
                  */
                 'berangkat' => $k ? [
+                    // Id keberangkatannya ikut dengan alasan yang sama dengan
+                    // id paketnya: borang pendaftaran memvalidasi bahwa
+                    // tanggal titipan benar-benar MILIK paket itu, dan tanpa
+                    // idnya admin memilih ulang tanggal yang barusan dibacanya.
+                    'id' => $k->id,
                     'tanggal' => $k->tanggal_berangkat?->toDateString(),
                     'sisa_kursi' => $k->sisa_kursi,
                 ] : null,

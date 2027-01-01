@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\FindYourJourney;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\FindYourJourney\Peserta;
+use App\Models\FindYourJourney\TindakLanjutFyj;
 use App\Models\OpenTrip\PendaftaranOpenTrip;
+use App\Support\FindYourJourney\HasilTelepon;
 use App\Support\FindYourJourney\KirimVoucherFyj;
 use App\Support\FindYourJourney\KuisFindYourJourney;
 use App\Support\FindYourJourney\PaketUntukProspek;
@@ -12,6 +14,7 @@ use App\Support\FindYourJourney\VoucherFyj;
 use App\Support\NomorTelepon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Peserta kuis "Find Your Journey".
@@ -188,6 +191,59 @@ class PesertaController extends ApiController
                 // "orang ini sudah pernah berangkat dengan kami atau belum",
                 // yang mengubah seluruh nada teleponnya.
                 'pesanan' => $this->pesanan($peserta),
+
+                /*
+                 | NILAI DAN TENGGAT VOUCHERNYA.
+                 |
+                 | Selama ini layar rinci cuma tahu vouchernya "masih bisa
+                 | dipakai" — tanpa berapa rupiah dan tanpa sampai kapan,
+                 | padahal keduanya sudah dihitung di sini dan sudah dikirim
+                 | ke dua tempat lain (daftar peserta dan pemeriksa voucher
+                 | di borang pendaftaran).
+                 |
+                 | Akibatnya dua, keduanya soal uang: staf menjanjikan
+                 | "ada potongan untuk Bapak" padahal nominalnya belum
+                 | ditetapkan pemilik (masih Rp 0, dan nol di sini berarti
+                 | BELUM DISETEL, bukan nol rupiah), dan ia tidak bisa
+                 | menyebut tenggatnya kepada orang yang vouchernya tinggal
+                 | tiga hari.
+                 */
+                'voucher_potongan' => VoucherFyj::potongan(),
+                'voucher_bernilai' => VoucherFyj::bernilai(),
+                'voucher_aktif' => (bool) config('orcha.voucher_fyj.aktif', true),
+                'voucher_berlaku_sampai' => $peserta->voucher_berlaku_sampai,
+                'voucher_sisa_hari' => $peserta->voucher_sisa_hari,
+
+                /*
+                 | Riwayat panggilan, terbaru dulu.
+                 |
+                 | Dikirim PENUH, tidak dipotong: satu prospek pameran
+                 | ditelepon paling banyak beberapa kali, dan memotongnya
+                 | berarti menyembunyikan panggilan pertama — justru yang
+                 | menjelaskan kenapa nadanya begitu pada panggilan terakhir.
+                 */
+                'tindak_lanjut' => $peserta->tindakLanjut()->get()->map(fn (TindakLanjutFyj $t) => [
+                    'id' => $t->id,
+                    'hasil' => $t->hasil,
+                    'hasil_label' => $t->hasil_label,
+                    'catatan' => $t->catatan,
+                    'hubungi_lagi_pada' => optional($t->hubungi_lagi_pada)->toDateString(),
+                    'oleh' => $t->oleh,
+                    'pada' => $t->created_at?->toIso8601String(),
+                ])->all(),
+
+                // Daftar hasil yang boleh dipilih — supaya lemon tidak
+                // mengetik ulang daftarnya dan tidak bercabang darinya.
+                'hasil_pilihan' => collect(HasilTelepon::daftar())
+                    ->map(fn (array $r, string $k) => [
+                        'kunci' => $k,
+                        'label' => $r['label'],
+                        'warna' => $r['warna'],
+                        'ikon' => $r['ikon'],
+                        'butuh_tanggal' => HasilTelepon::butuhTanggal($k),
+                    ])
+                    ->values()
+                    ->all(),
             ],
         ]);
     }
@@ -227,6 +283,29 @@ class PesertaController extends ApiController
 
             ->when($request->boolean('belum_dihubungi'), fn ($q) => $q->belumDihubungi())
             ->when($request->boolean('jadi_pesanan'), fn ($q) => $q->jadiPesanan())
+
+            /*
+             | Hasil telepon terakhir.
+             |
+             | Disaring apa adanya, TANPA memeriksa dulu kuncinya dikenal atau
+             | tidak — dan itu disengaja. Memeriksanya lebih dulu berarti
+             | kunci asing melewati saringan sepenuhnya lalu memulangkan
+             | daftar PENUH: persis cacat `rencana` yang diperbaiki putaran
+             | lalu, di mana staf menelepon menurut urutan yang dikiranya
+             | sudah diprioritaskan. Kunci yang tidak ada tidak cocok dengan
+             | baris mana pun, jadi daftarnya kosong — dan daftar kosong
+             | terbaca sebagai "saringannya salah", bukan sebagai "tidak ada
+             | saringan".
+             */
+            ->when($request->string('hasil')->toString(), fn ($q, $h) => $q->where('hasil', $h))
+
+            // "Yang sudah bilang tidak berminat JANGAN ditelepon lagi."
+            ->when($request->boolean('belum_selesai'), fn ($q) => $q->where(
+                fn ($sub) => $sub->whereNull('hasil')->orWhereNotIn('hasil', HasilTelepon::selesai())
+            ))
+
+            // Janji menelepon lagi yang jatuh tempo hari ini atau terlewat.
+            ->when($request->boolean('perlu_dihubungi_lagi'), fn ($q) => $q->perluDihubungiLagi())
             ->latest('id')
             ->paginate($this->perHalaman($request));
 
@@ -267,6 +346,12 @@ class PesertaController extends ApiController
                 'voucher_dipakai' => Peserta::whereNotNull('voucher_dipakai_pada')->count(),
                 'voucher_potongan' => VoucherFyj::potongan(),
                 'voucher_aktif' => (bool) config('orcha.voucher_fyj.aktif', true),
+
+                // Yang dijanjikan ditelepon lagi dan harinya sudah tiba.
+                // Angka ini yang menentukan pekerjaan HARI INI; dua angka di
+                // atas menilai pamerannya secara keseluruhan.
+                'perlu_dihubungi_lagi' => Peserta::perluDihubungiLagi()->count(),
+                'sudah_selesai' => Peserta::sudahSelesai()->count(),
             ],
         );
     }
@@ -307,6 +392,23 @@ class PesertaController extends ApiController
             'dihubungi_pada' => optional($p->dihubungi_pada)->toIso8601String(),
             'dihubungi_oleh' => $p->dihubungi_oleh,
             'catatan' => $p->catatan,
+
+            /*
+             | Hasil telepon TERAKHIR, plus labelnya.
+             |
+             | Labelnya ikut dikirim, bukan diterjemahkan di lemon: kunci
+             | mentahnya ('tidak_berminat') pernah bocor ke layar di fitur
+             | lain di repo ini, dan yang membacanya menyangka datanya rusak.
+             | Satu daftar, satu terjemahan, di sisi yang memiliki datanya.
+             */
+            'hasil' => $p->hasil,
+            'hasil_label' => $p->hasil_label,
+            'hubungi_lagi_pada' => optional($p->hubungi_lagi_pada)->toDateString(),
+
+            // Berapa kali orang ini sudah ditelepon. Satu angka, dan ia
+            // mengubah keputusan: yang sudah tiga kali tidak diangkat tidak
+            // pantas ditelepon keempat kalinya tanpa ganti cara.
+            'tindak_lanjut_jumlah' => $p->tindakLanjut()->count(),
 
             // ===== Voucher =====
             'voucher_dipakai_pada' => optional($p->voucher_dipakai_pada)->toIso8601String(),
@@ -365,6 +467,74 @@ class PesertaController extends ApiController
         $peserta->update(['catatan' => blank($data['catatan'] ?? null) ? null : $data['catatan']]);
 
         return response()->json(['data' => $this->baris($peserta->fresh())]);
+    }
+
+    /**
+     * Mencatat SATU panggilan ke prospek ini.
+     *
+     * Menambah baris riwayat, lalu mencerminkannya ke kolom lama supaya
+     * daftar peserta dan saringan "belum dihubungi" tetap menjawab hal yang
+     * sama. Kolom lama TIDAK dipensiunkan di putaran ini — lihat catatan di
+     * kepala migrasi 2027_01_02_090000.
+     *
+     * Tanggal "hubungi lagi" WAJIB ketika hasilnya "minta dihubungi lagi",
+     * dan itu bukan kerewelan borang: hasil itu tanpa tanggalnya adalah
+     * janji yang tidak pernah muncul lagi di mana pun. Sebaliknya ia DIABAIKAN
+     * untuk hasil yang menutup urusan — tanggal menelepon ulang pada orang
+     * yang sudah bilang tidak berminat akan memanggilnya kembali ke daftar
+     * telepon, tepat yang dihindari dengan mencatat hasilnya.
+     */
+    public function tindakLanjut(string $voucher, Request $request): JsonResponse
+    {
+        $peserta = Peserta::where('voucher', $voucher)->firstOrFail();
+
+        $data = $request->validate([
+            'hasil' => ['required', 'string', Rule::in(HasilTelepon::kunci())],
+            'catatan' => ['nullable', 'string', 'max:2000'],
+            'hubungi_lagi_pada' => [
+                Rule::requiredIf(fn () => HasilTelepon::butuhTanggal($request->string('hasil')->toString())),
+                'nullable',
+                'date',
+            ],
+        ], [], [
+            'hasil' => 'hasil telepon',
+            'hubungi_lagi_pada' => 'tanggal hubungi lagi',
+        ]);
+
+        $hasil = $data['hasil'];
+        $lagi = in_array($hasil, HasilTelepon::selesai(), true)
+            ? null
+            : ($data['hubungi_lagi_pada'] ?? null);
+
+        $oleh = $request->header('X-Orcha-Admin') ?: null;
+
+        $baris = new TindakLanjutFyj([
+            'hasil' => $hasil,
+            'catatan' => blank($data['catatan'] ?? null) ? null : $data['catatan'],
+            'hubungi_lagi_pada' => $lagi,
+            'oleh' => $oleh,
+        ]);
+
+        $peserta->tindakLanjut()->save($baris);
+
+        /*
+         | Cerminnya ditulis dengan forceFill: `hasil` dan `hubungi_lagi_pada`
+         | sengaja TIDAK fillable, dengan alasan yang sama seperti kolom
+         | voucher — yang mengisinya mesin, bukan kiriman.
+         |
+         | `dihubungi_pada` hanya diisi kalau MASIH KOSONG: ia menjawab "kapan
+         | pertama kali orang ini dihubungi", dan menimpanya tiap panggilan
+         | menghapus jawaban itu — persis cacat yang fitur ini dibuat untuk
+         | menghentikan. Panggilan terakhir sudah tercatat di riwayatnya.
+         */
+        $peserta->forceFill([
+            'dihubungi_pada' => $peserta->dihubungi_pada ?? now(),
+            'dihubungi_oleh' => $peserta->dihubungi_oleh ?: $oleh,
+            'hasil' => $hasil,
+            'hubungi_lagi_pada' => $lagi,
+        ])->save();
+
+        return response()->json(['data' => $this->baris($peserta->fresh())], 201);
     }
 
     /**

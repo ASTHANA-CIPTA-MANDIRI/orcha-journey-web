@@ -108,6 +108,18 @@ Route::prefix('v1')
             ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
 
         /*
+         | Satu panggilan, satu baris riwayat.
+         |
+         | POST, bukan PATCH, dan itu bukan selera: yang dikirim BUKAN keadaan
+         | baru si peserta melainkan peristiwa baru yang menimpanya. PATCH ke
+         | alamat yang sama dua kali dengan badan yang sama seharusnya tidak
+         | mengubah apa pun — sedangkan dua panggilan telepon yang hasilnya
+         | kebetulan sama memang dua panggilan, dan keduanya wajib tercatat.
+         */
+        Route::post('/find-your-journey/peserta/{voucher}/tindak-lanjut', [PesertaController::class, 'tindakLanjut'])
+            ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}');
+
+        /*
          | Memeriksa voucher tanpa memakainya.
          |
          | Berkunci, bukan terbuka: kalau siapa pun bisa menanyakan "kode ini
